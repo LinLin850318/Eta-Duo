@@ -39,6 +39,9 @@ object DuoLocalEngine {
     /** 返回引擎/设备信息（CPU 指令集等） */
     external fun systemInfo(): String
 
+    /** 设置采样参数（温度 / Top-P），需在 prepare() 之前调用 */
+    external fun setParams(temp: Float, topP: Float)
+
     /** 注入系统提示词，返回 0 表示成功 */
     external fun processSystemPrompt(systemPrompt: String): Int
 

@@ -235,6 +235,7 @@ fun LocalModelsScreen(onBack: () -> Unit) {
                             val libDir = context.applicationInfo.nativeLibraryDir
                             DuoLocalEngine.init(libDir)
                             if (DuoLocalEngine.load(model.absolutePath) != 0) throw RuntimeException("模型加载失败")
+                            DuoLocalEngine.setParams(temperature, topP)
                             if (DuoLocalEngine.prepare() != 0) throw RuntimeException("上下文准备失败")
                             DuoLocalEngine.processSystemPrompt(systemPrompt)
                             DuoLocalEngine.processUserPrompt(prompt, maxTok)

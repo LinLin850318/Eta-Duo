@@ -9,8 +9,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -158,13 +156,12 @@ fun DuoUpdateCenterOverlay() {
     val update = DuoUpdateCenter.pendingUpdate
 
     if (ann != null) {
-        val scroll = rememberScrollState()
         DuoGlassDialog(
             onDismissRequest = { DuoUpdateCenter.onAnnouncementConfirmed(context) },
             title = if (ann.date.isNotBlank()) "${ann.title.ifBlank { "公告" }} · ${ann.date}" else ann.title.ifBlank { "公告" },
             content = {
                 Column(
-                    modifier = Modifier.fillMaxWidth().verticalScroll(scroll),
+                    modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Text(ann.content, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
@@ -184,13 +181,12 @@ fun DuoUpdateCenterOverlay() {
     }
 
     update?.let { config ->
-        val scroll = rememberScrollState()
         DuoGlassDialog(
             onDismissRequest = { if (!config.force) DuoUpdateCenter.dismissUpdate() },
             title = "发现新版本 v${config.versionName}",
             content = {
                 Column(
-                    modifier = Modifier.fillMaxWidth().verticalScroll(scroll),
+                    modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     if (config.title.isNotBlank() && config.title != "发现新版本") {

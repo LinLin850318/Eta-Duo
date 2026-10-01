@@ -68,3 +68,8 @@
 -keep class io.github.mangi.eta.duo.ModelDownloadService { public <init>(); }
 
 # 通知自绘卡片 RemoteViews 引用的布局/ID 资源由 R 类提供，无需额外保留
+
+# ── GGUF 本地推理 JNI 桥 ──────────────────────────────────────────────────────
+# libduogguf.so 通过静态 JNI 符号 Java_io_github_mangi_eta_duo_DuoLocalEngine_* 链接，
+# 必须保留类名与所有 external 原生方法的未混淆签名，否则运行期 UnsatisfiedLinkError。
+-keep class io.github.mangi.eta.duo.DuoLocalEngine { *; }
