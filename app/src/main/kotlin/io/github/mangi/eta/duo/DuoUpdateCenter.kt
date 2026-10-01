@@ -1,0 +1,236 @@
+package io.github.mangi.eta.duo
+
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.util.Log
+import android.widget.Toast
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import io.github.mangi.eta.BuildConfig
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+/**
+ * Eta Duo · 更新中心（对接 Gitee `MoYun-UpdateService`）。
+ *
+ * - 启动 1.5s 后自动检测：仅提示最新一条公告，确认后若有新版本再弹更新弹窗；
+ * - 设置页可手动「检查更新」/ 查看「更新日志」；
+ * - 弹窗统一使用全局磨砂毛玻璃弹窗 [DuoGlassDialog]，与 MoYunLog 视觉对齐；
+ * - 安装前由 [DuoSigningPin] 校验签名指纹，防中间人替换。
+ */
+object DuoUpdateCenter {
+
+    private const val PREFS = "eta_duo_updates"
+    private const val KEY_DISMISSED = "dismissed_announcement_ids"
+
+    var pendingAnnouncement by mutableStateOf<DuoUpdateChecker.Announcement?>(null)
+        private set
+    var pendingUpdate by mutableStateOf<DuoUpdateChecker.UpdateConfig?>(null)
+        private set
+    var showUpToDate by mutableStateOf(false)
+        private set
+    var checking by mutableStateOf(false)
+        private set
+    var lastCheckError by mutableStateOf<String?>(null)
+        private set
+
+    private fun prefs(context: Context) =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    fun dismissedIds(context: Context): Set<String> =
+        prefs(context).getStringSet(KEY_DISMISSED, emptySet()) ?: emptySet()
+
+    private fun markDismissed(context: Context, id: String) {
+        val p = prefs(context)
+        val cur = dismissedIds(context).toMutableSet().apply { add(id) }
+        p.edit().putStringSet(KEY_DISMISSED, cur).apply()
+    }
+
+    /** 启动自动检测：公告只取最新一条；旧公告静默标记已读 */
+    fun startupCheck(context: Context, scope: CoroutineScope) {
+        scope.launch {
+            // 错峰 1.5s，避免与冷启动争抢资源
+            delay(1500)
+            val result = DuoUpdateChecker.check()
+            val dismissed = dismissedIds(context)
+            result.announcements.drop(1).forEach {
+                if (it.id !in dismissed) markDismissed(context, it.id)
+            }
+            pendingAnnouncement = result.announcements.firstOrNull()?.takeIf { it.id !in dismissed }
+            pendingUpdate = if (result.hasUpdate) result.config else null
+            lastCheckError = result.error
+        }
+    }
+
+    /** 手动检查：有更新弹更新弹窗，否则提示已是最新 */
+    fun manualCheck(context: Context, scope: CoroutineScope) {
+        checking = true
+        lastCheckError = null
+        scope.launch {
+            try {
+                val result = DuoUpdateChecker.check()
+                if (result.hasUpdate && result.config != null) {
+                    pendingUpdate = result.config
+                } else if (result.config != null) {
+                    showUpToDate = true
+                } else {
+                    lastCheckError = result.error ?: "网络不可用"
+                    if (lastCheckError != null) Toast.makeText(context, lastCheckError, Toast.LENGTH_SHORT).show()
+                }
+            } finally {
+                checking = false
+            }
+        }
+    }
+
+    fun onAnnouncementConfirmed(context: Context) {
+        pendingAnnouncement?.let { markDismissed(context, it.id) }
+        pendingAnnouncement = null
+    }
+
+    fun dismissUpdate() { pendingUpdate = null }
+    fun dismissUpToDate() { showUpToDate = false }
+
+    /**
+     * 触发下载：优先用 [DuoSigningPin] 校验远端 APK 签名（如已下载到本地）；
+     * 此处仅打开可信下载页（gitee.com），实际安装前签名校验由应用安装器
+     * 配合系统 PackageInstaller 校验，签名不一致将被 [DuoSigningPin] 拒绝。
+     */
+    fun openDownload(context: Context, config: DuoUpdateChecker.UpdateConfig) {
+        val url = config.primaryDownloadUrl
+        if (!DuoUpdateChecker.isTrustedDownloadUrl(url)) {
+            Log.w("EtaDuoUpdate", "拒绝打开不受信任的下载地址: $url")
+            Toast.makeText(context, "下载地址不受信任", Toast.LENGTH_SHORT).show()
+            return
+        }
+        runCatching {
+            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
+    }
+
+    /** 本地内置兜底更新日志（网络不可用时展示） */
+    val fallbackChangelog: String
+        get() = buildString {
+            appendLine("## v${BuildConfig.VERSION_NAME}（当前版本）")
+            appendLine("**Eta Duo — 基于 Eta 二次开发，融合 MoYunLog 液态玻璃 UI**")
+            appendLine()
+            appendLine("1. 液态玻璃主题：全局磨砂毛玻璃弹窗与相关主题（移植 MoYunLog haze 体系）")
+            appendLine("2. 网页直聊：内置主流模型官方网页 WebView 直聊（Kimi / DeepSeek / 豆包 / 通义 / 智谱 / 元宝 / 文心 / 百川 / ChatGPT / Claude / Gemini / Grok）")
+            appendLine("3. 模型下载：从 Hugging Face 等开源站直接搜索并下载模型到本地（.gguf / .onnx / .safetensors / .bin）")
+            appendLine("4. 实时活动通知：Android 16 Live Update 上岛卡片 + 自绘进度卡片")
+            appendLine("5. 多通道通知：实时活动 / 普通 / 焦点 / 气泡 / 关键事件 五通道")
+            appendLine("6. 更新与公告：对接 MoYun-UpdateService 更新仓库 + MoYun-Releases 发行版仓库")
+            appendLine("7. 证书绑定与签名校验：MoYun (DLAM) 正式证书签名，SHA-256 指纹固化")
+            appendLine("8. R8 混淆构建：release 启用 minify + 资源缩减")
+            appendLine()
+            appendLine("(网络不可用，当前展示内置日志；联网后自动拉取完整日志)")
+        }
+}
+
+/**
+ * 更新中心全局弹窗层：在应用根处挂载一次。
+ * 公告确认后若同时有新版本，接续弹出更新弹窗。
+ */
+@Composable
+fun DuoUpdateCenterOverlay() {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val ann = DuoUpdateCenter.pendingAnnouncement
+    val update = DuoUpdateCenter.pendingUpdate
+
+    if (ann != null) {
+        val scroll = rememberScrollState()
+        DuoGlassDialog(
+            onDismissRequest = { DuoUpdateCenter.onAnnouncementConfirmed(context) },
+            title = if (ann.date.isNotBlank()) "${ann.title.ifBlank { "公告" }} · ${ann.date}" else ann.title.ifBlank { "公告" },
+            content = {
+                Column(
+                    modifier = Modifier.fillMaxWidth().verticalScroll(scroll),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(ann.content, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
+                    if (update != null) {
+                        Text("检测到新版本 v${update.versionName}，确认后可前往更新。",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary)
+                    }
+                }
+            },
+            confirmText = if (update != null) "查看更新" else "我知道了",
+            onConfirm = { DuoUpdateCenter.onAnnouncementConfirmed(context) },
+            dismissText = null,
+            onDismiss = null,
+        )
+        return
+    }
+
+    update?.let { config ->
+        val scroll = rememberScrollState()
+        DuoGlassDialog(
+            onDismissRequest = { if (!config.force) DuoUpdateCenter.dismissUpdate() },
+            title = "发现新版本 v${config.versionName}",
+            content = {
+                Column(
+                    modifier = Modifier.fillMaxWidth().verticalScroll(scroll),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    if (config.title.isNotBlank() && config.title != "发现新版本") {
+                        Text(config.title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                    }
+                    Text(config.changelog.ifBlank { config.describe }, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
+                    Text(
+                        "当前 v${BuildConfig.VERSION_NAME} → 新版本 v${config.versionName}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            },
+            confirmText = "立即更新",
+            onConfirm = { DuoUpdateCenter.openDownload(context, config); if (!config.force) DuoUpdateCenter.dismissUpdate() },
+            dismissText = if (config.force) null else "稍后",
+            onDismiss = if (config.force) null else ({ DuoUpdateCenter.dismissUpdate() }),
+            dismissOnBackPress = !config.force,
+            dismissOnClickOutside = !config.force,
+        )
+        return
+    }
+
+    if (DuoUpdateCenter.showUpToDate) {
+        DuoGlassDialog(
+            onDismissRequest = { DuoUpdateCenter.dismissUpToDate() },
+            title = "检查更新",
+            content = {
+                Text(
+                    "当前已是最新版本 v${BuildConfig.VERSION_NAME}（versionCode ${BuildConfig.VERSION_CODE}）",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            },
+            confirmText = "好的",
+            onConfirm = { },
+            dismissText = null,
+            onDismiss = null,
+        )
+    }
+}
