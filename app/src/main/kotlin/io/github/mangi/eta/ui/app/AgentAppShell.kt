@@ -16,6 +16,7 @@ import androidx.compose.material.icons.rounded.AddComment
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -26,7 +27,14 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import dev.chrisbanes.haze.hazeSource
 import io.github.mangi.eta.R
+import io.github.mangi.eta.duo.DuoBottomBar
+import io.github.mangi.eta.duo.DuoLogDialog
+import io.github.mangi.eta.duo.LocalDuoHazeState
+import io.github.mangi.eta.duo.duoDynamicGlassScrim
+import io.github.mangi.eta.duo.duoScrollGlass
+import io.github.mangi.eta.duo.rememberDuoScrollGlassState
 import io.github.mangi.eta.ui.components.AdaptiveTopAppBar
 import io.github.mangi.eta.ui.components.ConversationSidePaneScaffold
 import io.github.mangi.eta.ui.components.MiuixBackButton
@@ -85,12 +93,17 @@ fun AgentAppShell(
     onOpenPermissions: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenModelProviders: () -> Unit,
+    onNavigate: (AppRoute) -> Unit = {},
     modifier: Modifier = Modifier,
     content: @Composable (PaddingValues) -> Unit,
 ) {
     val scrollBehavior = MiuixScrollBehavior()
     val backdrop = rememberTopBarBackdrop()
     val topBarColor = topBarContainerColor(backdrop)
+    // Eta Duo：液态玻璃 haze 源 + 滚动感知动态模糊 + 日志弹窗状态
+    val duoHaze = remember { dev.chrisbanes.haze.HazeState() }
+    val duoScrollGlass = rememberDuoScrollGlassState()
+    var showDuoLog by remember { androidx.compose.runtime.mutableStateOf(false) }
     val pageContent: @Composable () -> Unit = {
         Scaffold(
             modifier = Modifier.fillMaxSize(),
@@ -99,21 +112,29 @@ fun AgentAppShell(
             ),
             topBar = {
                 if (currentRoute !is AppRoute.Settings) {
-                    TopBarBackdrop(backdrop) {
-                        AgentTopBar(
-                            route = currentRoute,
-                            scrollBehavior = scrollBehavior,
-                            color = topBarColor,
-                            onBack = onBack,
-                            onOpenConversationPane = onOpenConversationPane,
-                            onNewConversation = onNewConversation,
-                            onOpenTerminal = onOpenTerminal,
-                            onLaunchKimiWeb = onLaunchKimiWeb,
-                            kimiWebLabel = kimiWebLabel,
-                            canStopKimiWeb = canStopKimiWeb,
-                            onStopKimiWeb = onStopKimiWeb,
-                            onRefreshKimiWeb = onRefreshKimiWeb,
-                            onOpenBrowser = onOpenBrowser,
+                    Box {
+                        TopBarBackdrop(backdrop) {
+                            AgentTopBar(
+                                route = currentRoute,
+                                scrollBehavior = scrollBehavior,
+                                color = topBarColor,
+                                onBack = onBack,
+                                onOpenConversationPane = onOpenConversationPane,
+                                onNewConversation = onNewConversation,
+                                onOpenTerminal = onOpenTerminal,
+                                onLaunchKimiWeb = onLaunchKimiWeb,
+                                kimiWebLabel = kimiWebLabel,
+                                canStopKimiWeb = canStopKimiWeb,
+                                onStopKimiWeb = onStopKimiWeb,
+                                onRefreshKimiWeb = onRefreshKimiWeb,
+                                onOpenBrowser = onOpenBrowser,
+                            )
+                        }
+                        // Eta Duo：滚动感知动态模糊层（MoYunLog 同款，随滚动渐显）
+                        Box(
+                            Modifier
+                                .matchParentSize()
+                                .duoDynamicGlassScrim(duoScrollGlass),
                         )
                     }
                 }
@@ -123,6 +144,8 @@ fun AgentAppShell(
                 modifier = Modifier
                     .fillMaxSize()
                     .captureForTopBar(backdrop)
+                    .hazeSource(duoHaze)
+                    .duoScrollGlass(duoScrollGlass)
                     .nestedScroll(scrollBehavior.nestedScrollConnection),
             ) {
                 content(padding)
@@ -130,30 +153,48 @@ fun AgentAppShell(
         }
     }
 
-    Box(modifier = modifier.fillMaxSize()) {
-        if (conversationPaneState != null && currentRoute is AppRoute.Home) {
-            ConversationSidePaneScaffold(
-                state = conversationPaneState,
-                visible = isConversationPaneOpen,
-                backHandlerEnabled = isCurrentRoute,
-                onOpen = onOpenConversationPane,
-                onDismiss = onDismissConversationPane,
-                onSearchChange = onSearchConversations,
-                onConversationSelected = onSelectConversation,
-                onConversationRename = onConversationRename,
-                onConversationExport = onConversationExport,
-                onConversationDelete = onConversationDelete,
-                onOpenSettings = onOpenSettings,
-                onOpenModelProviders = onOpenModelProviders,
-                onOpenTools = onOpenTools,
-                onOpenSkills = onOpenSkills,
-                onOpenCharacters = onOpenCharacters,
-                onOpenPermissions = onOpenPermissions,
-            ) {
+    androidx.compose.runtime.CompositionLocalProvider(
+        LocalDuoHazeState provides duoHaze,
+    ) {
+        Box(modifier = modifier.fillMaxSize()) {
+            if (conversationPaneState != null && currentRoute is AppRoute.Home) {
+                ConversationSidePaneScaffold(
+                    state = conversationPaneState,
+                    visible = isConversationPaneOpen,
+                    backHandlerEnabled = isCurrentRoute,
+                    onOpen = onOpenConversationPane,
+                    onDismiss = onDismissConversationPane,
+                    onSearchChange = onSearchConversations,
+                    onConversationSelected = onSelectConversation,
+                    onConversationRename = onConversationRename,
+                    onConversationExport = onConversationExport,
+                    onConversationDelete = onConversationDelete,
+                    onOpenSettings = onOpenSettings,
+                    onOpenModelProviders = onOpenModelProviders,
+                    onOpenTools = onOpenTools,
+                    onOpenSkills = onOpenSkills,
+                    onOpenCharacters = onOpenCharacters,
+                    onOpenPermissions = onOpenPermissions,
+                ) {
+                    pageContent()
+                }
+            } else {
                 pageContent()
             }
-        } else {
-            pageContent()
+
+            // Eta Duo：MoYunLog 同款液态玻璃底栏
+            DuoBottomBar(
+                currentRoute = currentRoute,
+                onNavigate = onNavigate,
+                onOpenLogs = { showDuoLog = true },
+                modifier = Modifier
+                    .align(androidx.compose.ui.Alignment.BottomCenter),
+            )
+
+            // Eta Duo：日志查看弹窗（磨砂毛玻璃）
+            if (showDuoLog) {
+                DuoLogDialog(onDismiss = { showDuoLog = false })
+            }
         }
     }
 }

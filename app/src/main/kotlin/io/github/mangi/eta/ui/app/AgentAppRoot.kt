@@ -48,10 +48,13 @@ import io.github.mangi.eta.agent.device.DeviceLocationProvider
 import io.github.mangi.eta.agent.device.RootAccess
 import io.github.mangi.eta.core.AndroidAgentLogger
 import io.github.mangi.eta.data.repository.RuntimeConfigRepository
+import io.github.mangi.eta.duo.DuoLogger
 import io.github.mangi.eta.duo.DuoNotifications
+import io.github.mangi.eta.duo.DuoPrefs
 import io.github.mangi.eta.duo.DuoSigningPin
 import io.github.mangi.eta.duo.DuoUpdateCenter
 import io.github.mangi.eta.duo.DuoUpdateCenterOverlay
+import io.github.mangi.eta.duo.ModelHubRepository
 import io.github.mangi.eta.duo.ModelHubScreen
 import io.github.mangi.eta.duo.WebChatScreen
 import io.github.mangi.eta.ui.AppearanceSettingsScreen
@@ -117,14 +120,23 @@ fun AgentAppRoot(
     val context = LocalContext.current
     val uiScope = rememberCoroutineScope()
     val backStack = rememberNavBackStack<AppRoute>(AppRoute.Home)
-    // Eta Duo：通知渠道初始化 + 签名校验 + 启动检查更新
+    // Eta Duo：通知渠道初始化 + 签名校验 + 日志系统 + 启动检查更新
     LaunchedEffect(Unit) {
+        DuoPrefs.init(context)
+        DuoLogger.init(context)
         DuoNotifications.ensure(context)
         val ok = DuoSigningPin.verifySelfSignature(context)
         if (!ok) {
             android.util.Log.w("EtaDuo", "自签名校验未通过（APK 可能被重签）")
+            DuoLogger.w("DuoSigningPin", "自签名校验未通过（APK 可能被重签）")
         }
         DuoUpdateCenter.startupCheck(context, uiScope)
+        // 探测 HF 镜像可达性，驱动模型仓库镜像回退
+        uiScope.launch {
+            ModelHubRepository.probeMirror()
+            DuoLogger.i("ModelHub", "HF 镜像可达性：mirror=${ModelHubRepository.hfMirrorReachable}")
+        }
+        DuoLogger.i("EtaDuo", "Eta Duo v0.0.2-beta 启动完成")
     }
     LaunchedEffect(openSpeechSettings) {
         if (openSpeechSettings) {
@@ -295,6 +307,7 @@ fun AgentAppRoot(
             onOpenPermissions = { pushRoute(AppRoute.Permissions) },
             onOpenSettings = { pushRoute(AppRoute.Settings) },
             onOpenModelProviders = { pushRoute(AppRoute.ModelProviders) },
+            onNavigate = { target -> pushRoute(target) },
         ) { padding ->
             Box(
                 modifier = Modifier

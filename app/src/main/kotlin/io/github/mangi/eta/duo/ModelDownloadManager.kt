@@ -103,7 +103,7 @@ class ModelDownloadManager(private val context: Context) {
         try {
             val existingBytes = if (partFile.exists()) partFile.length() else 0L
             val builder = Request.Builder().url(task.url).get()
-                .header("User-Agent", "EtaDuo/0.0.1")
+                .header("User-Agent", "EtaDuo/0.0.2")
             if (existingBytes > 0) {
                 builder.header("Range", "bytes=$existingBytes-")
             }

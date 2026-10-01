@@ -11,7 +11,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.rounded.AccessibilityNew
 import androidx.compose.material.icons.rounded.AccountTree
+import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.BugReport
+import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.Dashboard
 import androidx.compose.material.icons.rounded.Description
@@ -113,6 +115,9 @@ private fun SettingsPageContent(
 ) {
     val coroutineScope = rememberCoroutineScope()
     val capabilities = rememberDeviceCapabilities()
+    // Eta Duo：通知速率 / 日志弹窗
+    val duoPrefsState by io.github.mangi.eta.duo.DuoPrefs.state.collectAsState()
+    var showDuoLog by remember { mutableStateOf(false) }
     val enhancementHistory = remember(context.applicationContext) { EnhancementSettingsHistory(context) }
     var hasConnectedFramework by remember { mutableStateOf(enhancementHistory.hasConnected) }
     var hasUsedSystemizer by remember { mutableStateOf(enhancementHistory.hasUsedSystemizer) }
@@ -304,6 +309,79 @@ private fun SettingsPageContent(
                             )
                         },
                         onClick = { onNavigate(AppRoute.ModelHub) },
+                    )
+
+                    EtaPreferenceDivider()
+                    EtaArrowPreference(
+                        title = "通知速率调节",
+                        summary = "实时活动卡片/通知刷新间隔：${duoPrefsState.notifyRefreshMs}ms",
+                        startAction = {
+                            EtaPreferenceIcon(
+                                icon = Icons.Rounded.Bolt,
+                                tint = EtaPreferenceColors.Violet,
+                            )
+                        },
+                        endActions = {
+                            androidx.compose.material3.Text(
+                                text = "点击切换",
+                                style = androidx.compose.material3.MaterialTheme.typography.labelMedium,
+                                color = EtaPreferenceColors.Violet,
+                            )
+                        },
+                        onClick = {
+                            val options = io.github.mangi.eta.duo.DuoPrefs.REFRESH_OPTIONS
+                            val idx = options.indexOf(duoPrefsState.notifyRefreshMs)
+                            io.github.mangi.eta.duo.DuoPrefs.setNotifyRefreshMs(
+                                options[(idx + 1).mod(options.size)],
+                            )
+                            io.github.mangi.eta.duo.DuoLogger.i(
+                                "DuoPrefs", "通知刷新速率调整为 ${io.github.mangi.eta.duo.DuoPrefs.state.value.notifyRefreshMs}ms",
+                            )
+                        },
+                    )
+
+                    EtaPreferenceDivider()
+                    EtaSwitchPreference(
+                        title = "日志记录",
+                        summary = "记录应用运行日志（写入应用私有目录）",
+                        checked = duoPrefsState.logEnabled,
+                        onCheckedChange = {
+                            io.github.mangi.eta.duo.DuoPrefs.setLogEnabled(it)
+                        },
+                        startAction = {
+                            EtaPreferenceIcon(
+                                icon = androidx.compose.material.icons.Icons.Rounded.Description,
+                                tint = EtaPreferenceColors.Blue,
+                            )
+                        },
+                    )
+
+                    EtaPreferenceDivider()
+                    EtaArrowPreference(
+                        title = "运行日志",
+                        summary = "查看 / 复制 / 分享当前运行日志",
+                        startAction = {
+                            EtaPreferenceIcon(
+                                icon = androidx.compose.material.icons.Icons.Rounded.Terminal,
+                                tint = EtaPreferenceColors.Violet,
+                            )
+                        },
+                        onClick = { showDuoLog = true },
+                    )
+
+                    EtaPreferenceDivider()
+                    EtaArrowPreference(
+                        title = "检查更新",
+                        summary = "接入墨云统一更新服务（MoYun-UpdateService）",
+                        startAction = {
+                            EtaPreferenceIcon(
+                                icon = Icons.Rounded.CloudDownload,
+                                tint = EtaPreferenceColors.Blue,
+                            )
+                        },
+                        onClick = {
+                            io.github.mangi.eta.duo.DuoUpdateCenter.manualCheck(context, coroutineScope)
+                        },
                     )
                 }
             }
@@ -892,6 +970,11 @@ private fun SettingsPageContent(
                     },
                 )
             }
+        }
+
+        // Eta Duo：日志查看弹窗（磨砂毛玻璃）
+        if (showDuoLog) {
+            io.github.mangi.eta.duo.DuoLogDialog(onDismiss = { showDuoLog = false })
         }
 }
 

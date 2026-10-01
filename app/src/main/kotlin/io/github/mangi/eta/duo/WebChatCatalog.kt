@@ -48,6 +48,12 @@ object WebChatCatalog {
         WebChatModel("claude", "Claude", "Anthropic", "https://claude.ai/", icon = Icons.AutoMirrored.Rounded.Chat, note = "Claude 系列（需国际网络）"),
         WebChatModel("gemini", "Gemini", "Google", "https://gemini.google.com/app", icon = Icons.Rounded.FastForward, note = "Gemini 系列（需国际网络）"),
         WebChatModel("grok", "Grok", "xAI", "https://grok.com/", icon = Icons.Rounded.Public, note = "Grok 系列"),
+        WebChatModel(
+            "xiaoyi", "小艺+", "华为",
+            "https://xiaoyi.huawei.com/",
+            icon = Icons.Rounded.AutoAwesome, note = "小艺网页版（来自墨云 PaperVault 发行版）",
+            desktop = false,
+        ),
     )
 
     fun byId(id: String): WebChatModel? = models.firstOrNull { it.id == id }

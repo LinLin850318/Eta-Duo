@@ -3,6 +3,7 @@ package io.github.mangi.eta.duo
 import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
@@ -39,6 +41,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
@@ -46,12 +49,12 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
 /**
- * Eta Duo · 开源模型下载屏幕。
+ * Eta Duo · 多源开源模型下载屏幕（v0.0.2）。
  *
- * - 顶部搜索框：输入关键字检索 Hugging Face Hub 公共模型；
- * - 列表：每条模型卡片展示仓库名 / 下载量 / 标签；
+ * - 数据源条：Hugging Face（镜像回退）/ ModelScope / Ollama Library / Gitee AI / 墨云模型库；
+ * - 顶部搜索框：直接拉取模型列表让用户选择下载，后台自动从对应站点下载；
  * - 点击展开文件列表，对 .gguf / .onnx / .safetensors / .bin 等模型文件提供「下载」入口，
- *   触发 [ModelDownloadManager] 与下载前台服务（实时活动通知）。
+ *   触发 [ModelDownloadManager] 与下载前台服务（实时活动通知 + 速率可调）。
  * - 同时支持手动粘贴任意直链 URL 进行下载。
  */
 @Composable
@@ -61,17 +64,26 @@ fun ModelHubScreen(onBack: () -> Unit) {
     val repo = remember { ModelHubRepository() }
     val manager = remember { DuoAppHolder.duoDownloadManager ?: ModelDownloadManager(context) }
     var query by rememberSaveable { mutableStateOf("") }
+    var source by rememberSaveable { mutableStateOf(ModelHubRepository.ModelSource.HUGGINGFACE) }
     var results by remember { mutableStateOf<List<ModelHubRepository.ModelItem>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }
     var expandedId by remember { mutableStateOf<String?>(null) }
     var files by remember { mutableStateOf<Map<String, List<ModelHubRepository.ModelFile>>>(emptyMap()) }
     val tasks by manager.tasks.collectAsState()
 
-    LaunchedEffect(Unit) {
-        loading = true
-        runCatching { results = repo.search("llama", 30) }
-        loading = false
+    fun search() {
+        scope.launch {
+            loading = true
+            expandedId = null
+            results = runCatching { repo.search(source, query, 40) }
+                .onFailure { DuoLogger.e("ModelHub", "搜索失败（${source.label}）：${it.message}") }
+                .getOrDefault(emptyList())
+            if (results.isEmpty()) DuoLogger.w("ModelHub", "${source.label} 检索无结果或网络不可达")
+            loading = false
+        }
     }
+
+    LaunchedEffect(Unit) { search() }
 
     Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         Column(modifier = Modifier.fillMaxSize()) {
@@ -83,6 +95,35 @@ fun ModelHubScreen(onBack: () -> Unit) {
                     Icon(Icons.AutoMirrored.Rounded.ArrowBack, "返回", tint = MaterialTheme.colorScheme.onSurface)
                 }
                 Text("模型下载", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
+            }
+            // 数据源选择条
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                ModelHubRepository.ModelSource.entries.forEach { s ->
+                    val selected = s == source
+                    Text(
+                        text = s.label,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = if (selected) Color.White else MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(
+                                if (selected) DuoViolet else MaterialTheme.colorScheme.surfaceContainerHigh,
+                            )
+                            .clickable {
+                                if (source != s) {
+                                    source = s
+                                    search()
+                                }
+                            }
+                            .padding(horizontal = 14.dp, vertical = 8.dp),
+                    )
+                }
             }
             // 搜索框
             Row(
@@ -101,22 +142,16 @@ fun ModelHubScreen(onBack: () -> Unit) {
                     modifier = Modifier.weight(1f).padding(horizontal = 12.dp),
                     cursorBrush = androidx.compose.ui.graphics.SolidColor(MaterialTheme.colorScheme.primary),
                     decorationBox = { inner ->
-                        if (query.isEmpty()) Text("搜索 Hugging Face 模型…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (query.isEmpty()) Text("搜索 ${source.label} 模型…", color = MaterialTheme.colorScheme.onSurfaceVariant)
                         inner()
                     },
                 )
                 if (query.isNotEmpty()) {
-                    IconButton(onClick = { query = "" }) {
+                    IconButton(onClick = { query = ""; search() }) {
                         Icon(Icons.Rounded.Close, "清除", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
-                IconButton(onClick = {
-                    scope.launch {
-                        loading = true
-                        runCatching { results = repo.search(query, 40) }
-                        loading = false
-                    }
-                }) {
+                IconButton(onClick = { search() }) {
                     Icon(Icons.Rounded.Search, "搜索", tint = MaterialTheme.colorScheme.primary)
                 }
             }
@@ -131,23 +166,36 @@ fun ModelHubScreen(onBack: () -> Unit) {
                 items(results) { item ->
                     ModelItemCard(
                         item = item,
+                        source = source,
                         expanded = expandedId == item.repoId,
                         files = files[item.repoId].orEmpty(),
                         downloadingTasks = tasks,
                         onToggle = {
                             val newId = if (expandedId == item.repoId) null else item.repoId
                             expandedId = newId
-                            if (newId != null && files[newId] == null) {
+                            if (newId != null && files[newId] == null && source.downloadable) {
                                 scope.launch {
-                                    files = files + (newId to runCatching { repo.listFiles(newId) }.getOrDefault(emptyList()))
+                                    files = files + (
+                                        newId to runCatching { repo.listFiles(source, newId) }
+                                            .onFailure { DuoLogger.e("ModelHub", "文件列表失败：${it.message}") }
+                                            .getOrDefault(emptyList())
+                                        )
                                 }
                             }
                         },
-                        onDownloadFile = { file ->
-                            val url = repo.resolveUrl(item.repoId, file.path)
-                            manager.enqueue(item.repoId + "::" + file.path, url, file.path.split("/").last())
+                        onDownload = { fileName, url ->
+                            manager.enqueue(item.repoId + "::" + fileName, url, fileName)
+                            DuoLogger.i("ModelHub", "开始下载：${item.repoId} / $fileName（${source.label}）")
                             // 拉起前台服务
                             runCatching { context.startForegroundService(Intent(context, ModelDownloadService::class.java)) }
+                        },
+                        onResolveUrl = { fileName, onReady ->
+                            scope.launch {
+                                val url = runCatching { repo.resolveUrl(source, item.repoId, fileName) }
+                                    .onFailure { DuoLogger.e("ModelHub", "解析直链失败：${it.message}") }
+                                    .getOrNull()
+                                if (url != null) onReady(url)
+                            }
                         },
                     )
                 }
@@ -162,11 +210,13 @@ fun ModelHubScreen(onBack: () -> Unit) {
 @Composable
 private fun ModelItemCard(
     item: ModelHubRepository.ModelItem,
+    source: ModelHubRepository.ModelSource,
     expanded: Boolean,
     files: List<ModelHubRepository.ModelFile>,
     downloadingTasks: Map<String, ModelDownloadManager.DownloadTask>,
     onToggle: () -> Unit,
-    onDownloadFile: (ModelHubRepository.ModelFile) -> Unit,
+    onDownload: (fileName: String, url: String) -> Unit,
+    onResolveUrl: (fileName: String, onReady: (String) -> Unit) -> Unit,
 ) {
     Column(
         modifier = Modifier.fillMaxWidth()
@@ -177,14 +227,25 @@ private fun ModelItemCard(
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Text(
-            text = item.repoId,
+            text = item.name.ifBlank { item.repoId },
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.onSurface,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
         Text(
-            text = "↓ ${item.downloads}   ♥ ${item.likes}   ${item.pipeline ?: ""}",
+            text = item.repoId,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            text = buildString {
+                append("↓ ${item.downloads}   ♥ ${item.likes}")
+                if (item.sizeMb > 0) append("   ${item.sizeMb}MB")
+                append("   ${item.pipeline ?: source.label}")
+            },
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -197,20 +258,48 @@ private fun ModelItemCard(
                 overflow = TextOverflow.Ellipsis,
             )
         }
+        if (item.note.isNotBlank()) {
+            Text(
+                text = item.note,
+                style = MaterialTheme.typography.labelSmall,
+                color = DuoCyan,
+            )
+        }
         if (expanded) {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 8.dp)) {
-                if (files.isEmpty()) {
-                    Text("加载文件列表中…", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                } else {
-                    files.filter { isModelFile(it.path) }.take(20).forEach { file ->
-                        FileRow(
-                            file = file,
-                            task = downloadingTasks[file.path],
-                            onDownload = { onDownloadFile(file) },
+                when {
+                    !source.downloadable -> {
+                        Text(
+                            "该源为在线模型目录，不支持文件下载；请在「网页直聊」或 API 工具中使用。",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    if (files.none { isModelFile(it.path) }) {
-                        Text("该仓库未发现可下载模型文件", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    source == ModelHubRepository.ModelSource.MOYUN && item.directUrl != null -> {
+                        val fileName = item.directUrl.substringAfterLast('/')
+                        FileRow(
+                            file = ModelHubRepository.ModelFile(fileName, item.sizeMb * 1024 * 1024, true),
+                            task = downloadingTasks[item.repoId + "::" + fileName],
+                            onDownload = { onDownload(fileName, item.directUrl) },
+                        )
+                    }
+                    else -> {
+                        val modelFiles = files.filter { isModelFile(it.path) }.take(20)
+                        if (files.isEmpty()) {
+                            Text("加载文件列表中…", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        } else if (modelFiles.isEmpty()) {
+                            Text("该仓库未发现可下载模型文件", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        } else {
+                            modelFiles.forEach { file ->
+                                FileRow(
+                                    file = file,
+                                    task = downloadingTasks[item.repoId + "::" + file.path],
+                                    onDownload = {
+                                        onResolveUrl(file.path) { url -> onDownload(file.path.substringAfterLast('/'), url) }
+                                    },
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -258,7 +347,5 @@ private fun FileRow(
 private fun isModelFile(path: String): Boolean {
     val lower = path.lowercase()
     return lower.endsWith(".gguf") || lower.endsWith(".onnx") || lower.endsWith(".safetensors") ||
-        lower.endsWith(".bin") || lower.endsWith(".pt") || lower.endsWith(".gguf-00001-of-00005") ||
-        lower.contains(".gguf")
+        lower.endsWith(".bin") || lower.endsWith(".pt") || lower.contains(".gguf")
 }
-

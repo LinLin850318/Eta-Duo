@@ -10,7 +10,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 /**
@@ -31,7 +31,10 @@ class ModelDownloadService : Service() {
             ?: ModelDownloadManager(applicationContext).also { DuoAppHolder.bind(this, it) }
         startForegroundCompat()
         scope.launch {
-            manager.tasks.collectLatest { snapshot ->
+            // 卡片/通知刷新速率由用户设置控制（DuoPrefs.notifyRefreshMs）
+            var lastAlertedId: String? = null
+            while (isActive) {
+                val snapshot = manager.tasks.value
                 val running = snapshot.values.firstOrNull {
                     it.status == ModelDownloadManager.DownloadTask.Status.RUNNING
                 }
@@ -48,18 +51,30 @@ class ModelDownloadService : Service() {
                     val done = snapshot.values.firstOrNull {
                         it.status == ModelDownloadManager.DownloadTask.Status.COMPLETED
                     }
-                    if (done != null) {
+                    if (done != null && done.id != lastAlertedId) {
+                        lastAlertedId = done.id
+                        DuoLogger.i("Download", "下载完成：${done.fileName}")
                         val n = DuoNotifications.buildAlert(
                             this@ModelDownloadService,
                             "下载完成",
-                            "${done.fileName} 已保存到 ${ModelDownloadManager(applicationContext).modelFile(done.fileName).parentFile?.absolutePath ?: "models/"}",
+                            "${done.fileName} 已保存到 ${manager.modelFile(done.fileName).parentFile?.absolutePath ?: "models/"}",
                         )
                         DuoNotifications.notify(this@ModelDownloadService, DuoNotifications.ID_ALERT, n)
                         manager.cancel(done.id)
                     }
-                    stopForegroundCompat()
-                    stopSelf()
+                    if (snapshot.values.none {
+                            it.status == ModelDownloadManager.DownloadTask.Status.RUNNING ||
+                                it.status == ModelDownloadManager.DownloadTask.Status.QUEUED
+                        }
+                    ) {
+                        stopForegroundCompat()
+                        stopSelf()
+                        break
+                    }
                 }
+                kotlinx.coroutines.delay(
+                    DuoPrefs.state.value.notifyRefreshMs.coerceIn(200L, 10_000L),
+                )
             }
         }
     }
