@@ -30,10 +30,10 @@
     <uses-permission android:name="android.permission.VIBRATE" />
 
     <permission
-        android:name="io.github.mangi.eta.duo.permission.CONTROL_ACCESSIBILITY_PROTECTION"
+        android:name="com.eta.duo.dlam.permission.CONTROL_ACCESSIBILITY_PROTECTION"
         android:protectionLevel="signature" />
 
-    <uses-permission android:name="io.github.mangi.eta.duo.permission.CONTROL_ACCESSIBILITY_PROTECTION" />
+    <uses-permission android:name="com.eta.duo.dlam.permission.CONTROL_ACCESSIBILITY_PROTECTION" />
 
     <queries>
         <package android:name="com.google.android.googlequicksearchbox" />
@@ -168,7 +168,7 @@
 
         <provider
             android:name=".agent.accessibility.AgentAccessibilityHealthProvider"
-            android:authorities="io.github.mangi.eta.duo.accessibility.health"
+            android:authorities="com.eta.duo.dlam.accessibility.health"
             android:exported="true"
             android:grantUriPermissions="false"
             android:permission="android.permission.MANAGE_ACCESSIBILITY" />

@@ -19,10 +19,15 @@ object DuoPrefs {
     val REFRESH_OPTIONS = listOf(500L, 1000L, 2000L, 5000L)
     const val DEFAULT_REFRESH_MS = 1000L
 
+    /** 玻璃透明度档位（0=更透亮，1=更实） */
+    val GLASS_OPACITY_OPTIONS = listOf(0.45f, 0.62f, 0.80f)
+    const val DEFAULT_GLASS_OPACITY = 0.62f
+
     data class State(
         val notifyRefreshMs: Long = DEFAULT_REFRESH_MS,
         val logEnabled: Boolean = true,
         val logVerbose: Boolean = false,
+        val glassOpacity: Float = DEFAULT_GLASS_OPACITY,
     )
 
     private val _state = MutableStateFlow(State())
@@ -37,6 +42,7 @@ object DuoPrefs {
                 notifyRefreshMs = prefs!!.getLong(KEY_REFRESH, DEFAULT_REFRESH_MS),
                 logEnabled = prefs!!.getBoolean(KEY_LOG_ENABLED, true),
                 logVerbose = prefs!!.getBoolean(KEY_LOG_VERBOSE, false),
+                glassOpacity = prefs!!.getFloat(KEY_GLASS_OPACITY, DEFAULT_GLASS_OPACITY),
             )
         }
     }
@@ -44,6 +50,11 @@ object DuoPrefs {
     fun setNotifyRefreshMs(ms: Long) {
         prefs?.edit()?.putLong(KEY_REFRESH, ms)?.apply()
         _state.value = _state.value.copy(notifyRefreshMs = ms)
+    }
+
+    fun setGlassOpacity(opacity: Float) {
+        prefs?.edit()?.putFloat(KEY_GLASS_OPACITY, opacity)?.apply()
+        _state.value = _state.value.copy(glassOpacity = opacity)
     }
 
     fun setLogEnabled(enabled: Boolean) {
@@ -59,4 +70,5 @@ object DuoPrefs {
     private const val KEY_REFRESH = "notify_refresh_ms"
     private const val KEY_LOG_ENABLED = "log_enabled"
     private const val KEY_LOG_VERBOSE = "log_verbose"
+    private const val KEY_GLASS_OPACITY = "glass_opacity"
 }

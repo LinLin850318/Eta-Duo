@@ -23,6 +23,7 @@ import androidx.compose.material.icons.automirrored.rounded.Chat
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Inventory2
 import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -61,6 +62,7 @@ val DuoTopLevelRoutes = setOf(
     AppRoute.Permissions,
     AppRoute.SystemEnhance,
     AppRoute.Settings,
+    AppRoute.LocalModels,
 )
 
 /** 滚动感知玻璃进度（0=未滚动 1=完全展开模糊），72.dp 阈值同 MoYunLog */
@@ -101,10 +103,7 @@ fun Modifier.duoDynamicGlassScrim(
     val p = state.progress.value
     if (p <= 0.01f) return this
     return this
-        .graphicsLayer {
-            alpha = p.coerceIn(0f, 1f)
-            compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen
-        }
+        .graphicsLayer { alpha = p.coerceIn(0f, 1f) }
         .duoGlass()
         .then(modifier)
 }
@@ -130,6 +129,7 @@ fun DuoBottomBar(
         DuoTab(AppRoute.Chat, "对话", Icons.AutoMirrored.Rounded.Chat),
         DuoTab(AppRoute.WebChat, "直聊", Icons.Rounded.Language),
         DuoTab(AppRoute.ModelHub, "模型", Icons.Rounded.Inventory2),
+        DuoTab(AppRoute.LocalModels, "推理", Icons.Rounded.Memory),
         DuoTab(null, "日志", Icons.Rounded.Description, onOpenLogs = true),
         DuoTab(AppRoute.Settings, "设置", Icons.Rounded.Settings),
     )
@@ -153,7 +153,8 @@ fun DuoBottomBar(
                     .height(62.dp)
                     .clip(DuoTheme.Pill)
                     .duoGlass()
-                    .duoGlassSpecular(DuoTheme.Pill),
+                    .duoGlassSpecular(DuoTheme.Pill)
+                    .duoEdgeGlow(DuoTheme.Pill, intensity = 0.5f),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceEvenly,
             ) {

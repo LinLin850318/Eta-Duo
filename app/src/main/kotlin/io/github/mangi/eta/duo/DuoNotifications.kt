@@ -42,6 +42,10 @@ object DuoNotifications {
     const val ID_BUBBLE = 0x4D04
     const val ID_ALERT = 0x4D05
 
+    /** Eta Duo：AI 思考/回复 实时活动通知（与下载实况分 ID，互不覆盖） */
+    const val ID_AI_LIVE = 0x4D06
+    const val ID_UPDATE_LIVE = 0x4D07
+
     /** 系统是否具备原生 Live Update（实时活动）能力 */
     val supportsNativeLiveUpdate: Boolean
         get() = Build.VERSION.SDK_INT >= 36
@@ -338,6 +342,16 @@ object DuoNotifications {
 
     fun notify(context: Context, id: Int, notification: Notification) {
         context.getSystemService(NotificationManager::class.java)?.notify(id, notification)
+    }
+
+    /** AI 思考/回复 实时活动（上岛） */
+    fun showAiLive(context: Context, title: String, text: String) {
+        val n = buildLiveUpdate(context, title = title, text = text, current = 0, total = 0)
+        notify(context, ID_AI_LIVE, n)
+    }
+
+    fun cancelAiLive(context: Context) {
+        cancel(context, ID_AI_LIVE)
     }
 
     fun formatBytes(bytes: Long): String {

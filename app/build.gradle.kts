@@ -18,11 +18,11 @@ android {
 
     defaultConfig {
         // Eta Duo：独立包名，可与原版 Eta 共存安装
-        applicationId = "io.github.mangi.eta.duo"
+        applicationId = "com.eta.duo.dlam"
         minSdk = 34
         targetSdk = 36
-        versionCode = 2
-        versionName = "0.0.2-beta"
+        versionCode = 3
+        versionName = "0.0.3-beta"
     }
 
     signingConfigs {

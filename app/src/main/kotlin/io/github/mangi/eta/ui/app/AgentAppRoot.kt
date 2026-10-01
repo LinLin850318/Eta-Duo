@@ -56,6 +56,7 @@ import io.github.mangi.eta.duo.DuoUpdateCenter
 import io.github.mangi.eta.duo.DuoUpdateCenterOverlay
 import io.github.mangi.eta.duo.ModelHubRepository
 import io.github.mangi.eta.duo.ModelHubScreen
+import io.github.mangi.eta.duo.LocalModelsScreen
 import io.github.mangi.eta.duo.WebChatScreen
 import io.github.mangi.eta.ui.AppearanceSettingsScreen
 import io.github.mangi.eta.ui.SettingsScreen
@@ -148,6 +149,25 @@ fun AgentAppRoot(
     var navigationResetKey by rememberSaveable { mutableIntStateOf(0) }
     val appViewModel = viewModel<AgentAppViewModel>()
     val agentState = appViewModel.state
+
+    // Eta Duo：AI 思考/回复 实时活动上岛通知（参考 MoYunLog / 实况通知）
+    LaunchedEffect(agentState.homeState.isStreaming) {
+        val streaming = agentState.homeState.isStreaming
+        if (streaming) {
+            DuoNotifications.ensure(context)
+            val n = DuoNotifications.buildLiveUpdate(
+                context,
+                title = "AI 正在思考…",
+                text = "Eta Duo 生成回复中",
+                current = 0,
+                total = 0,
+            )
+            DuoNotifications.notify(context, DuoNotifications.ID_AI_LIVE, n)
+            DuoLogger.i("DuoLive", "AI 思考开始：实况卡片已上岛")
+        } else {
+            DuoNotifications.cancel(context, DuoNotifications.ID_AI_LIVE)
+        }
+    }
     val characterStore = viewModel<CharacterLibraryViewModel>().store
     val communityCatalogStore = viewModel<CommunityCatalogViewModel>().store
     val requestExecutionNotifications = rememberExecutionNotificationRequest()
@@ -765,6 +785,10 @@ fun AgentAppRoot(
             // Eta Duo：开源模型下载
             entry<AppRoute.ModelHub>(swipeDismiss = swipeDismiss) {
                 ModelHubScreen(onBack = ::popRoute)
+            }
+            // Eta Duo：GGUF 本地推理
+            entry<AppRoute.LocalModels>(swipeDismiss = swipeDismiss) {
+                LocalModelsScreen(onBack = ::popRoute)
             }
         }
     }

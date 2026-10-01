@@ -36,11 +36,12 @@ val LocalDuoHazeState = staticCompositionLocalOf<HazeState?> { null }
 val DuoViolet = Color(0xFF5B6BFF)
 val DuoCyan = Color(0xFF12C2E9)
 
-/** 液态玻璃修饰符：给任意"玻璃面板"使用 */
+/** 液态玻璃修饰符：给任意"玻璃面板"使用（透明度由设置「玻璃透明度」控制） */
 @Composable
 fun Modifier.duoGlass(state: HazeState? = LocalDuoHazeState.current): Modifier {
     val dark = isSystemInDarkTheme()
-    val tint = if (dark) Color(0xFF0E1016).copy(alpha = 0.62f) else Color.White.copy(alpha = 0.60f)
+    val opacity = DuoPrefs.state.value.glassOpacity
+    val tint = if (dark) Color(0xFF0E1016).copy(alpha = opacity) else Color.White.copy(alpha = opacity)
     val base = if (dark) Color(0xFF000000) else Color(0xFFF4F5F7)
     return if (state == null) {
         this.background(Color(0xF0101116).copy(alpha = 0.94f))
@@ -62,5 +63,23 @@ fun Modifier.duoGlassSpecular(shape: Shape = DuoTheme.Pill): Modifier {
     val top = if (dark) Color.White.copy(alpha = 0.28f) else Color.White.copy(alpha = 0.95f)
     val bottom = if (dark) Color.White.copy(alpha = 0.05f) else Color.Black.copy(alpha = 0.06f)
     return this.border(width = 1.dp, brush = Brush.verticalGradient(listOf(top, bottom)), shape = shape)
+}
+
+/**
+ * 边缘质感光效：环绕边缘的极光渐变描边（紫→青 sweep 渐变 + 内侧柔光），
+ * 应用于底栏/卡片/弹窗等玻璃面板边缘，营造高级质感。
+ */
+@Composable
+fun Modifier.duoEdgeGlow(shape: Shape = DuoTheme.CardLarge, intensity: Float = 0.55f): Modifier {
+    val brush = Brush.sweepGradient(
+        0f to DuoViolet.copy(alpha = intensity),
+        0.25f to DuoCyan.copy(alpha = intensity * 0.7f),
+        0.5f to Color.White.copy(alpha = intensity * 0.35f),
+        0.75f to DuoCyan.copy(alpha = intensity * 0.7f),
+        1f to DuoViolet.copy(alpha = intensity),
+    )
+    return this
+        .border(width = 1.5.dp, brush = brush, shape = shape)
+        .border(width = 0.5.dp, color = Color.White.copy(alpha = intensity * 0.5f), shape = shape)
 }
 

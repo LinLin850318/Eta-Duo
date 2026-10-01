@@ -411,5 +411,6 @@ private fun titleForRoute(route: AppRoute?): String = when (route) {
     is AppRoute.ModelProviderNew -> stringResource(R.string.route_new_provider)
     is AppRoute.WebChat -> "网页直聊"
     is AppRoute.ModelHub -> "模型下载"
+    is AppRoute.LocalModels -> "本地推理"
     null -> stringResource(R.string.app_name)
 }

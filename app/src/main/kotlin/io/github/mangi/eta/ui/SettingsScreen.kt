@@ -341,6 +341,32 @@ private fun SettingsPageContent(
                     )
 
                     EtaPreferenceDivider()
+                    EtaArrowPreference(
+                        title = "玻璃透明度",
+                        summary = "毛玻璃面板不透明度：${"%.2f".format(duoPrefsState.glassOpacity)}",
+                        startAction = {
+                            EtaPreferenceIcon(
+                                icon = androidx.compose.material.icons.Icons.Rounded.Palette,
+                                tint = EtaPreferenceColors.Violet,
+                            )
+                        },
+                        endActions = {
+                            androidx.compose.material3.Text(
+                                text = "点击切换",
+                                style = androidx.compose.material3.MaterialTheme.typography.labelMedium,
+                                color = EtaPreferenceColors.Violet,
+                            )
+                        },
+                        onClick = {
+                            val options = io.github.mangi.eta.duo.DuoPrefs.GLASS_OPACITY_OPTIONS
+                            val idx = options.indexOf(duoPrefsState.glassOpacity)
+                            io.github.mangi.eta.duo.DuoPrefs.setGlassOpacity(
+                                options[(idx + 1).mod(options.size)],
+                            )
+                        },
+                    )
+
+                    EtaPreferenceDivider()
                     EtaSwitchPreference(
                         title = "日志记录",
                         summary = "记录应用运行日志（写入应用私有目录）",
@@ -894,15 +920,17 @@ private fun SettingsPageContent(
                     )
 
                     EtaPreferenceDivider()
+                    // Eta Duo：问题反馈入口替换为历史日志入口
                     EtaArrowPreference(
-                        title = stringResource(R.string.ui_about_feedback_title),
+                        title = "历史日志",
+                        summary = "查看应用运行历史日志（原「问题反馈」入口）",
                         startAction = {
                             EtaPreferenceIcon(
                                 icon = Icons.Rounded.BugReport,
                                 tint = EtaPreferenceColors.Orange,
                             )
                         },
-                        onClick = { openUrl("https://github.com/Mangi-11/Eta/issues") },
+                        onClick = { showDuoLog = true },
                     )
 
                     EtaPreferenceDivider()

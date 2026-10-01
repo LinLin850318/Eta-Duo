@@ -54,6 +54,9 @@ sealed interface AppRoute : NavKey {
     @Serializable
     data object ModelHub : AppRoute
 
+    // Eta Duo：GGUF 本地推理
+    data object LocalModels : AppRoute
+
     @Serializable
     data object AppearanceSettings : AppRoute
 
