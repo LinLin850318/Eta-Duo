@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -53,12 +54,11 @@ import androidx.compose.ui.viewinterop.AndroidView
  * - 对话态：内置 WebView 打开模型网页，桌面 UA、Cookie 持久、后退按钮接管返回栈。
  */
 @Composable
-fun WebChatScreen(onBack: () -> Unit) {
+fun WebChatScreen() {
     var selected by rememberSaveable { mutableStateOf<WebChatModel?>(null) }
     val current = selected
     if (current == null) {
         WebChatPicker(
-            onBack = onBack,
             onPick = { selected = it },
         )
     } else {
@@ -70,37 +70,28 @@ fun WebChatScreen(onBack: () -> Unit) {
 }
 
 @Composable
-private fun WebChatPicker(onBack: () -> Unit, onPick: (WebChatModel) -> Unit) {
+private fun WebChatPicker(onPick: (WebChatModel) -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background),
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "返回", tint = MaterialTheme.colorScheme.onSurface)
-            }
-            Text(
-                text = "网页直聊",
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.padding(start = 4.dp),
-            )
-        }
+        DuoPageHeader(title = "网页直聊")
         Text(
             text = "直接使用各模型官方网页对话，登录态由 WebView 自动保存",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
+            modifier = Modifier.padding(horizontal = 20.dp),
         )
+        val dockBottomSpace = rememberDuoDockBottomSpace()
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(16.dp),
+            contentPadding = PaddingValues(
+                start = 16.dp,
+                top = 12.dp,
+                end = 16.dp,
+                bottom = dockBottomSpace,
+            ),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             items(WebChatCatalog.models) { model ->
@@ -122,14 +113,29 @@ private fun ModelCard(model: WebChatModel, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
+        // 品牌 logo：无 tint、中性浅底，保证品牌色不被重染；缺失时退化为通用图标
         Box(
             modifier = Modifier
                 .size(44.dp)
                 .clip(RoundedCornerShape(14.dp))
-                .background(MaterialTheme.colorScheme.primaryContainer),
+                .background(
+                    if (model.logoRes != 0) {
+                        MaterialTheme.colorScheme.surfaceContainerHighest
+                    } else {
+                        MaterialTheme.colorScheme.primaryContainer
+                    },
+                ),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(model.icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
+            if (model.logoRes != 0) {
+                androidx.compose.foundation.Image(
+                    painter = androidx.compose.ui.res.painterResource(model.logoRes),
+                    contentDescription = null,
+                    modifier = Modifier.size(30.dp),
+                )
+            } else {
+                Icon(model.icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
+            }
         }
         Column(modifier = Modifier.weight(1f)) {
             Text(
@@ -181,6 +187,7 @@ private fun WebChatConversation(model: WebChatModel, onBack: () -> Unit) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .statusBarsPadding()
                     .background(MaterialTheme.colorScheme.surface)
                     .padding(horizontal = 8.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,

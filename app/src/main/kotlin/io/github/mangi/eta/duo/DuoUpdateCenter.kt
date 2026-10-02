@@ -9,10 +9,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
@@ -108,11 +110,39 @@ object DuoUpdateCenter {
     fun dismissUpdate() { pendingUpdate = null }
     fun dismissUpToDate() { showUpToDate = false }
 
+    /** 历史公告（设置页「历史公告」入口查看） */
+    var announcementHistory by mutableStateOf<List<DuoUpdateChecker.Announcement>>(emptyList())
+        private set
+    var showAnnouncementHistory by mutableStateOf(false)
+        private set
+
+    fun openAnnouncementHistory(context: Context, scope: CoroutineScope) {
+        showAnnouncementHistory = true
+        scope.launch {
+            val result = DuoUpdateChecker.check()
+            announcementHistory = result.announcements
+        }
+    }
+
+    fun dismissAnnouncementHistory() { showAnnouncementHistory = false }
+
     /**
-     * 触发下载：优先用 [DuoSigningPin] 校验远端 APK 签名（如已下载到本地）；
-     * 此处仅打开可信下载页（gitee.com），实际安装前签名校验由应用安装器
-     * 配合系统 PackageInstaller 校验，签名不一致将被 [DuoSigningPin] 拒绝。
+     * 应用内下载更新：优先 Gitee Release 直链 / 蓝奏云直链，进度由
+     * [DuoApkInstaller] 驱动；下载完成自动唤起安装器，无需跳转浏览器。
+     * 若地址不可应用内下载，回退到系统浏览器打开可信下载页。
      */
+    fun startInAppUpdate(context: Context, scope: CoroutineScope, config: DuoUpdateChecker.UpdateConfig) {
+        val url = config.primaryDownloadUrl
+        scope.launch {
+            val ok = DuoApkInstaller.download(context, url)
+            if (ok) {
+                DuoApkInstaller.install(context)
+            } else if (!DuoUpdateChecker.isTrustedDownloadUrl(url)) {
+                // 非可信地址不回退浏览器，避免跳转外链
+            }
+        }
+    }
+
     fun openDownload(context: Context, config: DuoUpdateChecker.UpdateConfig) {
         val url = config.primaryDownloadUrl
         if (!DuoUpdateChecker.isTrustedDownloadUrl(url)) {
@@ -202,12 +232,106 @@ fun DuoUpdateCenterOverlay() {
                     )
                 }
             },
-            confirmText = "立即更新",
-            onConfirm = { DuoUpdateCenter.openDownload(context, config); if (!config.force) DuoUpdateCenter.dismissUpdate() },
+            confirmText = "应用内更新",
+            onConfirm = { DuoUpdateCenter.startInAppUpdate(context, scope, config); if (!config.force) DuoUpdateCenter.dismissUpdate() },
             dismissText = if (config.force) null else "稍后",
             onDismiss = if (config.force) null else ({ DuoUpdateCenter.dismissUpdate() }),
             dismissOnBackPress = !config.force,
             dismissOnClickOutside = !config.force,
+        )
+        return
+    }
+
+    // 应用内下载进度弹窗
+    val dlState by DuoApkInstaller.state.collectAsState()
+    val dlProgress by DuoApkInstaller.progress.collectAsState()
+    val dlError by DuoApkInstaller.error.collectAsState()
+    if (dlState != DuoApkInstaller.State.IDLE) {
+        DuoGlassDialog(
+            onDismissRequest = { if (dlState != DuoApkInstaller.State.DOWNLOADING) DuoApkInstaller.cancel() },
+            title = when (dlState) {
+                DuoApkInstaller.State.DOWNLOADING -> "正在下载更新"
+                DuoApkInstaller.State.DONE -> "下载完成"
+                DuoApkInstaller.State.FAILED -> "下载失败"
+                else -> "已取消"
+            },
+            content = {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    LinearProgressIndicator(
+                        progress = { dlProgress },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Text(
+                        when (dlState) {
+                            DuoApkInstaller.State.DOWNLOADING -> "${(dlProgress * 100).toInt()}% · 请勿退出应用"
+                            DuoApkInstaller.State.DONE -> "准备唤起安装器…"
+                            DuoApkInstaller.State.FAILED -> dlError ?: "下载失败"
+                            DuoApkInstaller.State.CANCELLED -> "已取消下载"
+                            else -> ""
+                        },
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            },
+            confirmText = when (dlState) {
+                DuoApkInstaller.State.DONE -> "安装"
+                DuoApkInstaller.State.FAILED -> "重试"
+                else -> "关闭"
+            },
+            onConfirm = {
+                when (dlState) {
+                    DuoApkInstaller.State.DONE -> DuoApkInstaller.install(context)
+                    DuoApkInstaller.State.FAILED -> { /* 用户在设置页重新触发 */ }
+                    else -> {}
+                }
+                if (dlState != DuoApkInstaller.State.DOWNLOADING) {
+                    DuoApkInstaller.cancel()
+                }
+            },
+            dismissText = if (dlState == DuoApkInstaller.State.DOWNLOADING) "取消" else null,
+            onDismiss = { DuoApkInstaller.cancel() },
+            dismissOnBackPress = dlState != DuoApkInstaller.State.DOWNLOADING,
+            dismissOnClickOutside = dlState != DuoApkInstaller.State.DOWNLOADING,
+        )
+        return
+    }
+
+    // 历史公告弹窗
+    if (DuoUpdateCenter.showAnnouncementHistory) {
+        val items = DuoUpdateCenter.announcementHistory
+        DuoGlassDialog(
+            onDismissRequest = { DuoUpdateCenter.dismissAnnouncementHistory() },
+            title = "历史公告",
+            content = {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    if (items.isEmpty()) {
+                        Text("暂无历史公告", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    } else {
+                        items.forEach { a ->
+                            Text(
+                                buildString {
+                                    if (a.date.isNotBlank()) append("[${a.date}] ")
+                                    append(a.title.ifBlank { "公告" })
+                                },
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                            Text(a.content, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface)
+                        }
+                    }
+                }
+            },
+            confirmText = "关闭",
+            onConfirm = { DuoUpdateCenter.dismissAnnouncementHistory() },
+            dismissText = null,
+            onDismiss = null,
         )
         return
     }

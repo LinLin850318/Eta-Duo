@@ -52,18 +52,34 @@ import kotlin.math.abs
  *   达到阈值后顶栏玻璃层渐显（同 MoYunNavHost 的滚动感知方案）。
  */
 
-/** 底栏显示的一级路由集合 */
+/**
+ * 底栏停靠的一级路由集合。
+ *
+ * 经 Eta Duo 调整：「网页直聊 / 模型下载 / 本地推理 / 运行日志」均已升格为**一级页面**，
+ * 切到这些页面时底栏保持可见。
+ */
 val DuoTopLevelRoutes = setOf(
     AppRoute.Home,
     AppRoute.Chat,
-    AppRoute.Tools,
-    AppRoute.Skills,
-    AppRoute.Characters,
-    AppRoute.Permissions,
-    AppRoute.SystemEnhance,
-    AppRoute.Settings,
+    AppRoute.WebChat,
+    AppRoute.ModelHub,
     AppRoute.LocalModels,
+    AppRoute.Logs,
+    AppRoute.Settings,
 )
+
+/**
+ * 悬浮 Dock 尺寸常量（统一来源，避免各页面用魔法数字对齐）。
+ *
+ * [Reserve] 是 Dock 在「导航栏基线之上」占据的纵向空间，供页面内容 / 输入框预留，
+ * 彻底消除悬浮底栏遮挡最后一项与输入区的问题。
+ */
+object DuoDockDims {
+    val Height = 62.dp
+    val BottomMargin = 10.dp
+    val Gap = 8.dp
+    val Reserve = Height + BottomMargin + Gap   // 80.dp
+}
 
 /** 滚动感知玻璃进度（0=未滚动 1=完全展开模糊），72.dp 阈值同 MoYunLog */
 @Stable
@@ -109,10 +125,9 @@ fun Modifier.duoDynamicGlassScrim(
 }
 
 private data class DuoTab(
-    val route: AppRoute?,
+    val route: AppRoute,
     val label: String,
     val icon: ImageVector,
-    val onOpenLogs: Boolean = false,
 )
 
 /**
@@ -122,7 +137,6 @@ private data class DuoTab(
 fun DuoBottomBar(
     currentRoute: AppRoute?,
     onNavigate: (AppRoute) -> Unit,
-    onOpenLogs: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val tabs = listOf(
@@ -130,7 +144,7 @@ fun DuoBottomBar(
         DuoTab(AppRoute.WebChat, "直聊", Icons.Rounded.Language),
         DuoTab(AppRoute.ModelHub, "模型", Icons.Rounded.Inventory2),
         DuoTab(AppRoute.LocalModels, "推理", Icons.Rounded.Memory),
-        DuoTab(null, "日志", Icons.Rounded.Description, onOpenLogs = true),
+        DuoTab(AppRoute.Logs, "日志", Icons.Rounded.Description),
         DuoTab(AppRoute.Settings, "设置", Icons.Rounded.Settings),
     )
 
@@ -144,13 +158,13 @@ fun DuoBottomBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
-                .padding(start = 16.dp, end = 16.dp, bottom = 10.dp),
+                .padding(start = 16.dp, end = 16.dp, bottom = DuoDockDims.BottomMargin),
             contentAlignment = Alignment.Center,
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(62.dp)
+                    .height(DuoDockDims.Height)
                     .clip(DuoTheme.Pill)
                     .duoGlass()
                     .duoGlassSpecular(DuoTheme.Pill)
@@ -159,7 +173,7 @@ fun DuoBottomBar(
                 horizontalArrangement = Arrangement.SpaceEvenly,
             ) {
                 tabs.forEach { tab ->
-                    val selected = !tab.onOpenLogs && tab.route == currentRoute
+                    val selected = tab.route == currentRoute
                     val tint = if (selected) DuoViolet else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.62f)
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -171,7 +185,7 @@ fun DuoBottomBar(
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = null,
                             ) {
-                                if (tab.onOpenLogs) onOpenLogs() else tab.route?.let(onNavigate)
+                                onNavigate(tab.route)
                             },
                     ) {
                         Icon(

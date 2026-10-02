@@ -2,7 +2,6 @@ package io.github.mangi.eta.duo
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -33,18 +32,26 @@ object DuoTheme {
 /** 全局共享的 haze 源，由根内容提供；为 null 时降级为半透明纯色 */
 val LocalDuoHazeState = staticCompositionLocalOf<HazeState?> { null }
 
+/**
+ * 当前生效的深色模式（由 AgentAppTheme 按用户「主题模式」解析后下发）。
+ * 不能直接用 [isSystemInDarkTheme]，否则在「强制浅色」但系统为深色时，玻璃仍会取深色。
+ */
+val LocalDuoDarkMode = staticCompositionLocalOf<Boolean> { false }
+
 val DuoViolet = Color(0xFF5B6BFF)
 val DuoCyan = Color(0xFF12C2E9)
 
 /** 液态玻璃修饰符：给任意"玻璃面板"使用（透明度由设置「玻璃透明度」控制） */
 @Composable
 fun Modifier.duoGlass(state: HazeState? = LocalDuoHazeState.current): Modifier {
-    val dark = isSystemInDarkTheme()
+    val dark = LocalDuoDarkMode.current
     val opacity = DuoPrefs.state.value.glassOpacity
     val tint = if (dark) Color(0xFF0E1016).copy(alpha = opacity) else Color.White.copy(alpha = opacity)
     val base = if (dark) Color(0xFF000000) else Color(0xFFF4F5F7)
     return if (state == null) {
-        this.background(Color(0xF0101116).copy(alpha = 0.94f))
+        // 无 haze 源时的降级底色，必须随明暗取值，否则浅色模式下整面板变黑、文字看不清。
+        val fallback = if (dark) Color(0xF0101116).copy(alpha = 0.94f) else Color(0xF4F6F8FA).copy(alpha = 0.97f)
+        this.background(fallback)
     } else {
         this.hazeEffect(state = state) {
             blurRadius = 26.dp
@@ -59,7 +66,7 @@ fun Modifier.duoGlass(state: HazeState? = LocalDuoHazeState.current): Modifier {
 /** 玻璃面板的镜面高光描边（上亮下暗渐变），叠加在 duoGlass 之上 */
 @Composable
 fun Modifier.duoGlassSpecular(shape: Shape = DuoTheme.Pill): Modifier {
-    val dark = isSystemInDarkTheme()
+    val dark = LocalDuoDarkMode.current
     val top = if (dark) Color.White.copy(alpha = 0.28f) else Color.White.copy(alpha = 0.95f)
     val bottom = if (dark) Color.White.copy(alpha = 0.05f) else Color.Black.copy(alpha = 0.06f)
     return this.border(width = 1.dp, brush = Brush.verticalGradient(listOf(top, bottom)), shape = shape)

@@ -143,6 +143,7 @@ fun AgentAppTheme(
             LocalTopBarBlurStyle provides appearance.topBarBlurStyle,
             LocalPlatformDensity provides platformDensity,
             LocalDensity provides appDensity,
+            io.github.mangi.eta.duo.LocalDuoDarkMode provides isDark,
         ) {
             // MaterialTheme 仅向 markdown-renderer-m3 提供与 Miuix 一致的颜色上下文。
             MaterialTheme(

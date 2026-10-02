@@ -30,7 +30,7 @@ import androidx.compose.ui.unit.dp
 import dev.chrisbanes.haze.hazeSource
 import io.github.mangi.eta.R
 import io.github.mangi.eta.duo.DuoBottomBar
-import io.github.mangi.eta.duo.DuoLogDialog
+import io.github.mangi.eta.duo.DuoTopLevelRoutes
 import io.github.mangi.eta.duo.LocalDuoHazeState
 import io.github.mangi.eta.duo.duoDynamicGlassScrim
 import io.github.mangi.eta.duo.duoScrollGlass
@@ -100,10 +100,11 @@ fun AgentAppShell(
     val scrollBehavior = MiuixScrollBehavior()
     val backdrop = rememberTopBarBackdrop()
     val topBarColor = topBarContainerColor(backdrop)
-    // Eta Duo：液态玻璃 haze 源 + 滚动感知动态模糊 + 日志弹窗状态
+    // Eta Duo：液态玻璃 haze 源 + 滚动感知动态模糊
     val duoHaze = remember { dev.chrisbanes.haze.HazeState() }
     val duoScrollGlass = rememberDuoScrollGlassState()
-    var showDuoLog by remember { androidx.compose.runtime.mutableStateOf(false) }
+    // 这些页面自带全屏头部（含状态栏内边距），壳层不再重复绘制顶栏。
+    val ownsHeader = currentRoute in DuoFullScreenHeaderRoutes
     val pageContent: @Composable () -> Unit = {
         Scaffold(
             modifier = Modifier.fillMaxSize(),
@@ -111,7 +112,7 @@ fun AgentAppShell(
                 WindowInsetsSides.Top + WindowInsetsSides.Horizontal,
             ),
             topBar = {
-                if (currentRoute !is AppRoute.Settings) {
+                if (!ownsHeader) {
                     Box {
                         TopBarBackdrop(backdrop) {
                             AgentTopBar(
@@ -186,18 +187,23 @@ fun AgentAppShell(
             DuoBottomBar(
                 currentRoute = currentRoute,
                 onNavigate = onNavigate,
-                onOpenLogs = { showDuoLog = true },
                 modifier = Modifier
                     .align(androidx.compose.ui.Alignment.BottomCenter),
             )
-
-            // Eta Duo：日志查看弹窗（磨砂毛玻璃）
-            if (showDuoLog) {
-                DuoLogDialog(onDismiss = { showDuoLog = false })
-            }
         }
     }
 }
+
+/**
+ * 自带全屏头部的一级页面集合：壳层不绘制顶栏，由页面自己处理状态栏与标题。
+ */
+private val DuoFullScreenHeaderRoutes: Set<AppRoute> = setOf(
+    AppRoute.Settings,
+    AppRoute.WebChat,
+    AppRoute.ModelHub,
+    AppRoute.LocalModels,
+    AppRoute.Logs,
+)
 
 @Composable
 private fun AgentTopBar(
@@ -216,17 +222,23 @@ private fun AgentTopBar(
     onOpenBrowser: () -> Unit,
 ) {
     val isHome = route is AppRoute.Home
+    val isTopLevelTab = route in DuoTopLevelRoutes
     val navigationIcon: @Composable () -> Unit = {
-        if (isHome) {
-            IconButton(onClick = onOpenConversationPane) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Outlined.ShortText,
-                    modifier = Modifier.size(24.dp),
-                    contentDescription = stringResource(R.string.action_conversation_history),
-                )
+        when {
+            isHome -> {
+                IconButton(onClick = onOpenConversationPane) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Outlined.ShortText,
+                        modifier = Modifier.size(24.dp),
+                        contentDescription = stringResource(R.string.action_conversation_history),
+                    )
+                }
             }
-        } else {
-            MiuixBackButton(onClick = onBack)
+            // 一级页面（如对话）不再显示返回箭头；仅二级页面显示返回。
+            isTopLevelTab -> Unit
+            else -> {
+                MiuixBackButton(onClick = onBack)
+            }
         }
     }
     val actions: @Composable RowScope.() -> Unit = {
@@ -412,5 +424,6 @@ private fun titleForRoute(route: AppRoute?): String = when (route) {
     is AppRoute.WebChat -> "网页直聊"
     is AppRoute.ModelHub -> "模型下载"
     is AppRoute.LocalModels -> "本地推理"
+    is AppRoute.Logs -> "运行日志"
     null -> stringResource(R.string.app_name)
 }

@@ -28,6 +28,22 @@ class AgentNavigator(
         }
     }
 
+    /**
+     * 底栏一级页面切换：保证每个一级页面单实例，栈内只保留目标页，
+     * 避免连续点击底栏导致一级页面层层堆叠。
+     */
+    fun navigateTopLevel(route: AppRoute) {
+        val existingIndex = backStack.indexOf(route)
+        if (existingIndex >= 0) {
+            while (backStack.lastIndex > existingIndex) {
+                backStack.removeLastOrNull()
+            }
+            return
+        }
+        backStack.clear()
+        backStack.add(route)
+    }
+
     fun pop(): Boolean {
         if (backStack.size <= 1) return false
         backStack.removeLastOrNull()

@@ -1,7 +1,10 @@
 package io.github.mangi.eta.duo
 
 import android.content.Context
-import androidx.activity.compose.BackHandler
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,11 +15,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.FileUpload
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
@@ -25,6 +31,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -51,14 +58,57 @@ import java.io.File
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun LocalModelsScreen(onBack: () -> Unit) {
+fun LocalModelsScreen() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
     val modelsDir = remember { File(context.getExternalFilesDir(null), "models") }
-    val ggufFiles = remember(modelsDir) {
+    // 用 refreshTick 触发导入后重新扫描目录
+    var refreshTick by remember { mutableIntStateOf(0) }
+    var importing by remember { mutableStateOf(false) }
+    val ggufFiles = remember(modelsDir, refreshTick) {
         (modelsDir.listFiles()?.filter { it.extension.lowercase() == "gguf" } ?: emptyList())
             .sortedBy { it.name.lowercase() }
+    }
+
+    // SAF 多选导入：GGUF 没有标准 MIME，用 */* 让用户选择，再按扩展名过滤
+    val importLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenMultipleDocuments(),
+    ) { uris ->
+        if (uris.isNotEmpty()) {
+            importing = true
+            scope.launch(Dispatchers.IO) {
+                var imported = 0
+                var skipped = 0
+                uris.forEach { uri ->
+                    val rawName = runCatching {
+                        uri.lastPathSegment?.substringAfterLast('/')?.let { Uri.decode(it) }
+                    }.getOrNull()
+                    val baseName = rawName?.substringBefore('?')?.substringAfterLast('/')?.trim()
+                    val name = if (baseName.isNullOrBlank()) "imported_$imported.gguf" else baseName
+                    if (!name.lowercase().endsWith(".gguf")) {
+                        skipped++
+                        return@forEach
+                    }
+                    val dest = File(modelsDir, name)
+                    try {
+                        context.contentResolver.openInputStream(uri)?.use { input ->
+                            dest.outputStream().use { out -> input.copyTo(out) }
+                        }
+                        imported++
+                        DuoLogger.i("LocalModels", "已导入：$name")
+                    } catch (e: Exception) {
+                        skipped++
+                        DuoLogger.e("LocalModels", "导入失败 $name：${e.message}")
+                    }
+                }
+                DuoLogger.i("LocalModels", "本地导入完成：成功 $imported，跳过 $skipped")
+                withContext(Dispatchers.Main) {
+                    importing = false
+                    refreshTick++
+                }
+            }
+        }
     }
 
     var selectedModel by remember { mutableStateOf<File?>(null) }
@@ -71,15 +121,17 @@ fun LocalModelsScreen(onBack: () -> Unit) {
     var isGenerating by remember { mutableStateOf(false) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
 
-    BackHandler(enabled = true, onBack = onBack)
+    val dockBottomSpace = rememberDuoDockBottomSpace()
 
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 12.dp)
+            .padding(horizontal = 16.dp)
             .imePadding(),
     ) {
+        DuoPageHeader(title = "本地推理", modifier = Modifier.padding(horizontal = 0.dp))
         // 引擎状态条
         EtaCard(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(16.dp)) {
@@ -107,11 +159,39 @@ fun LocalModelsScreen(onBack: () -> Unit) {
         }
 
         // 模型选择
-        Text(
-            text = "本地模型（${ggufFiles.size}）",
-            style = MaterialTheme.typography.titleSmall,
-            modifier = Modifier.padding(top = 16.dp, bottom = 8.dp),
-        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 16.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "本地模型（${ggufFiles.size}）",
+                style = MaterialTheme.typography.titleSmall,
+                modifier = Modifier.weight(1f),
+            )
+            TextButton(
+                onClick = {
+                    importing = true
+                    importLauncher.launch(arrayOf("*/*"))
+                },
+                enabled = !importing,
+            ) {
+                if (importing) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.padding(end = 6.dp).then(Modifier.size(16.dp)),
+                        strokeWidth = 2.dp,
+                    )
+                } else {
+                    Icon(
+                        Icons.Rounded.FileUpload,
+                        null,
+                        modifier = Modifier.size(18.dp).padding(end = 4.dp),
+                    )
+                }
+                Text("导入模型")
+            }
+        }
         if (ggufFiles.isEmpty()) {
             EtaCard(modifier = Modifier.fillMaxWidth()) {
                 Text(
@@ -280,6 +360,12 @@ fun LocalModelsScreen(onBack: () -> Unit) {
                 }
             }
         }
+        // 底部占位，避免悬浮 Dock 遮挡输入区
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .padding(top = 8.dp, bottom = dockBottomSpace),
+        )
     }
 }
 

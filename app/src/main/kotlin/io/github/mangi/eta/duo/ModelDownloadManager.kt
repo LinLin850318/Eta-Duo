@@ -89,6 +89,31 @@ class ModelDownloadManager(private val context: Context) {
         }
     }
 
+    /**
+     * 完成任务的清理：仅把任务从 UI 流移除，**绝不删除已下载的模型文件**。
+     *
+     * 下载完成后前台服务必须调用本方法（而不是 [cancel]），否则会误删刚下好的模型，
+     * 表现为"能搜索、能下载，但最后没有模型"。
+     */
+    fun dismissCompleted(id: String) {
+        jobs[id]?.cancel()
+        jobs.remove(id)
+        _tasks.value = _tasks.value - id
+    }
+
+    /** 主动删除某个已下载模型文件（用于"本地推理"页的删除） */
+    fun deleteModelFile(fileName: String) {
+        val f = modelFile(fileName)
+        if (f.exists()) f.delete()
+        // 同时清理对应任务
+        val target = _tasks.value.entries.firstOrNull { it.value.fileName == fileName }?.key
+        if (target != null) {
+            jobs[target]?.cancel()
+            jobs.remove(target)
+            _tasks.value = _tasks.value - target
+        }
+    }
+
     private fun startInternal(id: String) {
         val task = _tasks.value[id] ?: return
         jobs[id]?.cancel()
@@ -101,9 +126,9 @@ class ModelDownloadManager(private val context: Context) {
         val target = modelFile(task.fileName)
         val partFile = File(target.parentFile, "${target.name}.part")
         try {
-            val existingBytes = if (partFile.exists()) partFile.length() else 0L
+            var existingBytes = if (partFile.exists()) partFile.length() else 0L
             val builder = Request.Builder().url(task.url).get()
-                .header("User-Agent", "EtaDuo/0.0.2")
+                .header("User-Agent", "EtaDuo/0.0.4")
             if (existingBytes > 0) {
                 builder.header("Range", "bytes=$existingBytes-")
             }
@@ -112,10 +137,22 @@ class ModelDownloadManager(private val context: Context) {
             if (!resp.isSuccessful && resp.code != 206) {
                 throw RuntimeException("HTTP ${resp.code}")
             }
-            val total = parseTotal(resp, existingBytes)
+            // 200 表示服务端忽略 Range、返回完整内容。此时若 part 已有数据，
+            // 继续 seek(existing) 会把完整内容从偏移处写入 → 文件损坏；
+            // 必须截断并从 0 重新写。
+            val resumeHonored = resp.code == 206
+            if (!resumeHonored && existingBytes > 0) {
+                existingBytes = 0L
+            }
+            val total = parseTotal(resp)
             update(task.copy(totalBytes = total, downloadedBytes = existingBytes))
             val raf = RandomAccessFile(partFile, "rw")
-            raf.seek(existingBytes)
+            if (existingBytes > 0) {
+                raf.seek(existingBytes)
+            } else {
+                raf.setLength(0)
+                raf.seek(0)
+            }
             val source = resp.body?.byteStream() ?: error("empty body")
             source.use { input ->
                 val buffer = ByteArray(64 * 1024)
@@ -130,19 +167,27 @@ class ModelDownloadManager(private val context: Context) {
                 }
             }
             raf.close()
-            partFile.renameTo(target)
-            update(task.copy(status = DownloadTask.Status.COMPLETED, downloadedBytes = target.length()))
+            if (target.exists()) target.delete()
+            val renamed = partFile.renameTo(target)
+            if (!renamed) {
+                // 某些设备跨挂载点 rename 会失败，退化为拷贝。
+                partFile.copyTo(target, overwrite = true)
+                partFile.delete()
+            }
+            DuoLogger.i("ModelDownload", "下载完成：${target.name}（${target.length()} bytes）")
+            update(task.copy(status = DownloadTask.Status.COMPLETED, downloadedBytes = target.length(), totalBytes = total))
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) {
                 // 暂停/取消，不标记失败
                 throw e
             }
             Log.w("EtaDuoDownload", "下载失败 ${task.id}", e)
+            DuoLogger.e("ModelDownload", "下载失败：${task.fileName} / ${e.message}")
             update(task.copy(status = DownloadTask.Status.FAILED, error = e.message))
         }
     }
 
-    private fun parseTotal(resp: Response, existing: Long): Long {
+    private fun parseTotal(resp: Response): Long {
         val contentRange = resp.header("Content-Range")
         if (!contentRange.isNullOrBlank()) {
             // bytes start-end/total
@@ -153,7 +198,7 @@ class ModelDownloadManager(private val context: Context) {
             }
         }
         val len = resp.body?.contentLength() ?: -1L
-        return if (len > 0) len + existing else 0L
+        return if (len > 0) len else 0L
     }
 
     private fun update(task: DownloadTask) {

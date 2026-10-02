@@ -16,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import io.github.mangi.eta.duo.DuoDockDims
 import io.github.mangi.eta.ui.layout.WidePageContent
 import io.github.mangi.eta.ui.layout.horizontalCutoutPadding
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
@@ -131,7 +132,7 @@ fun MiuixScaffold(
 fun MiuixPageBottomSpacer(modifier: Modifier = Modifier) {
     Spacer(
         modifier = modifier
-            .height(24.dp)
+            .height(24.dp + DuoDockDims.Reserve)
             .navigationBarsPadding(),
     )
 }

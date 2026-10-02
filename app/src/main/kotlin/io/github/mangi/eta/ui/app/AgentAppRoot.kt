@@ -49,6 +49,7 @@ import io.github.mangi.eta.agent.device.RootAccess
 import io.github.mangi.eta.core.AndroidAgentLogger
 import io.github.mangi.eta.data.repository.RuntimeConfigRepository
 import io.github.mangi.eta.duo.DuoLogger
+import io.github.mangi.eta.duo.DuoLogScreen
 import io.github.mangi.eta.duo.DuoNotifications
 import io.github.mangi.eta.duo.DuoPrefs
 import io.github.mangi.eta.duo.DuoSigningPin
@@ -327,7 +328,8 @@ fun AgentAppRoot(
             onOpenPermissions = { pushRoute(AppRoute.Permissions) },
             onOpenSettings = { pushRoute(AppRoute.Settings) },
             onOpenModelProviders = { pushRoute(AppRoute.ModelProviders) },
-            onNavigate = { target -> pushRoute(target) },
+            // 底栏一级页面切换：单实例、不堆叠
+            onNavigate = { target -> navigator.navigateTopLevel(target) },
         ) { padding ->
             Box(
                 modifier = Modifier
@@ -778,17 +780,21 @@ fun AgentAppRoot(
                     onBack = ::popRoute
                 )
             }
-            // Eta Duo：网页直聊
+            // Eta Duo：网页直聊（一级页面）
             entry<AppRoute.WebChat>(swipeDismiss = swipeDismiss) {
-                WebChatScreen(onBack = ::popRoute)
+                WebChatScreen()
             }
-            // Eta Duo：开源模型下载
+            // Eta Duo：开源模型下载（一级页面）
             entry<AppRoute.ModelHub>(swipeDismiss = swipeDismiss) {
-                ModelHubScreen(onBack = ::popRoute)
+                ModelHubScreen()
             }
-            // Eta Duo：GGUF 本地推理
+            // Eta Duo：GGUF 本地推理（一级页面）
             entry<AppRoute.LocalModels>(swipeDismiss = swipeDismiss) {
-                LocalModelsScreen(onBack = ::popRoute)
+                LocalModelsScreen()
+            }
+            // Eta Duo：运行日志（一级页面）
+            entry<AppRoute.Logs>(swipeDismiss = swipeDismiss) {
+                DuoLogScreen()
             }
         }
     }

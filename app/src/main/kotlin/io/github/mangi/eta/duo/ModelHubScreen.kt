@@ -58,7 +58,7 @@ import kotlinx.coroutines.launch
  * - 同时支持手动粘贴任意直链 URL 进行下载。
  */
 @Composable
-fun ModelHubScreen(onBack: () -> Unit) {
+fun ModelHubScreen() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val repo = remember { ModelHubRepository() }
@@ -87,15 +87,7 @@ fun ModelHubScreen(onBack: () -> Unit) {
 
     Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         Column(modifier = Modifier.fillMaxSize()) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, "返回", tint = MaterialTheme.colorScheme.onSurface)
-                }
-                Text("模型下载", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
-            }
+            DuoPageHeader(title = "模型下载")
             // 数据源选择条
             Row(
                 modifier = Modifier
@@ -158,9 +150,15 @@ fun ModelHubScreen(onBack: () -> Unit) {
             if (loading) {
                 LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
             }
+            val dockBottomSpace = rememberDuoDockBottomSpace()
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(16.dp),
+                contentPadding = PaddingValues(
+                    start = 16.dp,
+                    top = 16.dp,
+                    end = 16.dp,
+                    bottom = dockBottomSpace,
+                ),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 items(results) { item ->
@@ -183,9 +181,9 @@ fun ModelHubScreen(onBack: () -> Unit) {
                                 }
                             }
                         },
-                        onDownload = { fileName, url ->
-                            manager.enqueue(item.repoId + "::" + fileName, url, fileName)
-                            DuoLogger.i("ModelHub", "开始下载：${item.repoId} / $fileName（${source.label}）")
+                        onDownload = { path, url ->
+                            manager.enqueue(taskKey(item.repoId, path), url, path.substringAfterLast('/'))
+                            DuoLogger.i("ModelHub", "开始下载：${item.repoId} / ${path.substringAfterLast('/')}（${source.label}）")
                             // 拉起前台服务
                             runCatching { context.startForegroundService(Intent(context, ModelDownloadService::class.java)) }
                         },
@@ -215,7 +213,7 @@ private fun ModelItemCard(
     files: List<ModelHubRepository.ModelFile>,
     downloadingTasks: Map<String, ModelDownloadManager.DownloadTask>,
     onToggle: () -> Unit,
-    onDownload: (fileName: String, url: String) -> Unit,
+    onDownload: (path: String, url: String) -> Unit,
     onResolveUrl: (fileName: String, onReady: (String) -> Unit) -> Unit,
 ) {
     Column(
@@ -279,7 +277,7 @@ private fun ModelItemCard(
                         val fileName = item.directUrl.substringAfterLast('/')
                         FileRow(
                             file = ModelHubRepository.ModelFile(fileName, item.sizeMb * 1024 * 1024, true),
-                            task = downloadingTasks[item.repoId + "::" + fileName],
+                            task = downloadingTasks[taskKey(item.repoId, fileName)],
                             onDownload = { onDownload(fileName, item.directUrl) },
                         )
                     }
@@ -293,9 +291,9 @@ private fun ModelItemCard(
                             modelFiles.forEach { file ->
                                 FileRow(
                                     file = file,
-                                    task = downloadingTasks[item.repoId + "::" + file.path],
+                                    task = downloadingTasks[taskKey(item.repoId, file.path)],
                                     onDownload = {
-                                        onResolveUrl(file.path) { url -> onDownload(file.path.substringAfterLast('/'), url) }
+                                        onResolveUrl(file.path) { url -> onDownload(file.path, url) }
                                     },
                                 )
                             }
@@ -349,3 +347,11 @@ private fun isModelFile(path: String): Boolean {
     return lower.endsWith(".gguf") || lower.endsWith(".onnx") || lower.endsWith(".safetensors") ||
         lower.endsWith(".bin") || lower.endsWith(".pt") || lower.contains(".gguf")
 }
+
+/**
+ * 统一下载任务 key：仓库 id + 文件完整路径。
+ *
+ * 之前入队用文件名（substringAfterLast），而 FileRow 查找用完整路径，
+ * 导致子目录文件进度不显示；现在统一用完整路径。
+ */
+private fun taskKey(repoId: String, path: String): String = "$repoId::$path"

@@ -24,12 +24,16 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.add
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -75,6 +79,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.browser.AgentBrowserSession
+import io.github.mangi.eta.duo.DuoDockDims
 import io.github.mangi.eta.data.model.ReasoningEffort
 import io.github.mangi.eta.ui.app.AgentConversationRevisionReducer
 import io.github.mangi.eta.ui.app.LocalBlurEnabled
@@ -860,8 +865,7 @@ private fun AgentChatBottomBar(
 ) {
     Column(
         modifier = Modifier
-            .fillMaxWidth()
-            .imePadding(),
+            .fillMaxWidth(),
     ) {
         if (messageBackdrop != null) {
             val blurColors = BlurDefaults.blurColors(
@@ -909,12 +913,18 @@ private fun AgentChatBottomBar(
                     ),
             )
         }
+        // 悬浮 Dock 避让：键盘关闭时输入框上移至 Dock 之上；键盘打开时贴键盘（取二者最大值）。
+        val dockBottomDp = with(LocalDensity.current) {
+            val ime = WindowInsets.ime.getBottom(this).toDp()
+            val nav = WindowInsets.navigationBars.getBottom(this).toDp()
+            maxOf(ime, nav + DuoDockDims.Reserve)
+        }
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(MiuixTheme.colorScheme.surface)
-                .navigationBarsPadding()
-                .padding(start = 14.dp, end = 14.dp, bottom = 12.dp),
+                .padding(bottom = dockBottomDp)
+                .padding(start = 14.dp, end = 14.dp),
         ) {
             AgentChatInputBar(
                 input = input,

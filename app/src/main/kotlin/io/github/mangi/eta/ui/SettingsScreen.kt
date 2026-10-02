@@ -64,8 +64,6 @@ import io.github.mangi.eta.config.PowerAssistantTarget
 import io.github.mangi.eta.config.Prefs
 import io.github.mangi.eta.data.repository.ProviderRepository
 import io.github.mangi.eta.data.repository.RuntimeConfigRepository
-import io.github.mangi.eta.data.update.AppLatestRelease
-import io.github.mangi.eta.data.update.AppUpdateChecker
 import io.github.mangi.eta.systemizer.GoogleAppSystemizerInstaller
 import io.github.mangi.eta.systemizer.RootManager
 import io.github.mangi.eta.systemizer.SystemizerInstallResult
@@ -152,32 +150,6 @@ private fun SettingsPageContent(
     val appVersionSummary = "${appPackageInfo.versionName} (${appPackageInfo.longVersionCode})"
     val openUrl: (String) -> Unit = { url ->
         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-    }
-    var checkingUpdate by remember { mutableStateOf(false) }
-    var availableUpdate by remember { mutableStateOf<AppLatestRelease?>(null) }
-    val checkForUpdate: () -> Unit = {
-        if (!checkingUpdate) {
-            checkingUpdate = true
-            coroutineScope.launch {
-                val release = runCatching {
-                    withContext(Dispatchers.IO) { AppUpdateChecker.fetchLatest() }
-                }.getOrNull()
-                checkingUpdate = false
-                when {
-                    release == null -> Toast.makeText(
-                        context.applicationContext,
-                        context.getString(R.string.ui_update_check_failed),
-                        Toast.LENGTH_SHORT,
-                    ).show()
-                    AppUpdateChecker.isNewer(release.version, appVersionName) -> availableUpdate = release
-                    else -> Toast.makeText(
-                        context.applicationContext,
-                        context.getString(R.string.ui_update_already_latest),
-                        Toast.LENGTH_SHORT,
-                    ).show()
-                }
-            }
-        }
     }
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
@@ -393,21 +365,6 @@ private fun SettingsPageContent(
                             )
                         },
                         onClick = { showDuoLog = true },
-                    )
-
-                    EtaPreferenceDivider()
-                    EtaArrowPreference(
-                        title = "检查更新",
-                        summary = "接入墨云统一更新服务（MoYun-UpdateService）",
-                        startAction = {
-                            EtaPreferenceIcon(
-                                icon = Icons.Rounded.CloudDownload,
-                                tint = EtaPreferenceColors.Blue,
-                            )
-                        },
-                        onClick = {
-                            io.github.mangi.eta.duo.DuoUpdateCenter.manualCheck(context, coroutineScope)
-                        },
                     )
                 }
             }
@@ -902,21 +859,32 @@ private fun SettingsPageContent(
 
                     EtaPreferenceDivider()
                     EtaArrowPreference(
-                        title = stringResource(R.string.ui_about_update_title),
-                        summary = if (checkingUpdate) {
-                            stringResource(R.string.ui_about_update_checking)
-                        } else {
-                            null
-                        },
+                        title = "检查更新",
+                        summary = "墨云统一更新服务（MoYun-UpdateService，Gitee）",
                         startAction = {
                             EtaPreferenceIcon(
                                 icon = Icons.Rounded.SystemUpdate,
                                 tint = EtaPreferenceColors.Green,
-                                enabled = !checkingUpdate,
                             )
                         },
-                        enabled = !checkingUpdate,
-                        onClick = checkForUpdate,
+                        onClick = {
+                            io.github.mangi.eta.duo.DuoUpdateCenter.manualCheck(context, coroutineScope)
+                        },
+                    )
+
+                    EtaPreferenceDivider()
+                    EtaArrowPreference(
+                        title = "历史公告",
+                        summary = "查看墨云统一更新服务推送的历史公告",
+                        startAction = {
+                            EtaPreferenceIcon(
+                                icon = Icons.Rounded.Info,
+                                tint = EtaPreferenceColors.Violet,
+                            )
+                        },
+                        onClick = {
+                            io.github.mangi.eta.duo.DuoUpdateCenter.openAnnouncementHistory(context, coroutineScope)
+                        },
                     )
 
                     EtaPreferenceDivider()
@@ -981,24 +949,6 @@ private fun SettingsPageContent(
                 }
             },
         )
-
-        availableUpdate?.let { update ->
-            EtaWindowDialog(
-                show = true,
-                title = stringResource(R.string.ui_update_available_title),
-                summary = stringResource(R.string.ui_update_available_message, update.version, appVersionName),
-                onDismissRequest = { availableUpdate = null },
-            ) {
-                MiuixDialogActions(
-                    confirmText = stringResource(R.string.ui_update_go_download),
-                    onCancel = { availableUpdate = null },
-                    onConfirm = {
-                        availableUpdate = null
-                        openUrl(update.url)
-                    },
-                )
-            }
-        }
 
         // Eta Duo：日志查看弹窗（磨砂毛玻璃）
         if (showDuoLog) {

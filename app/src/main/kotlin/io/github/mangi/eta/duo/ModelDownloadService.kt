@@ -60,7 +60,8 @@ class ModelDownloadService : Service() {
                             "${done.fileName} 已保存到 ${manager.modelFile(done.fileName).parentFile?.absolutePath ?: "models/"}",
                         )
                         DuoNotifications.notify(this@ModelDownloadService, DuoNotifications.ID_ALERT, n)
-                        manager.cancel(done.id)
+                        // 完成后仅清理任务记录，绝不能删除已下载的模型文件
+                        manager.dismissCompleted(done.id)
                     }
                     if (snapshot.values.none {
                             it.status == ModelDownloadManager.DownloadTask.Status.RUNNING ||
