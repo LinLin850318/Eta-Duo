@@ -40,6 +40,9 @@ internal fun SpeechSynthesisScreen(onBack: () -> Unit) {
             }
             return@MiuixScaffoldPage
         }
+        item(key = "device_detection") {
+            SpeechDeviceSection(recognition = false)
+        }
         item(key = "service_title") {
             EtaPreferenceGroupTitle(stringResource(R.string.speech_group_service))
         }

@@ -55,6 +55,11 @@ class EtaApp : Application(), XposedServiceHelper.OnServiceListener {
         TerminalRuntime.initialize(this)
         RootAccess.initialize(this)
         SettingsDataStore.init(this)
+        // Eta Duo：初始化日志系统（含 Activity 生命周期日志，对齐 MoYun Weather）
+        io.github.mangi.eta.duo.DuoLogger.init(this)
+        registerActivityLifecycleCallbacks(
+            io.github.mangi.eta.duo.DuoActivityLifecycleLogger()
+        )
         // Eta Duo：初始化通知渠道、下载管理器单例、自签名校验
         DuoNotifications.ensure(this)
         DuoAppHolder.bindSingle(ModelDownloadManager(this))

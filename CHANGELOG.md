@@ -1,5 +1,21 @@
 # Eta Duo 更新日志
 
+## v0.0.6-beta（versionCode 6）
+
+### 修复
+- **Agent Runtime 服务绑定失败（核心）**：`AgentRuntimeWire` 原先硬编码 ComponentName 包名为代码 namespace `io.github.mangi.eta`，而实际安装包名是 `com.eta.duo.dlam`，导致 `bindService` 永远解析不到服务。改为使用 `BuildConfig.APPLICATION_ID`。
+- **侧栏拖动时拼图图标泄漏/与悬浮 Dock 重叠**：侧栏横向位移时 PaneDock 的 Skills 项进入可见区并与悬浮 Dock 重叠。给 PaneDock 底部加 `Dock 安全区(80dp)` 避让，并在首页右上角新增 Skills 入口按钮。
+- **语音识别/TTS 不检测设备服务**：新增 `SpeechDeviceDetection`，列出设备上的 RecognitionService、默认识别服务、离线 on-device 语言模型、TTS 引擎及默认项，分别挂到语音识别页与语音合成页。
+- **日志记录不完整**：新增 `DuoActivityLifecycleLogger`（对齐 MoYun Weather 的 ActivityLifecycleLogger），在 Application 初始化，补齐 Activity 生命周期/导航日志；DuoLogger 含环形缓冲、文件分段轮转、崩溃处理器、导出/分享。
+
+### 新增
+- **Linux 环境扩展**：在 Alpine/proot 环境配置中新增 rsync、adb(android-tools)、Syncthing、图形环境（X11 + TigerVNC + XFCE4，可选择是否下载）四组工具包配置，并接入「Linux 环境 → 可选工具」列表（中英文案）。
+- **构建内存适配**：4GB 构建机上将 Gradle/Kotlin daemon 堆限制在内存内（-Xmx2048m/1024m），单 worker 避免编译/R8 并发抢内存；本版临时关闭 R8 混淆与资源压缩以产出可用签名包。
+
+### 说明
+- 正式签名：MoYun (DLAM) 证书。
+- 本版因 4GB 沙箱内存限制临时关闭 R8（`isMinifyEnabled=false`/`isShrinkResources=false`），包体略大但功能完整；待充足构建机再开启混淆。
+
 ## v0.0.5-beta（versionCode 5）
 
 ### 修复

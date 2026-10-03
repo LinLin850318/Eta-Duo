@@ -12,6 +12,10 @@ internal object AlpineEnvironmentPaths {
     const val NODE_TOOLS_MARKER = ".eta-node-tools-ready"
     const val SSH_TOOLS_MARKER = ".eta-ssh-tools-ready"
     const val KIMI_TOOLS_MARKER = ".eta-kimi-tools-ready"
+    const val RSYNC_TOOLS_MARKER = ".eta-rsync-tools-ready"
+    const val ADB_TOOLS_MARKER = ".eta-adb-tools-ready"
+    const val SYNCTHING_TOOLS_MARKER = ".eta-syncthing-tools-ready"
+    const val GRAPHICS_TOOLS_MARKER = ".eta-graphics-tools-ready"
     const val TOOLSET_REVISION = 1
     const val APK_ANALYSIS_REVISION = 1
     const val PYTHON_TOOLS_REVISION = 1
@@ -19,6 +23,10 @@ internal object AlpineEnvironmentPaths {
     const val NODE_TOOLS_REVISION = 2
     const val SSH_TOOLS_REVISION = 1
     const val KIMI_TOOLS_REVISION = 1
+    const val RSYNC_TOOLS_REVISION = 1
+    const val ADB_TOOLS_REVISION = 1
+    const val SYNCTHING_TOOLS_REVISION = 1
+    const val GRAPHICS_TOOLS_REVISION = 1
 
     fun environmentDir(context: Context): File =
         LinuxEnvironmentPaths.environmentDir(context, LinuxDistribution.ALPINE)

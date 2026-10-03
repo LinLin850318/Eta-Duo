@@ -21,8 +21,8 @@ android {
         applicationId = "com.eta.duo.dlam"
         minSdk = 34
         targetSdk = 36
-        versionCode = 5
-        versionName = "0.0.5-beta"
+        versionCode = 6
+        versionName = "0.0.6-beta"
     }
 
     signingConfigs {
@@ -42,8 +42,10 @@ android {
         }
         release {
             signingConfig = signingConfigs.getByName("release")
-            isMinifyEnabled = true
-            isShrinkResources = true
+            // 4GB 沙箱内 R8(混淆+资源压缩) 反复 OOM 被终止；本版先出可用签名包，
+            // 关闭混淆与资源压缩，待充足构建机再开启。
+            isMinifyEnabled = false
+            isShrinkResources = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"

@@ -75,6 +75,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 import top.yukonga.miuix.kmp.window.WindowListPopup
+import io.github.mangi.eta.duo.DuoDockDims
 
 private object ConversationPanelMetrics {
     val PaneHorizontalPadding = 16.dp
@@ -203,6 +204,9 @@ internal fun ConversationPanePanel(
                         .windowInsetsPadding(
                             WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal),
                         )
+                        // 为悬浮 Dock 预留空间，避免侧栏 PaneDock 与悬浮 Dock 重叠
+                        // （表现为面板拖动时拼图等图标在悬浮 Dock 边缘漏出）。
+                        .padding(bottom = DuoDockDims.Reserve)
                         .padding(horizontal = ConversationPanelMetrics.PaneHorizontalPadding),
                 ) {
                     Spacer(Modifier.height(ConversationPanelMetrics.DockTopGap))

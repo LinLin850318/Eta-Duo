@@ -46,6 +46,9 @@ internal fun SpeechRecognitionScreen(onBack: () -> Unit, onOpenOss: () -> Unit) 
             }
             return@MiuixScaffoldPage
         }
+        item(key = "device_detection") {
+            SpeechDeviceSection(recognition = true)
+        }
         item(key = "service_title") {
             EtaPreferenceGroupTitle(stringResource(R.string.speech_group_service))
         }

@@ -77,6 +77,10 @@ private enum class InstallTarget {
     NODE,
     SSH,
     KIMI,
+    RSYNC,
+    ADB,
+    SYNCTHING,
+    GRAPHICS,
 }
 
 private data class PackageProfileUi(
@@ -119,6 +123,34 @@ private val packageProfileUis = listOf(
         titleRes = R.string.linux_kimi_tools,
         summaryRes = R.string.linux_kimi_tools_summary,
         readyRes = R.string.linux_kimi_tools_ready,
+    ),
+    PackageProfileUi(
+        target = InstallTarget.RSYNC,
+        profile = LinuxPackageProfiles.RSYNC,
+        titleRes = R.string.linux_rsync_tools,
+        summaryRes = R.string.linux_rsync_tools_summary,
+        readyRes = R.string.linux_rsync_tools_ready,
+    ),
+    PackageProfileUi(
+        target = InstallTarget.ADB,
+        profile = LinuxPackageProfiles.ADB,
+        titleRes = R.string.linux_adb_tools,
+        summaryRes = R.string.linux_adb_tools_summary,
+        readyRes = R.string.linux_adb_tools_ready,
+    ),
+    PackageProfileUi(
+        target = InstallTarget.SYNCTHING,
+        profile = LinuxPackageProfiles.SYNCTHING,
+        titleRes = R.string.linux_syncthing_tools,
+        summaryRes = R.string.linux_syncthing_tools_summary,
+        readyRes = R.string.linux_syncthing_tools_ready,
+    ),
+    PackageProfileUi(
+        target = InstallTarget.GRAPHICS,
+        profile = LinuxPackageProfiles.GRAPHICS,
+        titleRes = R.string.linux_graphics_tools,
+        summaryRes = R.string.linux_graphics_tools_summary,
+        readyRes = R.string.linux_graphics_tools_ready,
     ),
 )
 

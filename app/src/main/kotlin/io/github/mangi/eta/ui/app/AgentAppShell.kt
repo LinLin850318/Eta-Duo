@@ -13,6 +13,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ShortText
 import androidx.compose.material.icons.outlined.MoreHoriz
 import androidx.compose.material.icons.rounded.AddComment
+import androidx.compose.material.icons.rounded.Extension
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.runtime.Composable
@@ -129,6 +130,7 @@ fun AgentAppShell(
                                 onStopKimiWeb = onStopKimiWeb,
                                 onRefreshKimiWeb = onRefreshKimiWeb,
                                 onOpenBrowser = onOpenBrowser,
+                                onOpenSkills = onOpenSkills,
                             )
                         }
                         // Eta Duo：滚动感知动态模糊层（MoYunLog 同款，随滚动渐显）
@@ -220,6 +222,7 @@ private fun AgentTopBar(
     onStopKimiWeb: () -> Unit,
     onRefreshKimiWeb: () -> Unit,
     onOpenBrowser: () -> Unit,
+    onOpenSkills: () -> Unit,
 ) {
     val isHome = route is AppRoute.Home
     val isTopLevelTab = route in DuoTopLevelRoutes
@@ -243,6 +246,14 @@ private fun AgentTopBar(
     }
     val actions: @Composable RowScope.() -> Unit = {
         if (isHome) {
+            // 右上角 Skills 入口：打开 Skills 列表（支持从 Gitee 发行版下载，应用内解析）
+            IconButton(onClick = onOpenSkills) {
+                Icon(
+                    imageVector = Icons.Rounded.Extension,
+                    modifier = Modifier.size(22.dp),
+                    contentDescription = stringResource(R.string.route_skills),
+                )
+            }
             TopBarOverflowMenu(
                 onNewConversation = onNewConversation,
                 onOpenTerminal = onOpenTerminal,

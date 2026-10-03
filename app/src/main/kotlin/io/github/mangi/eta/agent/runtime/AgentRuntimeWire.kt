@@ -82,7 +82,12 @@ internal object AgentRuntimeWire {
     /** service -> client：返回是否成功重新订阅指定 run。 */
     const val MSG_ATTACH_RUN_RESPONSE = 12
 
-    private const val MODULE_PACKAGE = "io.github.mangi.eta"
+    /**
+     * 服务所在包名必须是安装后的 applicationId（com.eta.duo.dlam），
+     * 而非代码 namespace（io.github.mangi.eta）。否则显式 ComponentName 指向不存在的包，
+     * bindService 永远失败（表现为「Agent Runtime 服务绑定失败」）。
+     */
+    private val applicationId: String get() = io.github.mangi.eta.BuildConfig.APPLICATION_ID
     private const val SERVICE_CLASS = "io.github.mangi.eta.agent.runtime.AgentRuntimeService"
 
     private const val KEY_TYPE = "type"
@@ -236,7 +241,7 @@ internal object AgentRuntimeWire {
     )
 
     fun serviceIntent(): Intent =
-        Intent(ACTION_BIND).setComponent(ComponentName(MODULE_PACKAGE, SERVICE_CLASS))
+        Intent(ACTION_BIND).setComponent(ComponentName(applicationId, SERVICE_CLASS))
 
     private val json = Json {
         ignoreUnknownKeys = true

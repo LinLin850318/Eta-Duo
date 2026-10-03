@@ -118,7 +118,63 @@ internal object LinuxPackageProfiles {
             LinuxDistribution.DEBIAN to LinuxPackageSpec(setupScript = KIMI_INSTALL_SCRIPT),
         ),
     )
-    val ALL = listOf(PYTHON, NODE, SSH, KIMI)
+
+    /** rsync：文件同步与备份（配合共享目录/存储桥）。 */
+    val RSYNC = LinuxPackageProfile(
+        id = "rsync",
+        markerName = AlpineEnvironmentPaths.RSYNC_TOOLS_MARKER,
+        revision = AlpineEnvironmentPaths.RSYNC_TOOLS_REVISION,
+        specs = mapOf(
+            LinuxDistribution.ALPINE to LinuxPackageSpec(packages = listOf("rsync")),
+            LinuxDistribution.DEBIAN to LinuxPackageSpec(packages = listOf("rsync")),
+        ),
+    )
+
+    /** adb（android-tools）：在 Linux 内进行 adb 调试。 */
+    val ADB = LinuxPackageProfile(
+        id = "adb",
+        markerName = AlpineEnvironmentPaths.ADB_TOOLS_MARKER,
+        revision = AlpineEnvironmentPaths.ADB_TOOLS_REVISION,
+        specs = mapOf(
+            LinuxDistribution.ALPINE to LinuxPackageSpec(packages = listOf("android-tools")),
+            LinuxDistribution.DEBIAN to LinuxPackageSpec(packages = listOf("adb")),
+        ),
+    )
+
+    /** Syncthing：去中心化文件同步（与设备侧 Syncthing/FolderSync 配套）。 */
+    val SYNCTHING = LinuxPackageProfile(
+        id = "syncthing",
+        markerName = AlpineEnvironmentPaths.SYNCTHING_TOOLS_MARKER,
+        revision = AlpineEnvironmentPaths.SYNCTHING_TOOLS_REVISION,
+        specs = mapOf(
+            LinuxDistribution.ALPINE to LinuxPackageSpec(packages = listOf("syncthing")),
+            LinuxDistribution.DEBIAN to LinuxPackageSpec(packages = listOf("syncthing")),
+        ),
+    )
+
+    /**
+     * 图形环境：X11 + TigerVNC（Debian 亦可 tightvncserver）+ 轻量桌面 XFCE4。
+     * 用户可在 Termux X11 / XServer XSDL 或 VNC 客户端中接入；仅在用户选择时安装。
+     */
+    val GRAPHICS = LinuxPackageProfile(
+        id = "graphics",
+        markerName = AlpineEnvironmentPaths.GRAPHICS_TOOLS_MARKER,
+        revision = AlpineEnvironmentPaths.GRAPHICS_TOOLS_REVISION,
+        specs = mapOf(
+            LinuxDistribution.ALPINE to LinuxPackageSpec(
+                packages = listOf("xorg-server", "xfce4", "tigervnc"),
+            ),
+            LinuxDistribution.DEBIAN to LinuxPackageSpec(
+                packages = listOf(
+                    "x11-xserver-utils",
+                    "xfce4",
+                    "xfce4-terminal",
+                    "tigervnc-standalone-server",
+                ),
+            ),
+        ),
+    )
+    val ALL = listOf(PYTHON, NODE, SSH, KIMI, RSYNC, ADB, SYNCTHING, GRAPHICS)
 }
 
 internal fun linuxPackageProfileReady(rootfs: File, profile: LinuxPackageProfile): Boolean {
