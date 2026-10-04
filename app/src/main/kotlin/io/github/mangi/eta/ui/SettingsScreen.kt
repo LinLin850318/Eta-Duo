@@ -42,6 +42,11 @@ import androidx.compose.material.icons.rounded.TheaterComedy
 import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
@@ -116,6 +121,8 @@ private fun SettingsPageContent(
     // Eta Duo：通知速率 / 日志弹窗
     val duoPrefsState by io.github.mangi.eta.duo.DuoPrefs.state.collectAsState()
     var showDuoLog by remember { mutableStateOf(false) }
+    var showStatsEndpointDialog by remember { mutableStateOf(false) }
+    var statsEndpointInput by remember { mutableStateOf(duoPrefsState.statsEndpoint) }
     val enhancementHistory = remember(context.applicationContext) { EnhancementSettingsHistory(context) }
     var hasConnectedFramework by remember { mutableStateOf(enhancementHistory.hasConnected) }
     var hasUsedSystemizer by remember { mutableStateOf(enhancementHistory.hasUsedSystemizer) }
@@ -352,6 +359,41 @@ private fun SettingsPageContent(
                                 tint = EtaPreferenceColors.Blue,
                             )
                         },
+                    )
+
+                    EtaPreferenceDivider()
+                    EtaSwitchPreference(
+                        title = "匿名设备统计",
+                        summary = if (duoPrefsState.statsEndpoint.isBlank())
+                            "上报机型/系统版本用于兼容性统计（未配置服务端地址，暂不外发）"
+                        else
+                            "上报机型/系统版本/ROM 至统计服务（每日一次，不含隐私）",
+                        checked = duoPrefsState.statsEnabled,
+                        onCheckedChange = {
+                            io.github.mangi.eta.duo.DuoPrefs.setStatsEnabled(it)
+                        },
+                        startAction = {
+                            EtaPreferenceIcon(
+                                icon = androidx.compose.material.icons.Icons.Rounded.Dashboard,
+                                tint = EtaPreferenceColors.Violet,
+                            )
+                        },
+                    )
+
+                    EtaPreferenceDivider()
+                    EtaArrowPreference(
+                        title = "统计服务地址",
+                        summary = if (duoPrefsState.statsEndpoint.isBlank())
+                            "点击设置统计上报端点（如 https://域名/moyun/stats/collect）"
+                        else
+                            duoPrefsState.statsEndpoint,
+                        startAction = {
+                            EtaPreferenceIcon(
+                                icon = androidx.compose.material.icons.Icons.Rounded.CloudDownload,
+                                tint = EtaPreferenceColors.Violet,
+                            )
+                        },
+                        onClick = { showStatsEndpointDialog = true },
                     )
 
                     EtaPreferenceDivider()
@@ -953,6 +995,37 @@ private fun SettingsPageContent(
         // Eta Duo：日志查看弹窗（磨砂毛玻璃）
         if (showDuoLog) {
             io.github.mangi.eta.duo.DuoLogDialog(onDismiss = { showDuoLog = false })
+        }
+
+        // Eta Duo：统计服务地址编辑弹窗
+        if (showStatsEndpointDialog) {
+            EtaWindowDialog(
+                show = true,
+                title = "统计服务地址",
+                summary = "填写墨云统计服务收集端点，例如 https://你的域名/moyun/stats/collect",
+                onDismissRequest = { showStatsEndpointDialog = false },
+            ) {
+                OutlinedTextField(
+                    value = statsEndpointInput,
+                    onValueChange = { statsEndpointInput = it },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    singleLine = true,
+                    placeholder = { Text("https://域名/moyun/stats/collect") },
+                    label = { Text("上报端点") },
+                )
+                MiuixDialogActions(
+                    confirmText = "保存",
+                    cancelEnabled = true,
+                    confirmEnabled = true,
+                    onCancel = { showStatsEndpointDialog = false },
+                    onConfirm = {
+                        io.github.mangi.eta.duo.DuoPrefs.setStatsEndpoint(statsEndpointInput.trim())
+                        showStatsEndpointDialog = false
+                    },
+                )
+            }
         }
 }
 
