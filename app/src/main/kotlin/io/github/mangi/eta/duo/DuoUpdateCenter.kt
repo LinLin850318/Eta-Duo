@@ -128,18 +128,38 @@ object DuoUpdateCenter {
 
     /**
      * 应用内下载更新：优先 Gitee Release 直链 / 蓝奏云直链，进度由
-     * [DuoApkInstaller] 驱动；下载完成自动唤起安装器，无需跳转浏览器。
-     * 若地址不可应用内下载，回退到系统浏览器打开可信下载页。
+     * [DuoApkInstaller] 驱动；下载完成由弹窗「安装」按钮唤起安装器，无需跳转浏览器。
      */
+    private var lastDownloadUrl: String? = null
+
     fun startInAppUpdate(context: Context, scope: CoroutineScope, config: DuoUpdateChecker.UpdateConfig) {
         val url = config.primaryDownloadUrl
+        lastDownloadUrl = url
+        DuoApkInstaller.reset()
         scope.launch {
-            val ok = DuoApkInstaller.download(context, url)
-            if (ok) {
-                DuoApkInstaller.install(context)
-            } else if (!DuoUpdateChecker.isTrustedDownloadUrl(url)) {
-                // 非可信地址不回退浏览器，避免跳转外链
-            }
+            DuoApkInstaller.download(context, url)
+        }
+    }
+
+    /** 下载失败后「重试」：复用最近一次地址重新下载。 */
+    fun retryCurrentDownload(context: Context, scope: CoroutineScope) {
+        val url = lastDownloadUrl ?: run { DuoApkInstaller.reset(); return }
+        DuoApkInstaller.beginRetry(url)
+        scope.launch {
+            DuoApkInstaller.download(context, url)
+        }
+    }
+
+    /** 下载被拦截（如 403 热链保护）时，回退到系统浏览器打开可信下载页。 */
+    fun openCurrentDownload(context: Context) {
+        val url = lastDownloadUrl ?: return
+        if (!DuoUpdateChecker.isTrustedDownloadUrl(url)) {
+            Log.w("EtaDuoUpdate", "拒绝打开不受信任的下载地址: $url")
+            Toast.makeText(context, "下载地址不受信任", Toast.LENGTH_SHORT).show()
+            return
+        }
+        runCatching {
+            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }
     }
 
@@ -247,8 +267,18 @@ fun DuoUpdateCenterOverlay() {
     val dlProgress by DuoApkInstaller.progress.collectAsState()
     val dlError by DuoApkInstaller.error.collectAsState()
     if (dlState != DuoApkInstaller.State.IDLE) {
+        val isDownloading = dlState == DuoApkInstaller.State.DOWNLOADING
+        val is403 = dlState == DuoApkInstaller.State.FAILED && dlError?.contains("403") == true
+        // 下载中无确认按钮（仅「取消下载」）；其余态确认按钮语义不同
+        val onConfirm: (() -> Unit)? = when (dlState) {
+            DuoApkInstaller.State.DONE -> ({ DuoApkInstaller.install(context) })
+            DuoApkInstaller.State.FAILED -> ({ DuoUpdateCenter.retryCurrentDownload(context, scope) })
+            DuoApkInstaller.State.CANCELLED -> ({ /* onDismissRequest 会 reset 关闭 */ })
+            else -> null
+        }
         DuoGlassDialog(
-            onDismissRequest = { if (dlState != DuoApkInstaller.State.DOWNLOADING) DuoApkInstaller.cancel() },
+            // 非下载态点击外部/返回一律 reset 关闭弹窗（关键修复：取消后「关闭」不再失效）
+            onDismissRequest = { if (!isDownloading) DuoApkInstaller.reset() },
             title = when (dlState) {
                 DuoApkInstaller.State.DOWNLOADING -> "正在下载更新"
                 DuoApkInstaller.State.DONE -> "下载完成"
@@ -260,10 +290,12 @@ fun DuoUpdateCenterOverlay() {
                     modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    LinearProgressIndicator(
-                        progress = { dlProgress },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
+                    if (isDownloading) {
+                        LinearProgressIndicator(
+                            progress = { dlProgress },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
                     Text(
                         when (dlState) {
                             DuoApkInstaller.State.DOWNLOADING -> "${(dlProgress * 100).toInt()}% · 请勿退出应用"
@@ -275,6 +307,13 @@ fun DuoUpdateCenterOverlay() {
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    if (is403) {
+                        Text(
+                            "应用内直链被资源热链保护拦截，可点「浏览器下载」在浏览器中完成更新。",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
                 }
             },
             confirmText = when (dlState) {
@@ -282,20 +321,21 @@ fun DuoUpdateCenterOverlay() {
                 DuoApkInstaller.State.FAILED -> "重试"
                 else -> "关闭"
             },
-            onConfirm = {
-                when (dlState) {
-                    DuoApkInstaller.State.DONE -> DuoApkInstaller.install(context)
-                    DuoApkInstaller.State.FAILED -> { /* 用户在设置页重新触发 */ }
-                    else -> {}
-                }
-                if (dlState != DuoApkInstaller.State.DOWNLOADING) {
-                    DuoApkInstaller.cancel()
-                }
+            onConfirm = onConfirm,
+            dismissText = when (dlState) {
+                DuoApkInstaller.State.DOWNLOADING -> "取消下载"
+                DuoApkInstaller.State.DONE -> "关闭"
+                DuoApkInstaller.State.FAILED -> if (is403) "浏览器下载" else "关闭"
+                else -> null
             },
-            dismissText = if (dlState == DuoApkInstaller.State.DOWNLOADING) "取消" else null,
-            onDismiss = { DuoApkInstaller.cancel() },
-            dismissOnBackPress = dlState != DuoApkInstaller.State.DOWNLOADING,
-            dismissOnClickOutside = dlState != DuoApkInstaller.State.DOWNLOADING,
+            onDismiss = when (dlState) {
+                DuoApkInstaller.State.DOWNLOADING -> ({ DuoApkInstaller.cancel() })
+                DuoApkInstaller.State.DONE -> ({ DuoApkInstaller.reset() })
+                DuoApkInstaller.State.FAILED -> ({ if (is403) DuoUpdateCenter.openCurrentDownload(context) else DuoApkInstaller.reset() })
+                else -> null
+            },
+            dismissOnBackPress = !isDownloading,
+            dismissOnClickOutside = !isDownloading,
         )
         return
     }

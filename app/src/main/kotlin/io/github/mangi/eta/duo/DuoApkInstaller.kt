@@ -37,6 +37,8 @@ object DuoApkInstaller {
     val error: StateFlow<String?> = _error
 
     private var currentJob: String? = null
+    /** 最近一次下载地址，供「重试 / 浏览器下载」回退使用 */
+    private var lastUrl: String? = null
 
     /** 是否为允许应用内下载的可信直链（Gitee 发行域 / 蓝奏云直链域） */
     fun isInAppDownloadable(url: String): Boolean = runCatching {
@@ -60,8 +62,26 @@ object DuoApkInstaller {
         _state.value = State.CANCELLED
     }
 
+    /** 关闭下载弹窗（回到空闲）。仅在非下载态调用，避免误中止进行中的下载。 */
+    fun reset() {
+        currentJob = null
+        _state.value = State.IDLE
+        _progress.value = 0f
+        _error.value = null
+    }
+
+    /** 同步进入下载态，供「重试」按钮在真正启动协程前立即隐藏关闭态弹窗，避免闪退/竞态。 */
+    fun beginRetry(url: String) {
+        lastUrl = url
+        currentJob = url
+        _state.value = State.DOWNLOADING
+        _progress.value = 0f
+        _error.value = null
+    }
+
     /** 应用内下载（IO 线程）。返回是否成功。 */
     suspend fun download(context: Context, url: String): Boolean = withContext(Dispatchers.IO) {
+        lastUrl = url
         if (!isInAppDownloadable(url)) {
             _error.value = "下载地址不受信任"
             _state.value = State.FAILED
@@ -84,10 +104,24 @@ object DuoApkInstaller {
                 instanceFollowRedirects = true
                 connectTimeout = 15000
                 readTimeout = 20000
-                setRequestProperty("User-Agent", "EtaDuo/InAppUpdate")
+                // Gitee 发行版附件对脚本 UA / 缺失 Referer 会返回 403 热链保护，
+                // 必须带浏览器 UA 与 Referer 才能正常下载。
+                setRequestProperty(
+                    "User-Agent",
+                    "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36",
+                )
+                setRequestProperty("Referer", "https://gitee.com/")
+                setRequestProperty("Accept", "*/*")
+                setRequestProperty("Accept-Language", "zh-CN,zh;q=0.9,en;q=0.8")
             }
             val code = conn.responseCode
-            if (code !in 200..299) throw IllegalStateException("HTTP $code")
+            if (code !in 200..299) {
+                val msg = when (code) {
+                    403 -> "下载被拒绝(403)：资源启用了热链保护，请改用「浏览器下载」"
+                    else -> "HTTP $code"
+                }
+                throw IllegalStateException(msg)
+            }
             val total = conn.contentLengthLong.takeIf { it > 0 } ?: -1L
             var read = 0L
             conn.inputStream.use { input ->
