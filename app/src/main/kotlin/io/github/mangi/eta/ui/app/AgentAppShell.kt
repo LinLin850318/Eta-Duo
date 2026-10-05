@@ -196,7 +196,15 @@ fun AgentAppShell(
                     .layerBackdrop(backdrop)
                     .hazeSource(duoHaze)
                     .duoScrollGlass(duoScrollGlass)
-                    .nestedScroll(scrollBehavior.nestedScrollConnection),
+                    // 顶栏折叠手势链只在「有顶栏」的页面挂接；
+                    // 一级全屏页（关于/模型/推理/日志等）不挂，避免折叠行为消费垂直滚动导致页面滚不动
+                    .then(
+                        if (!ownsHeader) {
+                            Modifier.nestedScroll(scrollBehavior.nestedScrollConnection)
+                        } else {
+                            Modifier
+                        },
+                    ),
             ) {
                 content(padding)
             }

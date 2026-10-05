@@ -25,7 +25,10 @@ import java.util.concurrent.TimeUnit
  * - 支持 Range 续传（OkHttp `Range: bytes=...-` + RandomAccessFile 定位写入）；
  * - 单实例管理多个任务，每个任务以 [DownloadTask] 描述；
  * - 进度通过 [StateFlow] 对外暴露，供 UI 与通知实时刷新；
- * - 下载目标：`getExternalFilesDir("models")/<safeName>`，应用私有外部目录，无需存储权限。
+ * - 下载目标（v0.1.5 起）：最终模型文件经 [DuoModelStore] 写入**公共下载目录**
+ *   `Download/EtaDuo/models/`（MediaStore 插入，文件管理器可见可用，无需存储权限）；
+ *   断点续传的 `.part` 临时文件仍放在应用私有外部目录（RandomAccessFile 需要，完成后即删）；
+ *   公共库写入失败时回退为旧私有目录，绝不丢模型。
  */
 class ModelDownloadManager(private val context: Context) {
 
@@ -102,10 +105,9 @@ class ModelDownloadManager(private val context: Context) {
         _tasks.value = _tasks.value - id
     }
 
-    /** 主动删除某个已下载模型文件（用于"本地推理"页的删除） */
+    /** 主动删除某个已下载模型文件（公共库 + 旧私有目录统一清理） */
     fun deleteModelFile(fileName: String) {
-        val f = modelFile(fileName)
-        if (f.exists()) f.delete()
+        DuoModelStore.delete(context, fileName)
         // 同时清理对应任务
         val target = _tasks.value.entries.firstOrNull { it.value.fileName == fileName }?.key
         if (target != null) {
@@ -174,15 +176,24 @@ class ModelDownloadManager(private val context: Context) {
                 }
             }
             raf.close()
-            if (target.exists()) target.delete()
-            val renamed = partFile.renameTo(target)
-            if (!renamed) {
-                // 某些设备跨挂载点 rename 会失败，退化为拷贝。
-                partFile.copyTo(target, overwrite = true)
+            // v0.1.5：最终产物优先写入公共模型库（Download/EtaDuo/models，用户可见可用）；
+            // 失败回退为旧私有目录，绝不丢模型。.part 临时文件两种路径下都会清理。
+            val finalBytes = if (total > 0) total else partFile.length()
+            val publicUri = DuoModelStore.insertFromCache(context, partFile, target.name)
+            if (publicUri != null) {
                 partFile.delete()
+                DuoLogger.i("ModelDownload", "下载完成：${target.name}（$finalBytes bytes → ${DuoModelStore.RELATIVE_DIR}）")
+            } else {
+                if (target.exists()) target.delete()
+                val renamed = partFile.renameTo(target)
+                if (!renamed) {
+                    // 某些设备跨挂载点 rename 会失败，退化为拷贝。
+                    partFile.copyTo(target, overwrite = true)
+                    partFile.delete()
+                }
+                DuoLogger.i("ModelDownload", "下载完成（私有目录回退）：${target.name}（${target.length()} bytes）")
             }
-            DuoLogger.i("ModelDownload", "下载完成：${target.name}（${target.length()} bytes）")
-            update(task.copy(status = DownloadTask.Status.COMPLETED, downloadedBytes = target.length(), totalBytes = total))
+            update(task.copy(status = DownloadTask.Status.COMPLETED, downloadedBytes = finalBytes, totalBytes = total))
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) {
                 // 暂停/取消，不标记失败

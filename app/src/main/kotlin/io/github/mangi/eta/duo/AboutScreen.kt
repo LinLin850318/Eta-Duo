@@ -1,7 +1,14 @@
 package io.github.mangi.eta.duo
 
+import android.content.ContentValues
+import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.net.Uri
+import android.os.Environment
+import android.provider.MediaStore
+import android.widget.Toast
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -33,6 +40,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,12 +48,16 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.mangi.eta.BuildConfig
 import io.github.mangi.eta.R
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Eta Duo · 关于页（底栏一级入口，替代原「设置」）。
@@ -59,9 +71,11 @@ fun AboutScreen(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val dockBottomSpace = rememberDuoDockBottomSpace()
     var showChangelog by remember { mutableStateOf(false) }
     var showOss by remember { mutableStateOf(false) }
+    var showSponsor by remember { mutableStateOf(false) }
 
     Column(
         modifier = modifier
@@ -96,13 +110,7 @@ fun AboutScreen(
             AboutDivider()
             AboutActionRow(title = "开源许可", subtitle = "本应用使用的开源组件") { showOss = true }
             AboutDivider()
-            AboutActionRow(title = "赞助作者", subtitle = "发电支持 · 访问开源仓库") {
-                runCatching {
-                    context.startActivity(
-                        Intent(Intent.ACTION_VIEW, Uri.parse("https://gitee.com/Xie-2010/Eta-Duo")),
-                    )
-                }
-            }
+            AboutActionRow(title = "赞助作者", subtitle = "支付宝付款码 · 可保存到相册") { showSponsor = true }
             AboutDivider()
             AboutActionRow(title = "设置", subtitle = "模型 · 外观 · 语音 · 数据备份", onClick = onOpenSettings)
         }
@@ -125,13 +133,15 @@ fun AboutScreen(
             title = { Text("更新与声明") },
             text = {
                 Text(
-                    "v0.1.1-beta\n" +
-                        "· 底栏新增「关于」页（参考墨云天气设计）\n" +
-                        "· 修复首页默认按钮指示错位\n" +
-                        "· 修复一级页面按返回直接退出的问题\n" +
-                        "· 底栏切换加入果冻弹性动效\n" +
-                        "· 修复模型下载 403（过滤门控仓库并给出友好提示）\n" +
-                        "· 修复启动日志版本号错误\n\n" +
+                    "v0.1.5-beta\n" +
+                        "· 「赞助作者」支持查看/保存支付宝付款码\n" +
+                        "· 修复关于等一级页面无法滚动、被底栏遮挡的问题\n" +
+                        "· 模型改存公共目录 Download/EtaDuo/models（文件管理器可见可用）\n" +
+                        "· 模型页右上角新增「已下载模型」入口，支持删除\n" +
+                        "· 已下载模型显示对号，防重复下载\n\n" +
+                        "v0.1.1 ~ v0.1.4\n" +
+                        "· 新增关于页 / 底栏果冻弹性 / 默认按钮错位与闪退修复\n" +
+                        "· 修复模型下载 403、更新检测失灵、关于页崩溃\n\n" +
                         "本应用为免费软件，模型数据来自用户自行配置的开放仓库，\n" +
                         "版权归原仓库/原作者所有。",
                 )
@@ -162,7 +172,91 @@ fun AboutScreen(
             },
         )
     }
+    if (showSponsor) {
+        AlertDialog(
+            onDismissRequest = { showSponsor = false },
+            title = { Text("赞助作者") },
+            text = {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState()),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Image(
+                        painter = painterResource(R.drawable.sponsor_alipay_qr),
+                        contentDescription = "支付宝付款码",
+                        contentScale = ContentScale.FillWidth,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(16.dp)),
+                    )
+                    Text(
+                        text = "打开支付宝「扫一扫」即可发电支持；\n也可先保存图片到相册，再在支付宝里识别扫码。",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 10.dp),
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        scope.launch(Dispatchers.IO) {
+                            val msg = saveSponsorQrToGallery(context)
+                            withContext(Dispatchers.Main) {
+                                Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    },
+                ) { Text("保存到相册") }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(
+                        onClick = {
+                            runCatching {
+                                context.startActivity(
+                                    Intent(Intent.ACTION_VIEW, Uri.parse("https://gitee.com/Xie-2010/Eta-Duo")),
+                                )
+                            }
+                        },
+                    ) { Text("开源仓库") }
+                    TextButton(onClick = { showSponsor = false }) { Text("关闭") }
+                }
+            },
+        )
+    }
 }
+
+/**
+ * 把赞助付款码图片保存到公共相册 Pictures/EtaDuo（MediaStore.Images，无需存储权限）。
+ * 返回给用户看的 Toast 文案；绝不抛异常。
+ */
+private fun saveSponsorQrToGallery(context: Context): String = runCatching {
+    val options = BitmapFactory.Options().apply { inScaled = false }
+    val bitmap = BitmapFactory.decodeResource(context.resources, R.drawable.sponsor_alipay_qr, options)
+        ?: error("图片解码失败")
+    val values = ContentValues().apply {
+        put(MediaStore.Images.Media.DISPLAY_NAME, "EtaDuo_Sponsor_Alipay_${System.currentTimeMillis()}.jpg")
+        put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
+        put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/EtaDuo")
+        put(MediaStore.Images.Media.IS_PENDING, 1)
+    }
+    val uri = context.contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+        ?: error("相册不可用")
+    context.contentResolver.openOutputStream(uri)?.use { out ->
+        bitmap.compress(Bitmap.CompressFormat.JPEG, 95, out)
+    } ?: error("无法写入相册")
+    context.contentResolver.update(
+        uri,
+        ContentValues().apply { put(MediaStore.Images.Media.IS_PENDING, 0) },
+        null,
+        null,
+    )
+    bitmap.recycle()
+    "已保存到相册 Pictures/EtaDuo"
+}.getOrElse { "保存失败：${it.message}" }
 
 @Composable
 private fun AboutHeaderCard() {

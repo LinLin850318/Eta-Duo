@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -18,17 +19,23 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -46,7 +53,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Eta Duo · 多源开源模型下载屏幕（v0.0.2）。
@@ -71,6 +80,21 @@ fun ModelHubScreen() {
     var files by remember { mutableStateOf<Map<String, List<ModelHubRepository.ModelFile>>>(emptyMap()) }
     val tasks by manager.tasks.collectAsState()
 
+    // ---- 本地模型库（公共 Download/EtaDuo/models + 旧私有目录）：右上角入口 + 已下载对号 ----
+    var showLocalModels by remember { mutableStateOf(false) }
+    var localModels by remember { mutableStateOf<List<DuoModelStore.LocalModel>>(emptyList()) }
+    var downloadedNames by remember { mutableStateOf(emptySet<String>()) }
+    // 任务状态签名：仅当任务状态变化（如下载完成）时才重新扫描，避免进度跳动触发频繁 MediaStore 查询
+    val taskSignature = tasks.entries.joinToString("|") { "${it.key}:${it.value.status}" }
+    LaunchedEffect(taskSignature) {
+        val (names, models) = withContext(Dispatchers.IO) {
+            val all = runCatching { DuoModelStore.listAll(context) }.getOrDefault(emptyList())
+            all.map { it.fileName }.toSet() to all
+        }
+        downloadedNames = names
+        localModels = models
+    }
+
     fun search() {
         scope.launch {
             loading = true
@@ -87,7 +111,19 @@ fun ModelHubScreen() {
 
     Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         Column(modifier = Modifier.fillMaxSize()) {
-            DuoPageHeader(title = "模型下载")
+            DuoPageHeader(
+                title = "模型下载",
+                actions = {
+                    // 右上角入口：查看已下载到本地的模型（支持删除）
+                    IconButton(onClick = { showLocalModels = true }) {
+                        Icon(
+                            Icons.Rounded.Folder,
+                            contentDescription = "已下载模型",
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                },
+            )
             // 数据源选择条
             Row(
                 modifier = Modifier
@@ -168,6 +204,7 @@ fun ModelHubScreen() {
                         expanded = expandedId == item.repoId,
                         files = files[item.repoId].orEmpty(),
                         downloadingTasks = tasks,
+                        downloadedNames = downloadedNames,
                         onToggle = {
                             val newId = if (expandedId == item.repoId) null else item.repoId
                             expandedId = newId
@@ -203,6 +240,82 @@ fun ModelHubScreen() {
             CircularProgressIndicator(modifier = Modifier.align(Alignment.Center).size(40.dp))
         }
     }
+
+    // ---- 已下载模型弹窗：查看 + 删除 ----
+    if (showLocalModels) {
+        AlertDialog(
+            onDismissRequest = { showLocalModels = false },
+            title = { Text("已下载模型（${localModels.size}）") },
+            text = {
+                if (localModels.isEmpty()) {
+                    Text(
+                        "还没有已下载到本地的模型。\n\n在下方列表点击模型展开文件，下载完成后会出现在这里" +
+                            "（保存于公共目录 ${DuoModelStore.RELATIVE_DIR}，文件管理器可直接查看）。",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                } else {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 420.dp)
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        localModels.forEach { m ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+                                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = m.fileName,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Text(
+                                        text = buildString {
+                                            append(DuoNotifications.formatBytes(m.sizeBytes))
+                                            append(" · ")
+                                            append(if (m.uri != null) DuoModelStore.RELATIVE_DIR else "应用私有目录（历史版本）")
+                                        },
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                IconButton(
+                                    onClick = {
+                                        scope.launch {
+                                            withContext(Dispatchers.IO) { DuoModelStore.delete(context, m.fileName) }
+                                            val all = withContext(Dispatchers.IO) {
+                                                runCatching { DuoModelStore.listAll(context) }.getOrDefault(emptyList())
+                                            }
+                                            localModels = all
+                                            downloadedNames = all.map { it.fileName }.toSet()
+                                        }
+                                    },
+                                ) {
+                                    Icon(
+                                        Icons.Rounded.Delete,
+                                        contentDescription = "删除",
+                                        tint = MaterialTheme.colorScheme.error,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showLocalModels = false }) { Text("关闭") }
+            },
+        )
+    }
 }
 
 @Composable
@@ -212,6 +325,7 @@ private fun ModelItemCard(
     expanded: Boolean,
     files: List<ModelHubRepository.ModelFile>,
     downloadingTasks: Map<String, ModelDownloadManager.DownloadTask>,
+    downloadedNames: Set<String>,
     onToggle: () -> Unit,
     onDownload: (path: String, url: String) -> Unit,
     onResolveUrl: (fileName: String, onReady: (String) -> Unit) -> Unit,
@@ -278,6 +392,7 @@ private fun ModelItemCard(
                         FileRow(
                             file = ModelHubRepository.ModelFile(fileName, item.sizeMb * 1024 * 1024, true),
                             task = downloadingTasks[taskKey(item.repoId, fileName)],
+                            alreadyDownloaded = fileName in downloadedNames,
                             onDownload = { onDownload(fileName, item.directUrl) },
                         )
                     }
@@ -292,6 +407,7 @@ private fun ModelItemCard(
                                 FileRow(
                                     file = file,
                                     task = downloadingTasks[taskKey(item.repoId, file.path)],
+                                    alreadyDownloaded = file.path.substringAfterLast('/') in downloadedNames,
                                     onDownload = {
                                         onResolveUrl(file.path) { url -> onDownload(file.path, url) }
                                     },
@@ -309,6 +425,7 @@ private fun ModelItemCard(
 private fun FileRow(
     file: ModelHubRepository.ModelFile,
     task: ModelDownloadManager.DownloadTask?,
+    alreadyDownloaded: Boolean,
     onDownload: () -> Unit,
 ) {
     val progress = if (task != null && task.totalBytes > 0) (task.downloadedBytes * 100 / task.totalBytes).toInt() else 0
@@ -336,8 +453,18 @@ private fun FileRow(
                     style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        IconButton(onClick = onDownload) {
-            Icon(Icons.Rounded.Download, "下载", tint = MaterialTheme.colorScheme.primary)
+        if (alreadyDownloaded) {
+            // 已下载：显示对号，不提供重复下载入口
+            Icon(
+                Icons.Rounded.CheckCircle,
+                contentDescription = "已下载",
+                tint = Color(0xFF34A853),
+                modifier = Modifier.size(24.dp),
+            )
+        } else {
+            IconButton(onClick = onDownload) {
+                Icon(Icons.Rounded.Download, "下载", tint = MaterialTheme.colorScheme.primary)
+            }
         }
     }
 }

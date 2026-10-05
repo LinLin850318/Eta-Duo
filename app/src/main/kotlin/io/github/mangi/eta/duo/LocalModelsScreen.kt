@@ -62,16 +62,19 @@ fun LocalModelsScreen() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
-    val modelsDir = remember { File(context.getExternalFilesDir(null), "models") }
-    // 用 refreshTick 触发导入后重新扫描目录
+    // 用 refreshTick 触发导入后重新扫描；v0.1.5 起扫描统一模型库
+    // （公共目录 Download/EtaDuo/models + 旧版本私有目录，兼容历史下载）
     var refreshTick by remember { mutableIntStateOf(0) }
     var importing by remember { mutableStateOf(false) }
-    val ggufFiles = remember(modelsDir, refreshTick) {
-        (modelsDir.listFiles()?.filter { it.extension.lowercase() == "gguf" } ?: emptyList())
-            .sortedBy { it.name.lowercase() }
+    val ggufModels = remember(refreshTick) {
+        runCatching { DuoModelStore.listAll(context).filter { it.isGguf } }
+            .onFailure { DuoLogger.e("LocalModels", "扫描本地模型失败：${it.message}") }
+            .getOrDefault(emptyList())
     }
 
-    // SAF 多选导入：GGUF 没有标准 MIME，用 */* 让用户选择，再按扩展名过滤
+    // SAF 多选导入：GGUF 没有标准 MIME，用 */* 让用户选择，再按扩展名过滤。
+    // v0.1.5：导入的模型优先写入公共目录（Download/EtaDuo/models，文件管理器可见），
+    // 失败回退为旧私有目录，绝不丢文件。
     val importLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenMultipleDocuments(),
     ) { uris ->
@@ -90,10 +93,16 @@ fun LocalModelsScreen() {
                         skipped++
                         return@forEach
                     }
-                    val dest = File(modelsDir, name)
                     try {
-                        context.contentResolver.openInputStream(uri)?.use { input ->
-                            dest.outputStream().use { out -> input.copyTo(out) }
+                        val ok = context.contentResolver.openInputStream(uri)?.use { input ->
+                            DuoModelStore.insertFromStream(context, input, name) != null
+                        } ?: false
+                        if (!ok) {
+                            // 回退：写入旧私有目录
+                            val dest = File(DuoModelStore.legacyDir(context), name)
+                            context.contentResolver.openInputStream(uri)?.use { input ->
+                                dest.outputStream().use { out -> input.copyTo(out) }
+                            }
                         }
                         imported++
                         DuoLogger.i("LocalModels", "已导入：$name")
@@ -111,7 +120,7 @@ fun LocalModelsScreen() {
         }
     }
 
-    var selectedModel by remember { mutableStateOf<File?>(null) }
+    var selectedModel by remember { mutableStateOf<DuoModelStore.LocalModel?>(null) }
     var systemPrompt by remember { mutableStateOf("你是一个运行在设备端的本地助手，回答简洁准确。") }
     var temperature by remember { mutableFloatStateOf(0.7f) }
     var topP by remember { mutableFloatStateOf(0.9f) }
@@ -166,7 +175,7 @@ fun LocalModelsScreen() {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = "本地模型（${ggufFiles.size}）",
+                text = "本地模型（${ggufModels.size}）",
                 style = MaterialTheme.typography.titleSmall,
                 modifier = Modifier.weight(1f),
             )
@@ -192,10 +201,11 @@ fun LocalModelsScreen() {
                 Text("导入模型")
             }
         }
-        if (ggufFiles.isEmpty()) {
+        if (ggufModels.isEmpty()) {
             EtaCard(modifier = Modifier.fillMaxWidth()) {
                 Text(
-                    text = "下载目录（${modelsDir.absolutePath}）下暂无 .gguf 模型。可前往「模型」页下载 GGUF 格式模型。",
+                    text = "暂无 .gguf 模型（已扫描公共目录 ${DuoModelStore.RELATIVE_DIR} 与历史私有目录）。" +
+                        "可前往「模型」页下载 GGUF 格式模型，或在「模型」页右上角查看本地库。",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
                     modifier = Modifier.padding(16.dp),
@@ -206,12 +216,12 @@ fun LocalModelsScreen() {
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                ggufFiles.forEach { file ->
-                    val selected = selectedModel == file
+                ggufModels.forEach { model ->
+                    val selected = selectedModel == model
                     EtaCard(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { selectedModel = file },
+                            .clickable { selectedModel = model },
                     ) {
                         Row(
                             modifier = Modifier
@@ -221,13 +231,12 @@ fun LocalModelsScreen() {
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = file.name,
+                                    text = model.fileName,
                                     style = MaterialTheme.typography.bodyMedium,
                                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                                 )
-                                val sizeMb = file.length() / 1024f / 1024f
                                 Text(
-                                    text = "%.1f MB".format(sizeMb),
+                                    text = DuoNotifications.formatBytes(model.sizeBytes),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
                                 )
@@ -314,7 +323,10 @@ fun LocalModelsScreen() {
                         try {
                             val libDir = context.applicationInfo.nativeLibraryDir
                             DuoLocalEngine.init(libDir)
-                            if (DuoLocalEngine.load(model.absolutePath) != 0) throw RuntimeException("模型加载失败")
+                            // v0.1.5：公共库/私有目录统一解析为可读路径（必要时拷贝到 cache），再交给引擎
+                            val resolved = DuoModelStore.resolveReadableFile(context, model)
+                                ?: throw RuntimeException("模型文件不可读：${model.fileName}")
+                            if (DuoLocalEngine.load(resolved.absolutePath) != 0) throw RuntimeException("模型加载失败")
                             DuoLocalEngine.setParams(temperature, topP)
                             if (DuoLocalEngine.prepare() != 0) throw RuntimeException("上下文准备失败")
                             DuoLocalEngine.processSystemPrompt(systemPrompt)
