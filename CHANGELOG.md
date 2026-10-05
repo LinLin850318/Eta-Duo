@@ -1,5 +1,17 @@
 # Eta Duo 更新日志
 
+## v0.1.0-beta（versionCode 9）
+
+### 新增
+- **MoYunLog 同款液态玻璃 UI 全面接入**：获取并移植墨云日志（MoYun-Log）自研 liquid 玻璃引擎（零外部依赖，含折射/色散/高光/阴影）。
+- **顶栏应用 MoYunLog 玻璃样式**：顶栏改为真实 backdrop 采样 + 模糊 + 折射 + 色散（`chromaticAberration`）的液态玻璃，随滚动渐显，明暗随应用主题切换。
+- **底栏直接使用 MoYunLog 底栏**：悬浮玻璃 Dock 直接复用 `MoyunLiquidNavBar`（`LiquidBottomTabs`），保留「果冻」阻尼拖拽动效与折射/色散光效，选中色沿用 Eta Duo 紫（`DuoViolet`）。
+- **一级页面常驻底栏**：网页直聊 / 模型下载 / 本地推理 / 运行日志四个一级页面套用统一壳层，底栏常驻、可自由切换、可正常返回（此前这几个页面无底栏、须关闭应用才能切换）。
+
+### 修复
+- **下载完成后无法拉起系统安装器**：Android 8+ 需在清单声明 `REQUEST_INSTALL_PACKAGES` 权限，并据此在 `DuoApkInstaller.install()` 中增加权限缺失回退——未授权时跳转系统「安装未知应用」设置页引导授权，避免安装器被系统拦截。
+- 延续 v0.0.8 的 403 与「关闭」无响应修复。
+
 ## v0.0.8-beta（versionCode 8）
 
 ### 修复

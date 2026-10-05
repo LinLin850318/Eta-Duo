@@ -780,21 +780,21 @@ fun AgentAppRoot(
                     onBack = ::popRoute
                 )
             }
-            // Eta Duo：网页直聊（一级页面）
+            // Eta Duo：网页直聊（一级页面，套用统一壳层以获得悬浮底栏与切换/返回能力）
             entry<AppRoute.WebChat>(swipeDismiss = swipeDismiss) {
-                WebChatScreen()
+                RoutedShell(route = AppRoute.WebChat) { WebChatScreen() }
             }
             // Eta Duo：开源模型下载（一级页面）
             entry<AppRoute.ModelHub>(swipeDismiss = swipeDismiss) {
-                ModelHubScreen()
+                RoutedShell(route = AppRoute.ModelHub) { ModelHubScreen() }
             }
             // Eta Duo：GGUF 本地推理（一级页面）
             entry<AppRoute.LocalModels>(swipeDismiss = swipeDismiss) {
-                LocalModelsScreen()
+                RoutedShell(route = AppRoute.LocalModels) { LocalModelsScreen() }
             }
             // Eta Duo：运行日志（一级页面）
             entry<AppRoute.Logs>(swipeDismiss = swipeDismiss) {
-                DuoLogScreen()
+                RoutedShell(route = AppRoute.Logs) { DuoLogScreen() }
             }
         }
     }

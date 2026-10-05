@@ -3,6 +3,8 @@ package io.github.mangi.eta.duo
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
+import android.provider.Settings
 import android.util.Log
 import androidx.core.content.FileProvider
 import kotlinx.coroutines.Dispatchers
@@ -158,10 +160,30 @@ object DuoApkInstaller {
         }
     }
 
-    /** 唤起系统安装器。 */
+    /**
+     * 唤起系统安装器。
+     *
+     * - Android 8+ 需持有 `REQUEST_INSTALL_PACKAGES` 权限；若用户在设置中关闭了
+     *   「安装未知应用」授权，[PackageManager.canRequestPackageInstalls] 会返回 false，
+     *   此时直接 `ACTION_VIEW` 会被系统拦截而无法拉起安装器。这里先跳转设置页让用户授权，
+     *   授权后再次点击安装即可正常拉起。
+     */
     fun install(context: Context): Boolean {
         val f = outFile(context)
         if (!f.exists()) return false
+        // Android 8+：缺少「安装未知应用」授权时，跳转设置页让用户在授予后重试
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+            !context.packageManager.canRequestPackageInstalls()
+        ) {
+            runCatching {
+                val intent = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES).apply {
+                    data = Uri.fromParts("package", context.packageName, null)
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                context.startActivity(intent)
+            }.onFailure { Log.w(TAG, "跳转安装授权设置失败", it) }
+            return false
+        }
         return runCatching {
             val uri: Uri = FileProvider.getUriForFile(
                 context,
