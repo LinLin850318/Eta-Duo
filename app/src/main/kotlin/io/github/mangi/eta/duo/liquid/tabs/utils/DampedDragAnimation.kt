@@ -31,6 +31,10 @@ class DampedDragAnimation(
 
     private val valueAnimationSpec =
         spring(1f, 1000f, visibilityThreshold)
+    // Eta Duo：点按/松手后的「果冻」回弹（欠阻尼，带一次过冲）。
+    // 拖拽跟随仍用上方临界阻尼 spec（跟手不晃），只有 settle 时才弹。
+    private val settleValueAnimationSpec =
+        spring(0.55f, 380f, visibilityThreshold)
     private val velocityAnimationSpec =
         spring(0.5f, 300f, visibilityThreshold * 10f)
     private val pressProgressAnimationSpec =
@@ -118,7 +122,8 @@ class DampedDragAnimation(
             mutatorMutex.mutate {
                 press()
                 val targetValue = value.coerceIn(valueRange)
-                launch { valueAnimation.animateTo(targetValue, valueAnimationSpec) }
+                // 果冻弹性：settle 用欠阻尼 spring，产生一次柔和过冲后回稳
+                launch { valueAnimation.animateTo(targetValue, settleValueAnimationSpec) }
                 if (velocity != 0f) {
                     launch { velocityAnimation.animateTo(0f, velocityAnimationSpec) }
                 }

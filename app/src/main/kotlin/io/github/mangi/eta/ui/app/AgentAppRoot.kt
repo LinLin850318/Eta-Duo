@@ -41,6 +41,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
+import io.github.mangi.eta.BuildConfig
 import io.github.mangi.eta.EtaApp
 import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.device.BoundedRootCommandExecutor
@@ -48,6 +49,7 @@ import io.github.mangi.eta.agent.device.DeviceLocationProvider
 import io.github.mangi.eta.agent.device.RootAccess
 import io.github.mangi.eta.core.AndroidAgentLogger
 import io.github.mangi.eta.data.repository.RuntimeConfigRepository
+import io.github.mangi.eta.duo.AboutScreen
 import io.github.mangi.eta.duo.DuoLogger
 import io.github.mangi.eta.duo.DuoLogScreen
 import io.github.mangi.eta.duo.DuoNotifications
@@ -138,7 +140,7 @@ fun AgentAppRoot(
             ModelHubRepository.probeMirror()
             DuoLogger.i("ModelHub", "HF 镜像可达性：mirror=${ModelHubRepository.hfMirrorReachable}")
         }
-        DuoLogger.i("EtaDuo", "Eta Duo v0.0.2-beta 启动完成")
+        DuoLogger.i("EtaDuo", "Eta Duo v${BuildConfig.VERSION_NAME} 启动完成")
     }
     LaunchedEffect(openSpeechSettings) {
         if (openSpeechSettings) {
@@ -795,6 +797,12 @@ fun AgentAppRoot(
             // Eta Duo：运行日志（一级页面）
             entry<AppRoute.Logs>(swipeDismiss = swipeDismiss) {
                 RoutedShell(route = AppRoute.Logs) { DuoLogScreen() }
+            }
+            // Eta Duo：关于（一级页面，替代底栏原「设置」入口；设置改为从关于页进入）
+            entry<AppRoute.About>(swipeDismiss = swipeDismiss) {
+                RoutedShell(route = AppRoute.About) {
+                    AboutScreen(onOpenSettings = { pushRoute(AppRoute.Settings) })
+                }
             }
         }
     }

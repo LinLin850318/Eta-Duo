@@ -2,6 +2,7 @@ package io.github.mangi.eta.duo
 
 import android.content.Context
 import android.util.Log
+import io.github.mangi.eta.BuildConfig
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -128,14 +129,20 @@ class ModelDownloadManager(private val context: Context) {
         try {
             var existingBytes = if (partFile.exists()) partFile.length() else 0L
             val builder = Request.Builder().url(task.url).get()
-                .header("User-Agent", "EtaDuo/0.0.4")
+                .header("User-Agent", "EtaDuo/${BuildConfig.VERSION_NAME}")
             if (existingBytes > 0) {
                 builder.header("Range", "bytes=$existingBytes-")
             }
             val req = builder.build()
             val resp = client.newCall(req).execute()
             if (!resp.isSuccessful && resp.code != 206) {
-                throw RuntimeException("HTTP ${resp.code}")
+                // 403 多见于 HF 门控仓库（如 meta-llama）或热链保护，给用户可执行的提示
+                val hint = when (resp.code) {
+                    403 -> "（该模型为门控/受限资源，需登录授权；请改用 ModelScope 或墨云模型库下载）"
+                    404 -> "（文件不存在或已被移除）"
+                    else -> ""
+                }
+                throw RuntimeException("HTTP ${resp.code}$hint")
             }
             // 200 表示服务端忽略 Range、返回完整内容。此时若 part 已有数据，
             // 继续 seek(existing) 会把完整内容从偏移处写入 → 文件损坏；

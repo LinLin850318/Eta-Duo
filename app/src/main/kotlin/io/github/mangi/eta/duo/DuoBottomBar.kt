@@ -18,10 +18,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Chat
 import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Inventory2
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Memory
-import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -51,8 +51,8 @@ import kotlin.math.abs
 
 /**
  * 底栏停靠的一级路由集合。
- * 经 Eta Duo 调整：「网页直聊 / 模型下载 / 本地推理 / 运行日志」均已升格为**一级页面**，
- * 切到这些页面时底栏保持可见。
+ * 经 Eta Duo 调整：「网页直聊 / 模型下载 / 本地推理 / 运行日志 / 关于」均为**一级页面**，
+ * 切到这些页面时底栏保持可见（设置改为从关于页进入的二级页面，不再常驻底栏）。
  */
 val DuoTopLevelRoutes = setOf(
     AppRoute.Home,
@@ -61,7 +61,7 @@ val DuoTopLevelRoutes = setOf(
     AppRoute.ModelHub,
     AppRoute.LocalModels,
     AppRoute.Logs,
-    AppRoute.Settings,
+    AppRoute.About,
 )
 
 /**
@@ -123,7 +123,7 @@ fun DuoBottomBar(
         LiquidNavItem("modelhub", "模型", Icons.Rounded.Inventory2),
         LiquidNavItem("localmodels", "推理", Icons.Rounded.Memory),
         LiquidNavItem("logs", "日志", Icons.Rounded.Description),
-        LiquidNavItem("settings", "设置", Icons.Rounded.Settings),
+        LiquidNavItem("about", "关于", Icons.Rounded.Info),
     )
     val selectedIndex = tabs.indexOfFirst { it.route == routeKey(currentRoute) }.coerceAtLeast(-1)
 
@@ -151,14 +151,20 @@ fun DuoBottomBar(
     }
 }
 
-/** 一级路由的稳定键（供底栏选中匹配）。 */
+/**
+ * 一级路由的稳定键（供底栏选中匹配）。
+ *
+ * 注意 [AppRoute.Home] 必须映射到 "chat"：首页即对话舞台，若落到 else 返回空串，
+ * selectedIndex 会变成 -1，指示药丸将定位到第一个 tab 左侧一个槽位（屏幕外），
+ * 表现为「默认按钮错位 / 左下角出现圆形残影」。
+ */
 private fun routeKey(route: AppRoute?): String = when (route) {
-    is AppRoute.Chat -> "chat"
+    is AppRoute.Home, is AppRoute.Chat -> "chat"
     is AppRoute.WebChat -> "webchat"
     is AppRoute.ModelHub -> "modelhub"
     is AppRoute.LocalModels -> "localmodels"
     is AppRoute.Logs -> "logs"
-    is AppRoute.Settings -> "settings"
+    is AppRoute.About -> "about"
     else -> ""
 }
 
@@ -169,6 +175,6 @@ private fun routeOfKey(key: String): AppRoute = when (key) {
     "modelhub" -> AppRoute.ModelHub
     "localmodels" -> AppRoute.LocalModels
     "logs" -> AppRoute.Logs
-    "settings" -> AppRoute.Settings
+    "about" -> AppRoute.About
     else -> AppRoute.Home
 }

@@ -62,6 +62,10 @@ sealed interface AppRoute : NavKey {
     @Serializable
     data object Logs : AppRoute
 
+    // Eta Duo：关于（一级页面，替代底栏原「设置」入口；设置改为从关于页进入）
+    @Serializable
+    data object About : AppRoute
+
     @Serializable
     data object AppearanceSettings : AppRoute
 

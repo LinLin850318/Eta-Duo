@@ -485,5 +485,6 @@ private fun titleForRoute(route: AppRoute?): String = when (route) {
     is AppRoute.ModelHub -> "模型下载"
     is AppRoute.LocalModels -> "本地推理"
     is AppRoute.Logs -> "运行日志"
+    is AppRoute.About -> "关于"
     null -> stringResource(R.string.app_name)
 }

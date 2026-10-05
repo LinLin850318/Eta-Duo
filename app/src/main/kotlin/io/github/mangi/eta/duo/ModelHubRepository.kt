@@ -6,6 +6,7 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
+import io.github.mangi.eta.BuildConfig
 import java.util.concurrent.TimeUnit
 
 /**
@@ -77,6 +78,13 @@ class ModelHubRepository(
                 val o = arr.optJSONObject(i) ?: continue
                 val id = o.optString("id")
                 if (id.isBlank()) continue
+                // 门控仓库（gated = "auto"/"manual"）需登录授权，匿名下载必 403，
+                // 直接从结果中过滤，避免「能搜到却永远下不动」（如 meta-llama 系列）。
+                val gated = when (val g = o.opt("gated")) {
+                    null, JSONObject.NULL, false -> false
+                    else -> true
+                }
+                if (gated) continue
                 val (author, name) = id.split("/", limit = 2).let {
                     (it.getOrNull(0) ?: "") to (it.getOrNull(1) ?: "")
                 }
@@ -357,7 +365,8 @@ class ModelHubRepository(
 
     private fun httpGet(url: String, method: String = "GET", body: okhttp3.RequestBody? = null): String? =
         runCatching {
-            val builder = Request.Builder().url(url).header("User-Agent", "EtaDuo/0.0.2")
+            val builder = Request.Builder().url(url)
+                .header("User-Agent", "EtaDuo/${BuildConfig.VERSION_NAME}")
             when (method) {
                 "PUT" -> builder.put(body!!)
                 else -> builder.get()
