@@ -254,6 +254,7 @@ private val DuoFullScreenHeaderRoutes: Set<AppRoute> = setOf(
     AppRoute.ModelHub,
     AppRoute.LocalModels,
     AppRoute.Logs,
+    AppRoute.About,
 )
 
 @Composable

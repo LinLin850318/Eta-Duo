@@ -1,5 +1,13 @@
 # Eta Duo 更新日志
 
+## v0.1.3-beta（versionCode 12）
+
+### 修复
+- **关于页面闪退（核心）**：根因为关于页（`AppRoute.About`）漏加入壳层「自带全屏头部、不绘制顶栏」的一级页集合 `DuoFullScreenHeaderRoutes`。壳层把关于页当普通路由硬画 `AdaptiveTopAppBar`（可折叠大标题 + 滚动折叠）并在内容区加 `safeDrawing` 顶部内边距，而关于页自身又是 `fillMaxSize() + statusBarsPadding() + verticalScroll()` 且自带 `DuoPageHeader` 的状态栏内边距——**双重状态栏内边距 + 壳层折叠大标题与页内自有滚动的嵌套约束冲突**，在部分设备/窗口尺寸下触发布局约束异常崩溃（双顶栏为可见表象）。已将 `AppRoute.About` 加入该集合，渲染路径与「网页直聊 / 模型下载 / 本地推理 / 运行日志」完全一致。
+
+### 调整
+- **统计上报端点更新**：远端更新配置 `statsEndpoint` 由 `:8770` 端口更正为用户花生壳穿透地址 `http://103595991glam.vicp.fun:28603/moyun/stats/collect`，全量设备经更新检测自动生效（无需手动配置）。
+
 ## v0.1.2-beta（versionCode 11）
 
 ### 修复
