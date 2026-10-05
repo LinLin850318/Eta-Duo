@@ -1,9 +1,18 @@
 # Eta Duo 更新日志
 
+## v0.1.4-beta（versionCode 13）
+
+### 修复
+- **关于页面闪退（核心，真因）**：崩溃堆栈为 `java.lang.IllegalArgumentException: Only VectorDrawables and rasterized asset types are supported ex. PNG, JPG, WEBP`，发生在 `AboutScreen.kt:192` 的 `painterResource(R.mipmap.ic_launcher)`。根因：在 API 34 上 `R.mipmap.ic_launcher` 解析到 `mipmap-anydpi-v26` 的 **adaptive-icon XML**，`painterResource` 只支持 VectorDrawable 与位图（PNG/JPG/WEBP），不支持 adaptive-icon，直接抛异常崩溃。已将头部图标改为真正的矢量资源 `R.drawable.ic_launcher_foreground`（彩色 logo 前景矢量，自带填充），崩溃根除。
+- **更正 v0.1.3 记录**：v0.1.3 把关于页加入 `DuoFullScreenHeaderRoutes` 消除了双顶栏（属有效改进），但**并非崩溃根因**；真正崩溃点如上，由本版修复。
+
+### 调整
+- 统计上报端点维持用户花生壳穿透地址 `http://103595991glam.vicp.fun:28603/moyun/stats/collect`（v0.1.3 已下发）。
+
 ## v0.1.3-beta（versionCode 12）
 
 ### 修复
-- **关于页面闪退（核心）**：根因为关于页（`AppRoute.About`）漏加入壳层「自带全屏头部、不绘制顶栏」的一级页集合 `DuoFullScreenHeaderRoutes`。壳层把关于页当普通路由硬画 `AdaptiveTopAppBar`（可折叠大标题 + 滚动折叠）并在内容区加 `safeDrawing` 顶部内边距，而关于页自身又是 `fillMaxSize() + statusBarsPadding() + verticalScroll()` 且自带 `DuoPageHeader` 的状态栏内边距——**双重状态栏内边距 + 壳层折叠大标题与页内自有滚动的嵌套约束冲突**，在部分设备/窗口尺寸下触发布局约束异常崩溃（双顶栏为可见表象）。已将 `AppRoute.About` 加入该集合，渲染路径与「网页直聊 / 模型下载 / 本地推理 / 运行日志」完全一致。
+- **关于页渲染优化**：将关于页（`AppRoute.About`）加入壳层「自带全屏头部、不绘制顶栏」的一级页集合 `DuoFullScreenHeaderRoutes`，消除壳层硬画的多余 `AdaptiveTopAppBar` 双顶栏问题（渲染路径与「网页直聊 / 模型下载 / 本地推理 / 运行日志」一致）。注：此改动改善观感，但关于页闪退的真正根因在 v0.1.4 修复（见上）。
 
 ### 调整
 - **统计上报端点更新**：远端更新配置 `statsEndpoint` 由 `:8770` 端口更正为用户花生壳穿透地址 `http://103595991glam.vicp.fun:28603/moyun/stats/collect`，全量设备经更新检测自动生效（无需手动配置）。
