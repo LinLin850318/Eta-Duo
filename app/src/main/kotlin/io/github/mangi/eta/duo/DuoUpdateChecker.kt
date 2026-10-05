@@ -50,11 +50,13 @@ object DuoUpdateChecker {
         val force: Boolean = false,
         val channel: String = "stable",
         val downloadLinks: List<DownloadLink> = emptyList(),
+        /** 统计服务上报地址（v0.1.2 新增）：远程下发的规范端点，作为用户未手动配置时的兜底默认值 */
+        val statsEndpoint: String = "",
     ) {
         /** 首选下载地址：downloadLinks 首项，否则按 MoYun-Releases 直链规则拼接 */
         val primaryDownloadUrl: String
             get() = downloadLinks.firstOrNull()?.url
-                ?: "https://gitee.com/Xie-2010/MoYun-Releases/releases/download/v$versionName/Eta-Duo-v$versionName-release.apk"
+                ?: "https://gitee.com/Xie-2010/MoYun-Releases/releases/download/v$versionName/EtaDuo-v$versionName.apk"
     }
 
     data class Announcement(
@@ -142,6 +144,7 @@ object DuoUpdateChecker {
             force = o.optBoolean("force", false),
             channel = o.optString("channel", "stable"),
             downloadLinks = links,
+            statsEndpoint = o.optString("statsEndpoint").trim(),
         )
     }
 

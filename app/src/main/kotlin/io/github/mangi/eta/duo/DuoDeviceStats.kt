@@ -20,9 +20,12 @@ import java.time.format.DateTimeFormatter
  * - 对齐墨云天气 / 心流手记：上报厂商 brand / 厂商 manufacturer / 型号 model / 设备 device /
  *   安卓版本 androidRelease / SDK sdkInt / 厂商 ROM 名称与版本（romName/romVersion）/
  *   App 包名与版本 / 设备级 GUID（Android ID）/ 随机安装 ID（installId）；
- * - 服务端端点 [DuoPrefs.statsEndpoint] 可配（默认空 = 不外发），开关 [DuoPrefs.statsEnabled]；
+ * - 服务端端点优先级：[DuoPrefs.statsEndpoint]（用户手动配置）> [DuoPrefs.remoteStatsEndpoint]
+ *   （更新检测时从 MoYun-UpdateService 配置下发的规范端点，默认空 = 不外发），开关 [DuoPrefs.statsEnabled]；
  * - 默认每日最多上报一次（按本地日期去重），[reportDaily] 为发射即忘，绝不阻塞/崩溃主流程；
- * - 端点约定（见 MoYun-UpdateService/stats/README）：`POST {endpoint}`，JSON 字段见下方，
+ * - 字段对齐墨云统计服务 **v2 契约**（2026-10-05 强制）：一级必填 app/installId/version/model，
+ *   二级建议 deviceName/osRelease/osBuild/abi，app 须为注册表规范 key `eta-duo`；
+ *   端点路径约定（见 MoYun-UpdateService/stats/README）：`POST {endpoint}/moyun/stats/collect`，
  *   服务端可选 `X-Stats-Token` 校验（部署时配置）。
  */
 object DuoDeviceStats {
@@ -48,10 +51,15 @@ object DuoDeviceStats {
                 DuoLogger.d(TAG, "统计已关闭，跳过上报")
                 return@withContext
             }
-            val endpoint = prefs.state.value.statsEndpoint.trim()
+            val local = prefs.state.value.statsEndpoint.trim()
+            val remote = prefs.state.value.remoteStatsEndpoint.trim()
+            val endpoint = if (local.isNotBlank()) local else remote
             if (endpoint.isBlank()) {
-                DuoLogger.d(TAG, "未配置统计端点，跳过上报")
+                DuoLogger.d(TAG, "未配置统计端点（本地与远程均为空），跳过上报")
                 return@withContext
+            }
+            if (local.isBlank() && remote.isNotBlank()) {
+                DuoLogger.d(TAG, "使用远程下发的统计端点：$endpoint")
             }
             // 每日限频：以本地日期为键
             val today = LocalDate.now().format(DateTimeFormatter.ISO_LOCAL_DATE)
@@ -71,7 +79,9 @@ object DuoDeviceStats {
                         sp.edit().putString(KEY_LAST_REPORT, today).apply()
                         DuoLogger.i(TAG, "统计上报成功 -> $endpoint")
                     } else {
-                        DuoLogger.w(TAG, "统计上报失败 HTTP ${resp.code} -> $endpoint")
+                        // 契约要求端侧必须读取 4xx 响应体，区分「被拒收」与「地址不可达」
+                        val body = runCatching { resp.body?.string() }.getOrNull() ?: ""
+                        DuoLogger.w(TAG, "统计上报失败 HTTP ${resp.code} -> $endpoint | body=$body")
                     }
                 }
             }.onFailure {
@@ -82,20 +92,29 @@ object DuoDeviceStats {
 
     private fun buildPayload(context: Context): Map<String, Any> {
         val (romName, romVersion) = detectRom()
+        val abi = runCatching { Build.SUPPORTED_ABIS.firstOrNull() }.getOrNull() ?: ""
         return mapOf(
-            "installId" to DuoPrefs.installId(),
-            "guid" to deviceGuid(context),
-            "app" to "EtaDuo",
+            // —— v2 一级硬必填（缺则服务端 400 拒收）——
+            "app" to "eta-duo",                         // 注册表规范 key（非别名写法）
+            "installId" to DuoPrefs.installId(),         // 去重主键
+            "version" to BuildConfig.VERSION_NAME,       // 规范名（versionName 为兼容别名）
+            "model" to (Build.MODEL ?: ""),
+            // —— v2 二级建议（缺失仅告警，不影响入库）——
+            "deviceName" to (Build.DEVICE ?: ""),
+            "osRelease" to (Build.VERSION.RELEASE ?: ""),
+            "osBuild" to (Build.DISPLAY ?: ""),
+            "abi" to abi,
+            // —— 三级可选 + 向后兼容字段 ——
             "pkg" to (context.packageName ?: "com.eta.duo.dlam"),
             "versionName" to BuildConfig.VERSION_NAME,
             "versionCode" to BuildConfig.VERSION_CODE,
-            "channel" to "dlam",
+            "sdkInt" to Build.VERSION.SDK_INT,
+            "sdkName" to (Build.VERSION.CODENAME ?: ""),
             "brand" to (Build.BRAND ?: ""),
             "manufacturer" to (Build.MANUFACTURER ?: ""),
-            "model" to (Build.MODEL ?: ""),
-            "device" to (Build.DEVICE ?: ""),
-            "androidRelease" to (Build.VERSION.RELEASE ?: ""),
-            "sdkInt" to Build.VERSION.SDK_INT,
+            "channel" to "dlam",
+            "deviceId" to deviceGuid(context),           // 对齐 v2 device_id（Android ID）
+            "guid" to deviceGuid(context),               // 旧列兼容
             "romName" to romName,
             "romVersion" to romVersion,
         )

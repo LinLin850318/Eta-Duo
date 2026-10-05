@@ -56,6 +56,13 @@ object DuoUpdateCenter {
     private fun prefs(context: Context) =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
+    /** 更新检测成功且远程配置了统计端点时，写入本地缓存作为兜底默认（用户未手动配置才生效） */
+    private fun applyRemoteStatsEndpoint(result: DuoUpdateChecker.UpdateResult) {
+        result.config?.statsEndpoint?.takeIf { it.isNotBlank() }?.let {
+            DuoPrefs.setRemoteStatsEndpoint(it)
+        }
+    }
+
     fun dismissedIds(context: Context): Set<String> =
         prefs(context).getStringSet(KEY_DISMISSED, emptySet()) ?: emptySet()
 
@@ -71,6 +78,7 @@ object DuoUpdateCenter {
             // 错峰 1.5s，避免与冷启动争抢资源
             delay(1500)
             val result = DuoUpdateChecker.check()
+            applyRemoteStatsEndpoint(result)
             val dismissed = dismissedIds(context)
             result.announcements.drop(1).forEach {
                 if (it.id !in dismissed) markDismissed(context, it.id)
@@ -88,6 +96,7 @@ object DuoUpdateCenter {
         scope.launch {
             try {
                 val result = DuoUpdateChecker.check()
+                applyRemoteStatsEndpoint(result)
                 if (result.hasUpdate && result.config != null) {
                     pendingUpdate = result.config
                 } else if (result.config != null) {
@@ -120,6 +129,7 @@ object DuoUpdateCenter {
         showAnnouncementHistory = true
         scope.launch {
             val result = DuoUpdateChecker.check()
+            applyRemoteStatsEndpoint(result)
             announcementHistory = result.announcements
         }
     }

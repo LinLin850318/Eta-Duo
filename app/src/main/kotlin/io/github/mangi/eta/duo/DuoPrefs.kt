@@ -36,6 +36,8 @@ object DuoPrefs {
         val glassOpacity: Float = DEFAULT_GLASS_OPACITY,
         val statsEnabled: Boolean = DEFAULT_STATS_ENABLED,
         val statsEndpoint: String = DEFAULT_STATS_ENDPOINT,
+        /** 远程更新配置下发的统计端点（用户未手动配置时作为兜底默认） */
+        val remoteStatsEndpoint: String = "",
     )
 
     private val _state = MutableStateFlow(State())
@@ -53,6 +55,7 @@ object DuoPrefs {
                 glassOpacity = prefs!!.getFloat(KEY_GLASS_OPACITY, DEFAULT_GLASS_OPACITY),
                 statsEnabled = prefs!!.getBoolean(KEY_STATS_ENABLED, DEFAULT_STATS_ENABLED),
                 statsEndpoint = prefs!!.getString(KEY_STATS_ENDPOINT, DEFAULT_STATS_ENDPOINT) ?: DEFAULT_STATS_ENDPOINT,
+                remoteStatsEndpoint = prefs!!.getString(KEY_REMOTE_STATS_ENDPOINT, "") ?: "",
             )
         }
     }
@@ -88,6 +91,14 @@ object DuoPrefs {
         _state.value = _state.value.copy(statsEndpoint = trimmed)
     }
 
+    /** 写入远程下发的统计端点（更新检测成功时调用，作为用户未手动配置时的兜底） */
+    fun setRemoteStatsEndpoint(endpoint: String) {
+        val trimmed = endpoint.trim()
+        if (trimmed == _state.value.remoteStatsEndpoint) return
+        prefs?.edit()?.putString(KEY_REMOTE_STATS_ENDPOINT, trimmed)?.apply()
+        _state.value = _state.value.copy(remoteStatsEndpoint = trimmed)
+    }
+
     /** 取持久化随机安装 ID（每次安装生成，卸载即失效；用于统计去重） */
     fun installId(): String {
         val p = prefs ?: return UUID.randomUUID().toString()
@@ -105,5 +116,6 @@ object DuoPrefs {
     private const val KEY_GLASS_OPACITY = "glass_opacity"
     private const val KEY_STATS_ENABLED = "stats_enabled"
     private const val KEY_STATS_ENDPOINT = "stats_endpoint"
+    private const val KEY_REMOTE_STATS_ENDPOINT = "remote_stats_endpoint"
     private const val KEY_INSTALL_ID = "install_id"
 }

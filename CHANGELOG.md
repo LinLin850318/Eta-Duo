@@ -1,5 +1,11 @@
 # Eta Duo 更新日志
 
+## v0.1.2-beta（versionCode 11）
+
+### 修复
+- **APP 内无法检测到新版本（核心）**：远端更新配置 `MoYun-UpdateService/config/eta-duo.json` 一直停留在 v0.0.8（versionCode 8），每次发版都漏同步，导致 APP 读到「远程 8 < 本地 10」永远判「已是最新」。本次同步为 versionCode 11（v0.1.2-beta），并固化发版 SOP：每次发版必须同步该远端配置。同时修正下载兜底 URL 拼接规则（`Eta-Duo-v…-release.apk` → `EtaDuo-v…`），与实际产物命名对齐。
+- **匿名设备统计上报 404（核心）**：根因为统计端点无集中来源——APP 默认端点为空、依赖每台设备手动填写，极易填错路径（正确路径为 `/moyun/stats/collect`）。现改为：更新配置新增 `statsEndpoint` 字段，更新检测成功时下发规范端点写入本地缓存，作为用户未手动配置时的兜底默认值（用户手动配置优先级更高）；上报字段同步对齐墨云统计服务 **v2 契约**（一级必填 `app/installId/version/model`，其中 `app` 改为注册表规范 key `eta-duo`；二级建议 `deviceName/osRelease/osBuild/abi`），并记录 4xx 响应体以便区分「被拒收」与「地址不可达」。
+
 ## v0.1.1-beta（versionCode 10）
 
 ### 新增
