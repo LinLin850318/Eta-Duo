@@ -11,9 +11,17 @@ import android.speech.RecognitionService
 import android.speech.SpeechRecognizer
 
 internal object SystemSpeechRecognizer {
-    internal data class Source(val component: ComponentName?) {
-        val label: String get() = component?.flattenToShortString() ?: "on_device"
+    internal data class Source(val component: ComponentName?, val systemDefault: Boolean = false) {
+        val label: String
+            get() = when {
+                component != null -> component.flattenToShortString()
+                systemDefault -> "system_default"
+                else -> "on_device"
+            }
     }
+
+    /** 系统默认识别器标记：不指定 component，由系统解析 voice_recognition_service 默认服务 */
+    internal val SYSTEM_DEFAULT = Source(component = null, systemDefault = true)
 
     internal data class Selection(val recognizer: SpeechRecognizer, val source: Source)
 
@@ -24,6 +32,12 @@ internal object SystemSpeechRecognizer {
         resolveExternalService(appContext)?.let { component ->
             return Selection(SpeechRecognizer.createSpeechRecognizer(appContext, component), Source(component))
         }
+        // v0.1.7：设备声明了语音识别能力、但外部服务被过滤条件拒之门外时，
+        // 回退到系统默认识别器（由系统解析 voice_recognition_service，兼容各厂商 ROM 的私有实现）。
+        // 此前只看 isOnDeviceRecognitionAvailable，导致有服务却报「设备上没有可用的语音识别服务」。
+        if (SpeechRecognizer.isRecognitionAvailable(appContext)) {
+            return Selection(SpeechRecognizer.createSpeechRecognizer(appContext), SYSTEM_DEFAULT)
+        }
         return if (SpeechRecognizer.isOnDeviceRecognitionAvailable(appContext)) {
             Selection(SpeechRecognizer.createOnDeviceSpeechRecognizer(appContext), Source(null))
         } else {
@@ -32,10 +46,13 @@ internal object SystemSpeechRecognizer {
     }
 
     fun create(context: Context, source: Source): SpeechRecognizer =
-        if (source.component == null) {
-            SpeechRecognizer.createOnDeviceSpeechRecognizer(context.applicationContext)
-        } else {
-            SpeechRecognizer.createSpeechRecognizer(context.applicationContext, source.component)
+        when {
+            source.component != null ->
+                SpeechRecognizer.createSpeechRecognizer(context.applicationContext, source.component)
+            source.systemDefault ->
+                SpeechRecognizer.createSpeechRecognizer(context.applicationContext)
+            else ->
+                SpeechRecognizer.createOnDeviceSpeechRecognizer(context.applicationContext)
         }
 
     internal fun resolveExternalService(context: Context): ComponentName? {
@@ -57,14 +74,22 @@ internal object SystemSpeechRecognizer {
     ): ComponentName? = services
             .asSequence()
             .mapNotNull { it.serviceInfo }
+            // v0.1.7：受 BIND_SPEECH_RECOGNITION_SERVICE 权限保护的厂商服务常以 exported=false
+            // 声明（由系统进程绑定，权限门禁即安全边界），不再因 exported 误杀；
+            // 仅凭 voice_recognition_service 配置选中的服务仍要求 exported=true。
             .filter {
-                it.packageName != ownPackage && it.exported && it.enabled &&
+                it.packageName != ownPackage && it.enabled &&
                     it.applicationInfo?.enabled != false
             }
             .filter {
                 val component = ComponentName(it.packageName, it.name)
-                component == configured ||
+                val hasBindPermission =
                     it.permission == "android.permission.BIND_SPEECH_RECOGNITION_SERVICE"
+                when {
+                    hasBindPermission -> true
+                    component == configured -> it.exported
+                    else -> false
+                }
             }
             .sortedWith(
                 compareByDescending<android.content.pm.ServiceInfo> {

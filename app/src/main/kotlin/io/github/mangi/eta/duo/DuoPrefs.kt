@@ -40,6 +40,8 @@ object DuoPrefs {
         val remoteStatsEndpoint: String = "",
         /** 隐私政策首次启动告知是否已展示（采集项披露，合规要求） */
         val privacyConsentShown: Boolean = false,
+        /** 对话页当前选用的本地离线模型文件名（null = 使用云端模型） */
+        val localChatModelFile: String? = null,
     )
 
     private val _state = MutableStateFlow(State())
@@ -59,6 +61,7 @@ object DuoPrefs {
                 statsEndpoint = prefs!!.getString(KEY_STATS_ENDPOINT, DEFAULT_STATS_ENDPOINT) ?: DEFAULT_STATS_ENDPOINT,
                 remoteStatsEndpoint = prefs!!.getString(KEY_REMOTE_STATS_ENDPOINT, "") ?: "",
                 privacyConsentShown = prefs!!.getBoolean(KEY_PRIVACY_CONSENT, false),
+                localChatModelFile = prefs!!.getString(KEY_LOCAL_CHAT_MODEL, null)?.takeIf { it.isNotBlank() },
             )
         }
     }
@@ -108,6 +111,13 @@ object DuoPrefs {
         _state.value = _state.value.copy(privacyConsentShown = shown)
     }
 
+    /** 设置对话页本地离线模型（null 表示切回云端模型） */
+    fun setLocalChatModelFile(fileName: String?) {
+        val trimmed = fileName?.trim().takeUnless { it.isNullOrEmpty() }
+        prefs?.edit()?.putString(KEY_LOCAL_CHAT_MODEL, trimmed)?.apply()
+        _state.value = _state.value.copy(localChatModelFile = trimmed)
+    }
+
     /** 取持久化随机安装 ID（每次安装生成，卸载即失效；用于统计去重） */
     fun installId(): String {
         val p = prefs ?: return UUID.randomUUID().toString()
@@ -127,5 +137,6 @@ object DuoPrefs {
     private const val KEY_STATS_ENDPOINT = "stats_endpoint"
     private const val KEY_REMOTE_STATS_ENDPOINT = "remote_stats_endpoint"
     private const val KEY_PRIVACY_CONSENT = "privacy_consent_shown"
+    private const val KEY_LOCAL_CHAT_MODEL = "local_chat_model_file"
     private const val KEY_INSTALL_ID = "install_id"
 }

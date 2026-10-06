@@ -189,14 +189,20 @@ internal class AgentAppState(
             }
                 .distinctUntilChanged()
                 .collectLatest { (providerId, modelId, providers) ->
+                    // v0.1.7：本地分组展示全部本地模型（含非 GGUF），让对话页有可选入口；
+                    // 非 GGUF 在 selectModel 选中时给出「引擎暂不支持」的诚实提示，而非静默失败。
                     val localModels = runCatching {
                         io.github.mangi.eta.duo.DuoModelStore.listAll(appContext)
-                            .filter { it.isGguf }
                     }.getOrDefault(emptyList())
+                    // 若用户选用了本地离线模型，以 local:<fileName> 注入选中态，重启后保持选择。
+                    val selectedId = io.github.mangi.eta.duo.DuoPrefs.state.value.localChatModelFile
+                        ?.takeIf { fn -> localModels.any { it.fileName == fn } }
+                        ?.let { "local:$it" }
+                        ?: modelId
                     val pickerState = AgentModelPickerProjector.project(
                         providers = providers,
                         selectedProviderId = providerId,
-                        selectedModelId = modelId,
+                        selectedModelId = selectedId,
                         localModels = localModels,
                     )
                     val capabilities = RuntimeConfigRepository.currentRuntimeConfig()
@@ -783,19 +789,60 @@ internal class AgentAppState(
     }
 
     fun selectModel(modelId: String) {
-        // Eta Duo：本地模型（离线）当前对话页推理引擎尚未集成（libduogguf 未打包），
-        // 仅在模型选择器可见可选；点击后提示并保持云端模型，不破坏对话。
+        // Eta Duo v0.1.7：本地推理引擎已随包内置（libduogguf），对话页可直接切换本地离线模型。
+        // 本地选择与云端选择分轨存储（DuoPrefs.localChatModelFile），不污染云端 RuntimeConfig。
         if (modelId.startsWith("local:")) {
+            val fileName = modelId.removePrefix("local:")
             if (!io.github.mangi.eta.duo.DuoLocalEngine.isAvailable) {
                 android.widget.Toast.makeText(
                     appContext,
-                    "本地离线推理引擎尚未集成（libduogguf 未打包），将在后续版本接入；对话页当前仍使用云端模型。本地 GGUF 可在「本地推理」页离线体验。",
+                    "本地离线推理引擎未集成，无法在对话页使用本地模型；本地 GGUF 可在「本地推理」页离线体验。",
                     android.widget.Toast.LENGTH_LONG,
                 ).show()
                 io.github.mangi.eta.duo.DuoLogger.w("ModelPicker", "对话页本地离线推理引擎未集成，忽略本地模型选择：$modelId")
+                return
             }
+            // v0.1.7：诚实校验格式——本地推理引擎仅支持 GGUF，非 GGUF 直接提示不支持，不切换。
+            val localModel = runCatching {
+                io.github.mangi.eta.duo.DuoModelStore.listAll(appContext)
+                    .firstOrNull { it.fileName == fileName }
+            }.getOrNull()
+            if (localModel == null) {
+                android.widget.Toast.makeText(
+                    appContext,
+                    "未找到本地模型文件：$fileName",
+                    android.widget.Toast.LENGTH_SHORT,
+                ).show()
+                io.github.mangi.eta.duo.DuoLogger.w("ModelPicker", "本地模型文件不存在，忽略：$fileName")
+                return
+            }
+            if (!localModel.isGguf) {
+                val ext = fileName.substringAfterLast('.').uppercase()
+                android.widget.Toast.makeText(
+                    appContext,
+                    "本地推理引擎仅支持 GGUF 格式，所选为 $ext，暂不可在对话页使用；可在「本地推理」页查看详情。",
+                    android.widget.Toast.LENGTH_LONG,
+                ).show()
+                io.github.mangi.eta.duo.DuoLogger.w("ModelPicker", "本地模型格式不支持，忽略：$fileName")
+                return
+            }
+            io.github.mangi.eta.duo.DuoPrefs.setLocalChatModelFile(fileName)
+            val localOption = modelPickerState.providerGroups
+                .firstOrNull { it.providerId == "local" }
+                ?.models?.firstOrNull { it.id == modelId }
+            if (localOption != null) {
+                modelPickerState = modelPickerState.copy(selectedModel = localOption)
+            }
+            android.widget.Toast.makeText(
+                appContext,
+                "已切换到本地离线模型：$fileName（回答将在本机生成，不上传任何数据）",
+                android.widget.Toast.LENGTH_SHORT,
+            ).show()
+            io.github.mangi.eta.duo.DuoLogger.i("ModelPicker", "对话页切换本地离线模型：$fileName")
             return
         }
+        // 选择云端模型时清除本地离线选择，回到云端推理
+        io.github.mangi.eta.duo.DuoPrefs.setLocalChatModelFile(null)
         if (
             homeState.isStreaming ||
             modelPickerState.isChanging ||
@@ -1270,6 +1317,21 @@ internal class AgentAppState(
         refreshConversationSummaries()
         val initialPersistence = persistConversations()
 
+        // v0.1.7：对话页本地离线模型分支。用户若选中本地 GGUF 模型，则全程在本机用 DuoLocalEngine 推理，
+        // 不走云端 Runtime，不依赖网络，不上传任何数据；仅 GGUF 可运行，非 GGUF 已在 selectModel 拦截。
+        val localChatFile = io.github.mangi.eta.duo.DuoPrefs.state.value.localChatModelFile
+        if (!localChatFile.isNullOrBlank()) {
+            launchLocalConversationRun(
+                conversationId = conversationId,
+                runId = runId,
+                prompt = prompt,
+                history = history,
+                fileName = localChatFile,
+                persistence = initialPersistence,
+            )
+            return
+        }
+
         val preparationJob = scope.launch(Dispatchers.IO, start = CoroutineStart.LAZY) {
             // write-ahead：用户消息未提交前不把可能产生副作用的 run 交给 Runtime。
             if (!initialPersistence.await()) {
@@ -1405,6 +1467,138 @@ internal class AgentAppState(
             preparationJob.invokeOnCompletion { AgentExecutionService.release(leaseId) }
         }
         preparationJob.start()
+    }
+
+    /**
+     * v0.1.7：对话页本地离线推理分支。
+     * 当用户在对话页选择了本地 GGUF 模型时，绕过云端 Runtime，全程在本机用 DuoLocalEngine 推理，
+     * 经与云端一致的流式事件管线渲染，且不上传任何数据。
+     */
+    private fun launchLocalConversationRun(
+        conversationId: String,
+        runId: String,
+        prompt: String,
+        history: List<AgentModelClient.ConversationMessage>,
+        fileName: String,
+        persistence: Deferred<Boolean>,
+    ) {
+        currentRunJob = scope.launch(Dispatchers.IO) {
+            if (!io.github.mangi.eta.duo.DuoLocalEngine.isAvailable) {
+                withContext(Dispatchers.Main) {
+                    applyRunResult(runId, AgentRuntimeWire.RunResult(runId, false, "", "本地离线推理引擎未集成，无法在对话页使用本地模型。"))
+                }
+                return@launch
+            }
+            if (!persistence.await()) {
+                withContext(Dispatchers.Main) {
+                    applyRunResult(runId, AgentRuntimeWire.RunResult(runId, false, "", appContext.getString(R.string.conversation_persistence_failed)))
+                }
+                return@launch
+            }
+            val model = runCatching {
+                io.github.mangi.eta.duo.DuoModelStore.listAll(appContext)
+                    .firstOrNull { it.fileName == fileName }
+            }.getOrNull()
+            if (model == null) {
+                io.github.mangi.eta.duo.DuoLogger.w("LocalChat", "本地模型文件不存在：$fileName")
+                withContext(Dispatchers.Main) {
+                    applyRunResult(runId, AgentRuntimeWire.RunResult(runId, false, "", "未找到本地模型文件：$fileName；请到「本地推理」页确认模型已下载。"))
+                }
+                return@launch
+            }
+            if (!model.isGguf) {
+                val ext = model.fileName.substringAfterLast('.').uppercase()
+                io.github.mangi.eta.duo.DuoLogger.w("LocalChat", "本地模型格式不支持：$fileName")
+                withContext(Dispatchers.Main) {
+                    android.widget.Toast.makeText(appContext, "本地推理引擎仅支持 GGUF，$ext 暂不可在对话页使用。", android.widget.Toast.LENGTH_LONG).show()
+                    applyRunResult(runId, AgentRuntimeWire.RunResult(runId, false, "", "所选本地模型为 $ext 格式，引擎暂不支持；请切换 GGUF 模型或云端模型。"))
+                }
+                return@launch
+            }
+            if (withContext(Dispatchers.Main) { runId in stopRequestedRunIds }) {
+                withContext(Dispatchers.Main) {
+                    applyRunResult(runId, AgentRuntimeWire.RunResult(runId, false, "", LEGACY_STOPPED_ERROR))
+                }
+                return@launch
+            }
+            try {
+                val libDir = appContext.applicationInfo.nativeLibraryDir
+                io.github.mangi.eta.duo.DuoLocalEngine.init(libDir)
+                val resolved = io.github.mangi.eta.duo.DuoModelStore.resolveReadableFile(appContext, model)
+                    ?: throw RuntimeException("模型文件不可读：$fileName")
+                if (io.github.mangi.eta.duo.DuoLocalEngine.load(resolved.absolutePath) != 0) throw RuntimeException("模型加载失败：$fileName")
+                io.github.mangi.eta.duo.DuoLocalEngine.setParams(LOCAL_CHAT_TEMPERATURE, LOCAL_CHAT_TOP_P)
+                if (io.github.mangi.eta.duo.DuoLocalEngine.prepare() != 0) throw RuntimeException("上下文准备失败")
+                io.github.mangi.eta.duo.DuoLocalEngine.processSystemPrompt(buildLocalChatSystemPrompt(history))
+                io.github.mangi.eta.duo.DuoLocalEngine.processUserPrompt(prompt, LOCAL_CHAT_MAX_TOKENS)
+                withContext(Dispatchers.Main) {
+                    enqueueRunEvent(runId, AgentEvent.RunStarted(initialImages = 0, initialImageBytes = 0, toolCount = 0, terminalTools = false))
+                    enqueueRunEvent(runId, AgentEvent.AssistantBlockStart(round = 0, kind = AgentEvent.AssistantBlockKind.TEXT, index = 0))
+                }
+                val sb = StringBuilder()
+                var token: String?
+                var count = 0
+                var lastLen = 0
+                do {
+                    if (withContext(Dispatchers.Main) { runId in stopRequestedRunIds }) break
+                    token = io.github.mangi.eta.duo.DuoLocalEngine.generateNextToken()
+                    if (token != null) {
+                        sb.append(token)
+                        count++
+                        if (count % 4 == 0) {
+                            val len = sb.length
+                            val delta = sb.substring(lastLen)
+                            lastLen = len
+                            withContext(Dispatchers.Main) {
+                                enqueueRunEvent(runId, AgentEvent.AssistantBlockDelta(round = 0, kind = AgentEvent.AssistantBlockKind.TEXT, index = 0, deltaChars = delta.length, delta = delta))
+                            }
+                        }
+                    }
+                } while (token != null && count < LOCAL_CHAT_MAX_TOKENS)
+                if (sb.length > lastLen) {
+                    val delta = sb.substring(lastLen)
+                    withContext(Dispatchers.Main) {
+                        enqueueRunEvent(runId, AgentEvent.AssistantBlockDelta(round = 0, kind = AgentEvent.AssistantBlockKind.TEXT, index = 0, deltaChars = delta.length, delta = delta))
+                    }
+                }
+                io.github.mangi.eta.duo.DuoLocalEngine.unload()
+                val wasStopped = withContext(Dispatchers.Main) { runId in stopRequestedRunIds }
+                withContext(Dispatchers.Main) {
+                    enqueueRunEvent(runId, AgentEvent.AssistantBlockEnd(round = 0, kind = AgentEvent.AssistantBlockKind.TEXT, index = 0, contentChars = sb.length))
+                    enqueueRunEvent(runId, AgentEvent.RunFinished(round = 0, contentChars = sb.length))
+                }
+                if (wasStopped) {
+                    withContext(Dispatchers.Main) {
+                        applyRunResult(runId, AgentRuntimeWire.RunResult(runId, false, sb.toString(), LEGACY_STOPPED_ERROR))
+                    }
+                } else {
+                    withContext(Dispatchers.Main) {
+                        applyRunResult(runId, AgentRuntimeWire.RunResult(runId, true, sb.toString()))
+                    }
+                }
+                io.github.mangi.eta.duo.DuoLogger.i("LocalChat", "对话页本地推理完成：$count tokens（模型=$fileName）")
+            } catch (t: Throwable) {
+                runCatching { io.github.mangi.eta.duo.DuoLocalEngine.unload() }
+                io.github.mangi.eta.duo.DuoLogger.e("LocalChat", "对话页本地推理失败：${t.message}")
+                withContext(Dispatchers.Main) {
+                    android.widget.Toast.makeText(appContext, "本地推理失败：${t.message}，请在「本地推理」页单独测试该模型。", android.widget.Toast.LENGTH_LONG).show()
+                    applyRunResult(runId, AgentRuntimeWire.RunResult(runId, false, "", "本地推理失败：${t.message}"))
+                }
+            }
+        }.also { job ->
+            currentRunJob = job
+            job.invokeOnCompletion { runEventFlushJobs.remove(runId) }
+        }
+    }
+
+    private fun buildLocalChatSystemPrompt(history: List<AgentModelClient.ConversationMessage>): String {
+        if (history.isEmpty()) return LOCAL_CHAT_SYSTEM_PROMPT
+        val recent = history.takeLast(8)
+        val transcript = recent.joinToString("\n") { msg ->
+            val who = if (msg.role == "user") "用户" else "助手"
+            "$who：${msg.content.trim()}"
+        }
+        return "$LOCAL_CHAT_SYSTEM_PROMPT\n\n以下是本次对话之前的部分记录，供你参考上下文：\n$transcript"
     }
 
     private fun List<PendingImageUi>.toHistoryImages(): List<AgentModelClient.ModelImage> =
@@ -2587,6 +2781,14 @@ internal class AgentAppState(
         // 数据状态以较粗粒度发布，文字显现由独立的帧时钟连续推进。
         // 这与 Kimi 将流式数据和视觉动画分层的做法一致。
         const val STREAM_UI_UPDATE_INTERVAL_MS = 80L
+
+        // v0.1.7：对话页本地离线推理参数（本地 GGUF 引擎 DuoLocalEngine）
+        const val LOCAL_CHAT_MAX_TOKENS = 512
+        const val LOCAL_CHAT_TEMPERATURE = 0.7f
+        const val LOCAL_CHAT_TOP_P = 0.9f
+        const val LOCAL_CHAT_SYSTEM_PROMPT =
+            "你是 Eta Duo，由 DLAM 打造的本地离线 AI 助手，完全运行在用户设备端，不会上传任何对话内容。" +
+                "请用简体中文，清晰、简洁、有条理地回答用户的问题。"
 
         fun emptyChatState(thinkingEnabled: Boolean): AgentChatHomeUiState =
             AgentChatHomeUiState(

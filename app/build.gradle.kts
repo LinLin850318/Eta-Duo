@@ -21,8 +21,8 @@ android {
         applicationId = "com.eta.duo.dlam"
         minSdk = 34
         targetSdk = 36
-        versionCode = 15
-        versionName = "0.1.6-beta"
+        versionCode = 16
+        versionName = "0.1.7-beta"
     }
 
     signingConfigs {
