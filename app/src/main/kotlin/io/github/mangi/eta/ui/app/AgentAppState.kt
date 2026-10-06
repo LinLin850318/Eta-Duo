@@ -796,13 +796,12 @@ internal class AgentAppState(
             if (!io.github.mangi.eta.duo.DuoLocalEngine.isAvailable) {
                 android.widget.Toast.makeText(
                     appContext,
-                    "本地离线推理引擎未集成，无法在对话页使用本地模型；本地 GGUF 可在「本地推理」页离线体验。",
+                    "本地离线推理引擎未集成，无法在对话页使用本地模型；本地 GGUF/ONNX 可在「本地推理」页离线体验。",
                     android.widget.Toast.LENGTH_LONG,
                 ).show()
                 io.github.mangi.eta.duo.DuoLogger.w("ModelPicker", "对话页本地离线推理引擎未集成，忽略本地模型选择：$modelId")
                 return
             }
-            // v0.1.7：诚实校验格式——本地推理引擎仅支持 GGUF，非 GGUF 直接提示不支持，不切换。
             val localModel = runCatching {
                 io.github.mangi.eta.duo.DuoModelStore.listAll(appContext)
                     .firstOrNull { it.fileName == fileName }
@@ -816,11 +815,18 @@ internal class AgentAppState(
                 io.github.mangi.eta.duo.DuoLogger.w("ModelPicker", "本地模型文件不存在，忽略：$fileName")
                 return
             }
-            if (!localModel.isGguf) {
-                val ext = fileName.substringAfterLast('.').uppercase()
+            // v0.1.8：多后端引擎——按格式诚实校验是否可本地运行（GGUF / ONNX 支持，safetensors 需转换）。
+            if (!io.github.mangi.eta.duo.DuoLocalEngine.supportsFile(fileName)) {
+                val fmt = localModel.formatLabel
+                val hint = when {
+                    localModel.isGguf -> "GGUF 后端未集成，无法在对话页使用"
+                    localModel.isOnnx -> "ONNX 后端未集成，无法在对话页使用"
+                    localModel.isSafetensors -> "Safetensors 端上需先转换为 GGUF/ONNX，暂不可直接运行"
+                    else -> "该格式暂不支持本地推理"
+                }
                 android.widget.Toast.makeText(
                     appContext,
-                    "本地推理引擎仅支持 GGUF 格式，所选为 $ext，暂不可在对话页使用；可在「本地推理」页查看详情。",
+                    "$hint（$fmt）。可在「本地推理」页查看详情。",
                     android.widget.Toast.LENGTH_LONG,
                 ).show()
                 io.github.mangi.eta.duo.DuoLogger.w("ModelPicker", "本地模型格式不支持，忽略：$fileName")
@@ -1470,9 +1476,9 @@ internal class AgentAppState(
     }
 
     /**
-     * v0.1.7：对话页本地离线推理分支。
-     * 当用户在对话页选择了本地 GGUF 模型时，绕过云端 Runtime，全程在本机用 DuoLocalEngine 推理，
-     * 经与云端一致的流式事件管线渲染，且不上传任何数据。
+     * v0.1.8：对话页本地离线推理分支（多后端）。
+     * 当用户在对话页选择了本地 GGUF/ONNX 模型时，绕过云端 Runtime，全程在本机用 DuoLocalEngine 推理，
+     * 引擎按格式自动分派后端（GGUF→llama.cpp，ONNX→ONNX Runtime），经与云端一致的流式事件管线渲染，且不上传任何数据。
      */
     private fun launchLocalConversationRun(
         conversationId: String,
@@ -1506,12 +1512,12 @@ internal class AgentAppState(
                 }
                 return@launch
             }
-            if (!model.isGguf) {
+            if (!io.github.mangi.eta.duo.DuoLocalEngine.supportsFile(fileName)) {
                 val ext = model.fileName.substringAfterLast('.').uppercase()
                 io.github.mangi.eta.duo.DuoLogger.w("LocalChat", "本地模型格式不支持：$fileName")
                 withContext(Dispatchers.Main) {
-                    android.widget.Toast.makeText(appContext, "本地推理引擎仅支持 GGUF，$ext 暂不可在对话页使用。", android.widget.Toast.LENGTH_LONG).show()
-                    applyRunResult(runId, AgentRuntimeWire.RunResult(runId, false, "", "所选本地模型为 $ext 格式，引擎暂不支持；请切换 GGUF 模型或云端模型。"))
+                    android.widget.Toast.makeText(appContext, "本地推理引擎暂不支持 $ext 格式，请切换 GGUF/ONNX 或云端模型。", android.widget.Toast.LENGTH_LONG).show()
+                    applyRunResult(runId, AgentRuntimeWire.RunResult(runId, false, "", "所选本地模型为 $ext 格式，引擎暂不支持；请切换 GGUF/ONNX 模型或云端模型。"))
                 }
                 return@launch
             }

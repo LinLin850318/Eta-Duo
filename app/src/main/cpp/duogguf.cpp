@@ -46,7 +46,7 @@ static int tokenize_text(const char * text, std::vector<llama_token> & out) {
 
 extern "C"
 JNIEXPORT jint JNICALL
-Java_io_github_mangi_eta_duo_DuoLocalEngine_init(JNIEnv *, jobject, jstring) {
+Java_io_github_mangi_eta_duo_LlamaJni_init(JNIEnv *, jobject, jstring) {
     llama_backend_init();
     LOGI("init ok");
     return 0;
@@ -54,7 +54,7 @@ Java_io_github_mangi_eta_duo_DuoLocalEngine_init(JNIEnv *, jobject, jstring) {
 
 extern "C"
 JNIEXPORT jint JNICALL
-Java_io_github_mangi_eta_duo_DuoLocalEngine_load(JNIEnv *env, jobject, jstring jmodel_path) {
+Java_io_github_mangi_eta_duo_LlamaJni_load(JNIEnv *env, jobject, jstring jmodel_path) {
     if (g_model) { llama_model_free(g_model); g_model = nullptr; }
     const char * path = env->GetStringUTFChars(jmodel_path, nullptr);
     llama_model_params mparams = llama_model_default_params();
@@ -68,7 +68,7 @@ Java_io_github_mangi_eta_duo_DuoLocalEngine_load(JNIEnv *env, jobject, jstring j
 
 extern "C"
 JNIEXPORT jint JNICALL
-Java_io_github_mangi_eta_duo_DuoLocalEngine_prepare(JNIEnv *, jobject) {
+Java_io_github_mangi_eta_duo_LlamaJni_prepare(JNIEnv *, jobject) {
     if (!g_model) { LOGE("prepare: no model"); return -1; }
     if (g_ctx) { llama_free(g_ctx); g_ctx = nullptr; }
     llama_context_params cparams = llama_context_default_params();
@@ -96,14 +96,14 @@ Java_io_github_mangi_eta_duo_DuoLocalEngine_prepare(JNIEnv *, jobject) {
 
 extern "C"
 JNIEXPORT jstring JNICALL
-Java_io_github_mangi_eta_duo_DuoLocalEngine_systemInfo(JNIEnv *env, jobject) {
+Java_io_github_mangi_eta_duo_LlamaJni_systemInfo(JNIEnv *env, jobject) {
     std::string info = "llama.cpp GGUF engine (CPU, aarch64)";
     return env->NewStringUTF(info.c_str());
 }
 
 extern "C"
 JNIEXPORT jint JNICALL
-Java_io_github_mangi_eta_duo_DuoLocalEngine_processSystemPrompt(JNIEnv *env, jobject, jstring jsp) {
+Java_io_github_mangi_eta_duo_LlamaJni_processSystemPrompt(JNIEnv *env, jobject, jstring jsp) {
     if (jsp) {
         const char * p = env->GetStringUTFChars(jsp, nullptr);
         g_system = (p ? p : "");
@@ -116,7 +116,7 @@ Java_io_github_mangi_eta_duo_DuoLocalEngine_processSystemPrompt(JNIEnv *env, job
 
 extern "C"
 JNIEXPORT void JNICALL
-Java_io_github_mangi_eta_duo_DuoLocalEngine_setParams(JNIEnv *, jobject, jfloat temp, jfloat topP) {
+Java_io_github_mangi_eta_duo_LlamaJni_setParams(JNIEnv *, jobject, jfloat temp, jfloat topP) {
     if (temp > 0.0f) g_temp = temp;
     if (topP > 0.0f) g_top_p = topP;
     LOGI("setParams temp=%.2f topP=%.2f", g_temp, g_top_p);
@@ -124,7 +124,7 @@ Java_io_github_mangi_eta_duo_DuoLocalEngine_setParams(JNIEnv *, jobject, jfloat 
 
 extern "C"
 JNIEXPORT jint JNICALL
-Java_io_github_mangi_eta_duo_DuoLocalEngine_processUserPrompt(JNIEnv *env, jobject, jstring jup, jint predict) {
+Java_io_github_mangi_eta_duo_LlamaJni_processUserPrompt(JNIEnv *env, jobject, jstring jup, jint predict) {
     if (!g_ctx || !g_vocab) { LOGE("processUserPrompt: not prepared"); return -1; }
     const char * up = env->GetStringUTFChars(jup, nullptr);
     std::string text = (up ? up : "");
@@ -163,7 +163,7 @@ Java_io_github_mangi_eta_duo_DuoLocalEngine_processUserPrompt(JNIEnv *env, jobje
 
 extern "C"
 JNIEXPORT jstring JNICALL
-Java_io_github_mangi_eta_duo_DuoLocalEngine_generateNextToken(JNIEnv *env, jobject) {
+Java_io_github_mangi_eta_duo_LlamaJni_generateNextToken(JNIEnv *env, jobject) {
     if (!g_prefilled || !g_ctx || !g_sampler || !g_vocab) return nullptr;
     if (g_n_predict <= 0) return nullptr;
 
@@ -203,7 +203,7 @@ Java_io_github_mangi_eta_duo_DuoLocalEngine_generateNextToken(JNIEnv *env, jobje
 
 extern "C"
 JNIEXPORT jint JNICALL
-Java_io_github_mangi_eta_duo_DuoLocalEngine_unload(JNIEnv *, jobject) {
+Java_io_github_mangi_eta_duo_LlamaJni_unload(JNIEnv *, jobject) {
     if (g_batch.token) { llama_batch_free(g_batch); g_batch = {0}; }
     if (g_sampler) { llama_sampler_free(g_sampler); g_sampler = nullptr; }
     if (g_ctx)     { llama_free(g_ctx); g_ctx = nullptr; }
@@ -218,8 +218,8 @@ Java_io_github_mangi_eta_duo_DuoLocalEngine_unload(JNIEnv *, jobject) {
 
 extern "C"
 JNIEXPORT jint JNICALL
-Java_io_github_mangi_eta_duo_DuoLocalEngine_shutdown(JNIEnv *env, jobject thiz) {
-    Java_io_github_mangi_eta_duo_DuoLocalEngine_unload(env, thiz);
+Java_io_github_mangi_eta_duo_LlamaJni_shutdown(JNIEnv *env, jobject thiz) {
+    Java_io_github_mangi_eta_duo_LlamaJni_unload(env, thiz);
     LOGI("shutdown ok");
     return 0;
 }

@@ -223,7 +223,7 @@ fun LocalModelsScreen() {
             ) {
                 allModels.forEach { model ->
                     val selected = selectedModel == model
-                    val isGguf = model.isGguf
+                    val runnable = io.github.mangi.eta.duo.DuoLocalEngine.supportsFile(model.fileName)
                     val ext = modelExt(model.fileName)
                     EtaCard(
                         modifier = Modifier
@@ -246,10 +246,10 @@ fun LocalModelsScreen() {
                                         text = buildString {
                                             append(DuoNotifications.formatBytes(model.sizeBytes))
                                             append(" · ")
-                                            append(if (isGguf) "GGUF（可本地推理）" else "${ext.uppercase()}（引擎暂不支持）")
+                                            append(if (runnable) "${model.formatLabel}（可本地推理）" else "${ext.uppercase()}（引擎暂不支持）")
                                         },
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = if (isGguf) {
+                                        color = if (runnable) {
                                             MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
                                         } else {
                                             MaterialTheme.colorScheme.error
@@ -334,8 +334,14 @@ fun LocalModelsScreen() {
                         return@TextButton
                     }
                     if (prompt.isEmpty() || model == null || isGenerating) return@TextButton
-                    if (!model.isGguf) {
-                        errorMsg = "当前本地推理引擎仅支持 GGUF 格式，所选模型为 ${modelExt(model.fileName).uppercase()} 格式，无法加载。"
+                    if (!io.github.mangi.eta.duo.DuoLocalEngine.supportsFile(model.fileName)) {
+                        val fmt = model.formatLabel
+                        errorMsg = when {
+                            model.isGguf -> "GGUF 后端未集成，无法加载；请在后续版本体验。"
+                            model.isOnnx -> "ONNX 后端未集成，无法加载；请在后续版本体验。"
+                            model.isSafetensors -> "Safetensors 端上需先转换为 GGUF/ONNX，暂不可直接运行。"
+                            else -> "当前引擎暂不支持 $fmt 格式，无法加载。"
+                        }
                         return@TextButton
                     }
                     errorMsg = null
@@ -387,7 +393,7 @@ fun LocalModelsScreen() {
                     }
                 },
                 enabled = !isGenerating && DuoLocalEngine.isAvailable && selectedModel != null &&
-                    selectedModel?.isGguf == true && input.isNotBlank(),
+                    io.github.mangi.eta.duo.DuoLocalEngine.supportsFile(selectedModel!!.fileName) && input.isNotBlank(),
             ) {
                 if (isGenerating) {
                     CircularProgressIndicator(modifier = Modifier.padding(8.dp), strokeWidth = 2.dp)

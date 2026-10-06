@@ -41,6 +41,17 @@ object DuoModelStore {
         val legacyFile: File?,
     ) {
         val isGguf: Boolean get() = fileName.substringAfterLast('.').lowercase() in setOf("gguf")
+        val isOnnx: Boolean get() = fileName.substringAfterLast('.').lowercase() in setOf("onnx")
+        val isSafetensors: Boolean get() = fileName.substringAfterLast('.').lowercase() in setOf("safetensors")
+        /** 小写扩展名（不含点），无扩展为 "" */
+        val formatExt: String get() = fileName.substringAfterLast('.').lowercase()
+        /** 人类可读格式标签 */
+        val formatLabel: String get() = when {
+            isGguf -> "GGUF"
+            isOnnx -> "ONNX"
+            isSafetensors -> "Safetensors"
+            else -> formatExt.uppercase().ifBlank { "未知" }
+        }
     }
 
     fun isModelFile(fileName: String): Boolean =

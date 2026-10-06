@@ -16,13 +16,22 @@ android {
     compileSdk = 37
     ndkVersion = libs.versions.ndk.get()
 
+    // 从源码构建本地推理原生库：llama.cpp（GGUF 后端）+ libduogguf（JNI 桥）
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+        }
+    }
+
     defaultConfig {
         // Eta Duo：独立包名，可与原版 Eta 共存安装
         applicationId = "com.eta.duo.dlam"
         minSdk = 34
         targetSdk = 36
-        versionCode = 16
-        versionName = "0.1.7-beta"
+        versionCode = 17
+        versionName = "0.1.8-beta"
+        // 本地推理原生库（llama.cpp / libduogguf）仅编 arm64-v8a；ONNX Runtime 由 AAR 覆盖全架构。
+        ndk { abiFilters += listOf("arm64-v8a") }
     }
 
     signingConfigs {
@@ -130,6 +139,9 @@ dependencies {
 
     // Kotlinx Serialization：Provider 设置与运行时配置 JSON
     implementation(libs.kotlinx.serialization.json)
+
+    // ONNX Runtime Mobile：本地推理引擎的 ONNX 后端（覆盖全架构原生库，含 JNI）
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.30.0")
 
     // Coroutines：显式引入，避免依赖传递版本不确定
     implementation(libs.kotlinx.coroutines.android)

@@ -1,5 +1,11 @@
 # Eta Duo 更新日志
 
+## v0.1.8-beta（versionCode 17）
+
+### 优化
+- 本地推理引擎重构为多后端架构：GGUF 后端（llama.cpp）改为从源码交叉编译并随包内置，ONNX 后端基于 ONNX Runtime 新增，本地可离线运行的模型格式从 GGUF 扩展到 GGUF + ONNX。
+- 对话页与本地推理页放开 GGUF/ONNX 模型加载与离线推理；Safetensors 等端上需转换的格式仍明确提示「暂不可直接运行」，不误选。
+
 ## v0.1.7-beta（versionCode 16）
 
 ### 修复
