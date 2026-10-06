@@ -38,6 +38,8 @@ object DuoPrefs {
         val statsEndpoint: String = DEFAULT_STATS_ENDPOINT,
         /** 远程更新配置下发的统计端点（用户未手动配置时作为兜底默认） */
         val remoteStatsEndpoint: String = "",
+        /** 隐私政策首次启动告知是否已展示（采集项披露，合规要求） */
+        val privacyConsentShown: Boolean = false,
     )
 
     private val _state = MutableStateFlow(State())
@@ -56,6 +58,7 @@ object DuoPrefs {
                 statsEnabled = prefs!!.getBoolean(KEY_STATS_ENABLED, DEFAULT_STATS_ENABLED),
                 statsEndpoint = prefs!!.getString(KEY_STATS_ENDPOINT, DEFAULT_STATS_ENDPOINT) ?: DEFAULT_STATS_ENDPOINT,
                 remoteStatsEndpoint = prefs!!.getString(KEY_REMOTE_STATS_ENDPOINT, "") ?: "",
+                privacyConsentShown = prefs!!.getBoolean(KEY_PRIVACY_CONSENT, false),
             )
         }
     }
@@ -99,6 +102,12 @@ object DuoPrefs {
         _state.value = _state.value.copy(remoteStatsEndpoint = trimmed)
     }
 
+    /** 标记隐私政策首次启动告知已展示（采集项披露，合规要求） */
+    fun setPrivacyConsentShown(shown: Boolean) {
+        prefs?.edit()?.putBoolean(KEY_PRIVACY_CONSENT, shown)?.apply()
+        _state.value = _state.value.copy(privacyConsentShown = shown)
+    }
+
     /** 取持久化随机安装 ID（每次安装生成，卸载即失效；用于统计去重） */
     fun installId(): String {
         val p = prefs ?: return UUID.randomUUID().toString()
@@ -117,5 +126,6 @@ object DuoPrefs {
     private const val KEY_STATS_ENABLED = "stats_enabled"
     private const val KEY_STATS_ENDPOINT = "stats_endpoint"
     private const val KEY_REMOTE_STATS_ENDPOINT = "remote_stats_endpoint"
+    private const val KEY_PRIVACY_CONSENT = "privacy_consent_shown"
     private const val KEY_INSTALL_ID = "install_id"
 }

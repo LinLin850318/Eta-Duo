@@ -66,11 +66,16 @@ fun LocalModelsScreen() {
     // （公共目录 Download/EtaDuo/models + 旧版本私有目录，兼容历史下载）
     var refreshTick by remember { mutableIntStateOf(0) }
     var importing by remember { mutableStateOf(false) }
-    val ggufModels = remember(refreshTick) {
-        runCatching { DuoModelStore.listAll(context).filter { it.isGguf } }
+    // v0.1.6：展示全部本地模型（GGUF / ONNX 等），不再仅限 GGUF；
+    // 非 GGUF 仍列出但标注「本地推理引擎（GGUF）暂不支持该格式」，避免「因格式不对无法选择」。
+    val allModels = remember(refreshTick) {
+        runCatching { DuoModelStore.listAll(context) }
             .onFailure { DuoLogger.e("LocalModels", "扫描本地模型失败：${it.message}") }
             .getOrDefault(emptyList())
     }
+
+    /** 取模型扩展名（小写，不含点） */
+    fun modelExt(name: String): String = name.substringAfterLast('.', "").lowercase()
 
     // SAF 多选导入：GGUF 没有标准 MIME，用 */* 让用户选择，再按扩展名过滤。
     // v0.1.5：导入的模型优先写入公共目录（Download/EtaDuo/models，文件管理器可见），
@@ -174,8 +179,8 @@ fun LocalModelsScreen() {
                 .padding(top = 16.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                text = "本地模型（${ggufModels.size}）",
+                Text(
+                    text = "本地模型（${allModels.size}）",
                 style = MaterialTheme.typography.titleSmall,
                 modifier = Modifier.weight(1f),
             )
@@ -201,10 +206,10 @@ fun LocalModelsScreen() {
                 Text("导入模型")
             }
         }
-        if (ggufModels.isEmpty()) {
+        if (allModels.isEmpty()) {
             EtaCard(modifier = Modifier.fillMaxWidth()) {
                 Text(
-                    text = "暂无 .gguf 模型（已扫描公共目录 ${DuoModelStore.RELATIVE_DIR} 与历史私有目录）。" +
+                    text = "暂无本地模型（已扫描公共目录 ${DuoModelStore.RELATIVE_DIR} 与历史私有目录）。" +
                         "可前往「模型」页下载 GGUF 格式模型，或在「模型」页右上角查看本地库。",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
@@ -216,8 +221,10 @@ fun LocalModelsScreen() {
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                ggufModels.forEach { model ->
+                allModels.forEach { model ->
                     val selected = selectedModel == model
+                    val isGguf = model.isGguf
+                    val ext = modelExt(model.fileName)
                     EtaCard(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -229,18 +236,26 @@ fun LocalModelsScreen() {
                                 .padding(14.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = model.fileName,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                                )
-                                Text(
-                                    text = DuoNotifications.formatBytes(model.sizeBytes),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
-                                )
-                            }
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = model.fileName,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                                    )
+                                    Text(
+                                        text = buildString {
+                                            append(DuoNotifications.formatBytes(model.sizeBytes))
+                                            append(" · ")
+                                            append(if (isGguf) "GGUF（可本地推理）" else "${ext.uppercase()}（引擎暂不支持）")
+                                        },
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = if (isGguf) {
+                                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+                                        } else {
+                                            MaterialTheme.colorScheme.error
+                                        },
+                                    )
+                                }
                             if (selected) {
                                 Text(
                                     text = "已选",
@@ -314,7 +329,15 @@ fun LocalModelsScreen() {
                 onClick = {
                     val prompt = input.trim()
                     val model = selectedModel
-                    if (prompt.isEmpty() || model == null || !DuoLocalEngine.isAvailable || isGenerating) return@TextButton
+                    if (!DuoLocalEngine.isAvailable) {
+                        errorMsg = "本地推理引擎尚未集成（libduogguf 未打包），无法进行离线推理；请在后续版本体验。"
+                        return@TextButton
+                    }
+                    if (prompt.isEmpty() || model == null || isGenerating) return@TextButton
+                    if (!model.isGguf) {
+                        errorMsg = "当前本地推理引擎仅支持 GGUF 格式，所选模型为 ${modelExt(model.fileName).uppercase()} 格式，无法加载。"
+                        return@TextButton
+                    }
                     errorMsg = null
                     response = ""
                     isGenerating = true
@@ -363,7 +386,8 @@ fun LocalModelsScreen() {
                         }
                     }
                 },
-                enabled = !isGenerating && DuoLocalEngine.isAvailable && selectedModel != null && input.isNotBlank(),
+                enabled = !isGenerating && DuoLocalEngine.isAvailable && selectedModel != null &&
+                    selectedModel?.isGguf == true && input.isNotBlank(),
             ) {
                 if (isGenerating) {
                     CircularProgressIndicator(modifier = Modifier.padding(8.dp), strokeWidth = 2.dp)

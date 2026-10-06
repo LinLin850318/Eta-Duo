@@ -189,10 +189,15 @@ internal class AgentAppState(
             }
                 .distinctUntilChanged()
                 .collectLatest { (providerId, modelId, providers) ->
+                    val localModels = runCatching {
+                        io.github.mangi.eta.duo.DuoModelStore.listAll(appContext)
+                            .filter { it.isGguf }
+                    }.getOrDefault(emptyList())
                     val pickerState = AgentModelPickerProjector.project(
                         providers = providers,
                         selectedProviderId = providerId,
                         selectedModelId = modelId,
+                        localModels = localModels,
                     )
                     val capabilities = RuntimeConfigRepository.currentRuntimeConfig()
                         ?.reasoningCapabilities
@@ -778,6 +783,19 @@ internal class AgentAppState(
     }
 
     fun selectModel(modelId: String) {
+        // Eta Duo：本地模型（离线）当前对话页推理引擎尚未集成（libduogguf 未打包），
+        // 仅在模型选择器可见可选；点击后提示并保持云端模型，不破坏对话。
+        if (modelId.startsWith("local:")) {
+            if (!io.github.mangi.eta.duo.DuoLocalEngine.isAvailable) {
+                android.widget.Toast.makeText(
+                    appContext,
+                    "本地离线推理引擎尚未集成（libduogguf 未打包），将在后续版本接入；对话页当前仍使用云端模型。本地 GGUF 可在「本地推理」页离线体验。",
+                    android.widget.Toast.LENGTH_LONG,
+                ).show()
+                io.github.mangi.eta.duo.DuoLogger.w("ModelPicker", "对话页本地离线推理引擎未集成，忽略本地模型选择：$modelId")
+            }
+            return
+        }
         if (
             homeState.isStreaming ||
             modelPickerState.isChanging ||

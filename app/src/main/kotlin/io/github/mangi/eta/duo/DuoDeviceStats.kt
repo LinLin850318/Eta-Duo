@@ -22,17 +22,23 @@ import java.time.format.DateTimeFormatter
  *   App 包名与版本 / 设备级 GUID（Android ID）/ 随机安装 ID（installId）；
  * - 服务端端点优先级：[DuoPrefs.statsEndpoint]（用户手动配置）> [DuoPrefs.remoteStatsEndpoint]
  *   （更新检测时从 MoYun-UpdateService 配置下发的规范端点，默认空 = 不外发），开关 [DuoPrefs.statsEnabled]；
- * - 默认每日最多上报一次（按本地日期去重），[reportDaily] 为发射即忘，绝不阻塞/崩溃主流程；
+ * - **每次应用启动强制上报**（不再限频），[reportOnLaunch] 为发射即忘，绝不阻塞/崩溃主流程；
+ * - 端点候选：用户手动配置（[DuoPrefs.statsEndpoint]）> 外网花生壳 > 内网；任一成功即止；
+ *   路径约定（对齐墨云统计服务查看端点前缀）：`POST {endpoint}/api/stats/collect`；
  * - 字段对齐墨云统计服务 **v2 契约**（2026-10-05 强制）：一级必填 app/installId/version/model，
  *   二级建议 deviceName/osRelease/osBuild/abi，app 须为注册表规范 key `eta-duo`；
- *   端点路径约定（见 MoYun-UpdateService/stats/README）：`POST {endpoint}/moyun/stats/collect`，
  *   服务端可选 `X-Stats-Token` 校验（部署时配置）。
  */
 object DuoDeviceStats {
 
     private const val TAG = "DuoDeviceStats"
-    private const val KEY_LAST_REPORT = "duo_stats_last_report_date"
     private val MEDIA_JSON = "application/json; charset=utf-8".toMediaType()
+
+    /** 统计上报端点候选（路径前缀对齐墨云统计服务 /api/stats/）：外网花生壳（生产）优先，内网同局域网兜底 */
+    private val CANDIDATE_ENDPOINTS = listOf(
+        "http://103595991glam.vicp.fun/api/stats/collect", // 外网（花生壳穿透）
+        "http://192.168.0.113:8770/api/stats/collect",      // 内网（同局域网高速）
+    )
 
     private val client = okhttp3.OkHttpClient.Builder()
         .connectTimeout(15, java.util.concurrent.TimeUnit.SECONDS)
@@ -40,10 +46,10 @@ object DuoDeviceStats {
         .build()
 
     /**
-     * 每日最多上报一次。应在 IO 协程中调用（如 [EtaApp] 的 applicationScope）。
-     * 任何失败都仅记录日志，不影响应用。
+     * 每次应用启动强制上报设备统计（发射即忘，绝不阻塞/崩溃主流程）。
+     * 依次尝试候选端点（用户手动 > 外网花生壳 > 内网），任一成功即止；失败仅记日志。
      */
-    suspend fun reportDaily(context: Context) {
+    suspend fun reportOnLaunch(context: Context) {
         withContext(Dispatchers.IO) {
             runCatching { DuoPrefs.init(context) }
             val prefs = DuoPrefs
@@ -51,42 +57,31 @@ object DuoDeviceStats {
                 DuoLogger.d(TAG, "统计已关闭，跳过上报")
                 return@withContext
             }
-            val local = prefs.state.value.statsEndpoint.trim()
-            val remote = prefs.state.value.remoteStatsEndpoint.trim()
-            val endpoint = if (local.isNotBlank()) local else remote
-            if (endpoint.isBlank()) {
-                DuoLogger.d(TAG, "未配置统计端点（本地与远程均为空），跳过上报")
-                return@withContext
+            val manual = prefs.state.value.statsEndpoint.trim()
+            val endpoints = buildList {
+                if (manual.isNotBlank()) add(manual)
+                addAll(CANDIDATE_ENDPOINTS)
             }
-            if (local.isBlank() && remote.isNotBlank()) {
-                DuoLogger.d(TAG, "使用远程下发的统计端点：$endpoint")
-            }
-            // 每日限频：以本地日期为键
-            val today = LocalDate.now().format(DateTimeFormatter.ISO_LOCAL_DATE)
-            val sp = context.getSharedPreferences("eta_duo_stats", Context.MODE_PRIVATE)
-            val last = sp.getString(KEY_LAST_REPORT, "") ?: ""
-            if (last == today) {
-                DuoLogger.d(TAG, "今日已上报，跳过")
-                return@withContext
-            }
-
             val payload = buildPayload(context)
-            runCatching {
-                val body = JSONObject(payload).toString().toRequestBody(MEDIA_JSON)
-                val req = Request.Builder().url(endpoint).post(body).build()
-                client.newCall(req).execute().use { resp ->
-                    if (resp.isSuccessful) {
-                        sp.edit().putString(KEY_LAST_REPORT, today).apply()
-                        DuoLogger.i(TAG, "统计上报成功 -> $endpoint")
-                    } else {
-                        // 契约要求端侧必须读取 4xx 响应体，区分「被拒收」与「地址不可达」
-                        val body = runCatching { resp.body?.string() }.getOrNull() ?: ""
-                        DuoLogger.w(TAG, "统计上报失败 HTTP ${resp.code} -> $endpoint | body=$body")
+            val body = runCatching { JSONObject(payload).toString().toRequestBody(MEDIA_JSON) }.getOrNull()
+                ?: return@withContext
+            for (endpoint in endpoints) {
+                val ok = runCatching {
+                    val req = Request.Builder().url(endpoint).post(body).build()
+                    client.newCall(req).execute().use { resp ->
+                        if (resp.isSuccessful) {
+                            DuoLogger.i(TAG, "统计上报成功 -> $endpoint")
+                            true
+                        } else {
+                            val b = runCatching { resp.body?.string() }.getOrNull() ?: ""
+                            DuoLogger.w(TAG, "统计上报失败 HTTP ${resp.code} -> $endpoint | body=$b")
+                            false
+                        }
                     }
-                }
-            }.onFailure {
-                DuoLogger.w(TAG, "统计上报异常：${it.message}")
+                }.getOrDefault(false)
+                if (ok) return@withContext
             }
+            DuoLogger.w(TAG, "所有统计端点上报失败（可能离线或地址不可达）")
         }
     }
 

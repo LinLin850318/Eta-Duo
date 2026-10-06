@@ -389,6 +389,11 @@ private fun ModelItemCard(
                     }
                     source == ModelHubRepository.ModelSource.MOYUN && item.directUrl != null -> {
                         val fileName = item.directUrl.substringAfterLast('/')
+                        Text(
+                            "墨云源站文件可能不可达（gitee 大模型权重常返回 404）；若下载失败，请改用 HuggingFace / Ollama 源下载 GGUF 格式模型。",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                         FileRow(
                             file = ModelHubRepository.ModelFile(fileName, item.sizeMb * 1024 * 1024, true),
                             task = downloadingTasks[taskKey(item.repoId, fileName)],
@@ -461,6 +466,18 @@ private fun FileRow(
                 tint = Color(0xFF34A853),
                 modifier = Modifier.size(24.dp),
             )
+        } else if (task != null && task.status == ModelDownloadManager.DownloadTask.Status.FAILED) {
+            // 下载失败：显示原因并提供重试
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "下载失败：${task.error ?: "未知错误"}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+            IconButton(onClick = onDownload) {
+                Icon(Icons.Rounded.Download, "重试", tint = MaterialTheme.colorScheme.error)
+            }
         } else {
             IconButton(onClick = onDownload) {
                 Icon(Icons.Rounded.Download, "下载", tint = MaterialTheme.colorScheme.primary)

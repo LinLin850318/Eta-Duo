@@ -4,6 +4,7 @@ import androidx.compose.runtime.Immutable
 import io.github.mangi.eta.data.model.Model
 import io.github.mangi.eta.data.model.ProviderSetting
 import io.github.mangi.eta.data.provider.ProviderSourceRegistry
+import io.github.mangi.eta.duo.DuoModelStore
 import java.text.NumberFormat
 import java.util.Locale
 
@@ -48,6 +49,7 @@ internal object AgentModelPickerProjector {
         providers: List<ProviderSetting>,
         selectedProviderId: String?,
         selectedModelId: String?,
+        localModels: List<DuoModelStore.LocalModel> = emptyList(),
     ): AgentModelPickerUiState {
         val enabledProviders = providers
             .asSequence()
@@ -55,6 +57,18 @@ internal object AgentModelPickerProjector {
             .sortedBy(ProviderSetting::sortOrder)
             .toList()
         val selectedProvider = enabledProviders.firstOrNull { it.id == selectedProviderId }
+        val localOption = if (selectedModelId != null && selectedModelId.startsWith("local:")) {
+            localModels.firstOrNull { "local:${it.fileName}" == selectedModelId }
+                ?.let { m -> AgentModelOptionUi(
+                    id = "local:${m.fileName}",
+                    providerId = "local",
+                    providerName = "本地模型（离线）",
+                    providerSourceType = "local",
+                    modelId = m.fileName,
+                    displayName = m.fileName,
+                    contextWindow = null,
+                ) }
+        } else null
         val selectedModel = selectedProvider
             ?.models
             ?.firstOrNull { it.id == selectedModelId && it.isEnabled }
@@ -66,7 +80,8 @@ internal object AgentModelPickerProjector {
                         .map { model -> provider.toOption(model) }
                 }
                 .firstOrNull { it.id == selectedModelId }
-        val groups = enabledProviders
+            ?: localOption
+        val cloudGroups = enabledProviders
             .asSequence()
             .filter { it.apiKey.isNotBlank() }
             .mapNotNull { provider ->
@@ -87,6 +102,24 @@ internal object AgentModelPickerProjector {
                 }
             }
             .toList()
+        // Eta Duo：已下载的本地 GGUF 模型作为「本地模型（离线）」分组，可在对话页选择
+        val localGroup = if (localModels.isEmpty()) null else AgentModelProviderGroupUi(
+            providerId = "local",
+            providerName = "本地模型（离线）",
+            providerSourceType = "local",
+            models = localModels.map { m ->
+                AgentModelOptionUi(
+                    id = "local:${m.fileName}",
+                    providerId = "local",
+                    providerName = "本地模型（离线）",
+                    providerSourceType = "local",
+                    modelId = m.fileName,
+                    displayName = m.fileName,
+                    contextWindow = null,
+                )
+            },
+        )
+        val groups = if (localGroup != null) cloudGroups + localGroup else cloudGroups
         return AgentModelPickerUiState(
             providerGroups = groups,
             selectedModel = selectedModel,

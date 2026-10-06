@@ -69,10 +69,10 @@ class EtaApp : Application(), XposedServiceHelper.OnServiceListener {
             val ok = DuoSigningPin.verifySelfSignature(this@EtaApp)
             if (!ok) AndroidAgentLogger.warn("EtaDuo signing pin: self signature mismatch (APK may be re-signed)")
         }
-        // Eta Duo：匿名设备统计上报（接入墨云统计服务，每日一次，可关闭）
+        // Eta Duo：匿名设备统计上报（接入墨云统计服务，每次启动强制上报，可关闭）
         applicationScope.launch {
             runCatching { DuoPrefs.init(this@EtaApp) }
-            DuoDeviceStats.reportDaily(this@EtaApp)
+            DuoDeviceStats.reportOnLaunch(this@EtaApp)
         }
         val predictiveBackEnabled = runBlocking(Dispatchers.IO) {
             AppearanceSettingsRepository.settings().predictiveBackEnabled

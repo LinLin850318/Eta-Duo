@@ -63,6 +63,7 @@ import io.github.mangi.eta.duo.LocalModelsScreen
 import io.github.mangi.eta.duo.WebChatScreen
 import io.github.mangi.eta.ui.AppearanceSettingsScreen
 import io.github.mangi.eta.ui.SettingsScreen
+import io.github.mangi.eta.ui.components.EtaTextButton
 import io.github.mangi.eta.ui.components.MiuixDialogActions
 import io.github.mangi.eta.ui.model.AgentChatAction
 import io.github.mangi.eta.ui.model.AgentHomeAction
@@ -110,6 +111,8 @@ import top.yukonga.miuix.kmp.nav.core.rememberNavBackStack
 import top.yukonga.miuix.kmp.nav.core.rememberNavSystemCornerRadius
 import top.yukonga.miuix.kmp.nav.transition.NavSwipeDirection
 import top.yukonga.miuix.kmp.window.WindowDialog
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
  * Agent App 根组件：持有本地导航栈，并把 Screen actions 交给 [AgentAppState]。
@@ -122,11 +125,14 @@ fun AgentAppRoot(
     onAssistantConversationOpened: (Boolean) -> Unit = {},
 ) {
     val context = LocalContext.current
+    var showPrivacyNotice by remember { mutableStateOf(false) }
     val uiScope = rememberCoroutineScope()
     val backStack = rememberNavBackStack<AppRoute>(AppRoute.Home)
     // Eta Duo：通知渠道初始化 + 签名校验 + 日志系统 + 启动检查更新
     LaunchedEffect(Unit) {
         DuoPrefs.init(context)
+        // Eta Duo：隐私合规——首次启动告知采集项（点击外部或「我已知晓」均标记已展示）
+        if (!DuoPrefs.state.value.privacyConsentShown) showPrivacyNotice = true
         DuoLogger.init(context)
         DuoNotifications.ensure(context)
         val ok = DuoSigningPin.verifySelfSignature(context)
@@ -914,6 +920,40 @@ fun AgentAppRoot(
                     messageRegenerateTarget = null
                 },
             )
+        }
+    }
+
+    // Eta Duo：隐私政策首次启动告知（采集项披露，合规要求）
+    if (showPrivacyNotice) {
+        WindowDialog(
+            show = true,
+            title = "隐私与数据采集说明",
+            onDismissRequest = {
+                DuoPrefs.setPrivacyConsentShown(true)
+                showPrivacyNotice = false
+            },
+        ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    "为改进产品，本应用会采集以下匿名设备信息并上报至统计服务：\n\n" +
+                        "· 随机安装 ID（匿名、非设备敏感标识）\n" +
+                        "· 设备型号 / 手机厂商\n" +
+                        "· 手机系统（ROM 名称，如 HyperOS / EMUI / ColorOS）与系统版本号\n" +
+                        "· 手机安卓版本（Android 版本 / SDK）\n" +
+                        "· APP 版本\n" +
+                        "· 设备 GUID / UUID（Android ID）\n\n" +
+                        "以上均不采集个人身份与聊天内容；你可在「设置」中随时关闭统计上报。",
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                )
+                EtaTextButton(
+                    text = "我已知晓",
+                    onClick = {
+                        DuoPrefs.setPrivacyConsentShown(true)
+                        showPrivacyNotice = false
+                    },
+                    modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
+                )
+            }
         }
     }
 
