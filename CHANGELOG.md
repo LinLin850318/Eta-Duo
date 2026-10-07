@@ -1,5 +1,14 @@
 # Eta Duo 更新日志
 
+## v0.1.9-beta（versionCode 18）
+
+### 修复
+- **模型下载源修复（核心）**：
+  - **ModelScope 魔搭「无模型/无法获取」**：dolphin 搜索接口返回的 `Path` 仅含组织名、`Id` 为数字，旧代码误用 `Path` 当仓库路径导致文件列表 404、展开后提示「未发现可下载模型文件」。现已修正为真实仓库路径 `Path/Name`，文件列表与直链解析恢复正常。
+  - **Ollama Library「无模型」**：`ollama.com/library` 已改为客户端渲染 SPA，初始 HTML 不再含模型链接，正则抓取必然为空。改为内置精选模型目录（覆盖 Llama / Qwen / Gemma / Mistral / DeepSeek / Phi 等主流家族），下载时仍经 `registry.ollama.ai` manifest 解析真实大小与 GGUF blob 直链，可正常检索并下载。
+  - **墨云模型库「无法下载」**：模型以低于 10MB 一卷分卷存放（`model_int8.onnx.part00 … partNN`），旧逻辑只下 `modelUrl` 单指针无法还原。现按 `chunkCount` 顺序下载全部分卷并拼接为单文件落库（命名 `{模型id}_{baseName}` 防同名覆盖），并一并拉取 `tokenizer.json`（存为 `{mergedName}.tokenizer.json`，ONNX 后端可命中），支持墨云两个公开仓库。
+  - **Gitee AI 工具模型**：保持在线 MaaS 目录（平台不提供权重下载 API），列表检索更稳健；明确提示为在线服务模型。
+
 ## v0.1.8-beta（versionCode 17）
 
 ### 优化

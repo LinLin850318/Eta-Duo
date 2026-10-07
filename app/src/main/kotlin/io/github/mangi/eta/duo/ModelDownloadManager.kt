@@ -77,6 +77,38 @@ class ModelDownloadManager(private val context: Context) {
         startInternal(id)
     }
 
+    /**
+     * 分卷模型下载：按序下载 [chunkUrls] 各卷并拼接为单个 [mergedName] 模型文件落库。
+     * 同时若 [tokenizerUrl] 非空，拉取分词器并存为 "{mergedName}.tokenizer.json"（供 ONNX 后端复用）。
+     * 用于墨云模型库（单模型以 <10MB 一卷分卷存放）。
+     */
+    fun enqueueChunks(id: String, chunkUrls: List<String>, mergedName: String, tokenizerUrl: String? = null) {
+        if (chunkUrls.isEmpty()) {
+            val t = _tasks.value[id]?.copy(status = DownloadTask.Status.FAILED, error = "分卷列表为空")
+                ?: DownloadTask(id, "", mergedName, 0, 0, DownloadTask.Status.FAILED, "分卷列表为空")
+            update(t)
+            return
+        }
+        update(
+            DownloadTask(
+                id = id,
+                url = chunkUrls.first(),
+                fileName = mergedName,
+                totalBytes = 0,
+                downloadedBytes = 0,
+                status = DownloadTask.Status.QUEUED,
+            )
+        )
+        startChunksInternal(id, chunkUrls, mergedName, tokenizerUrl)
+    }
+
+    private fun startChunksInternal(id: String, chunkUrls: List<String>, mergedName: String, tokenizerUrl: String?) {
+        jobs[id]?.cancel()
+        jobs[id] = scope.launch {
+            runChunksDownload(id, chunkUrls, mergedName, tokenizerUrl)
+        }
+    }
+
     fun pause(id: String) {
         jobs[id]?.cancel()
         _tasks.value[id]?.let {
@@ -202,6 +234,104 @@ class ModelDownloadManager(private val context: Context) {
             Log.w("EtaDuoDownload", "下载失败 ${task.id}", e)
             DuoLogger.e("ModelDownload", "下载失败：${task.fileName} / ${e.message}")
             update(task.copy(status = DownloadTask.Status.FAILED, error = e.message))
+        }
+    }
+
+    /**
+     * 分卷下载主流程：HEAD 估算总大小 → 逐卷 GET 顺序追加到临时合并文件 →
+     * 落库为公共模型（{mergedName}）→ 一并下载分词器（{mergedName}.tokenizer.json）。
+     */
+    private suspend fun runChunksDownload(id: String, chunkUrls: List<String>, mergedName: String, tokenizerUrl: String?) {
+        val tmp = File(downloadDir, "$mergedName.chunks.tmp")
+        try {
+            tmp.delete()
+            // 先 HEAD 各卷拿到总大小（失败则 0，UI 显示“大小未知”）
+            var total = 0L
+            for (u in chunkUrls) {
+                runCatching {
+                    client.newCall(
+                        Request.Builder().url(u).head()
+                            .header("User-Agent", "EtaDuo/${BuildConfig.VERSION_NAME}").build()
+                    ).execute().use { r ->
+                        if (r.isSuccessful) total += r.header("Content-Length")?.toLongOrNull() ?: 0L
+                    }
+                }
+            }
+            val running = _tasks.value[id]?.copy(
+                status = DownloadTask.Status.RUNNING, totalBytes = total, downloadedBytes = 0
+            ) ?: DownloadTask(id, chunkUrls.first(), mergedName, total, 0, DownloadTask.Status.RUNNING)
+            update(running)
+            var written = 0L
+            tmp.outputStream().use { out ->
+                for (u in chunkUrls) {
+                    val req = Request.Builder().url(u).get()
+                        .header("User-Agent", "EtaDuo/${BuildConfig.VERSION_NAME}").build()
+                    val resp = client.newCall(req).execute()
+                    if (!resp.isSuccessful) {
+                        throw RuntimeException("分卷下载失败 HTTP ${resp.code}：${u.substringAfterLast('/')}")
+                    }
+                    resp.body?.byteStream()?.use { inp ->
+                        val buf = ByteArray(64 * 1024)
+                        var r: Int
+                        while (inp.read(buf).also { r = it } > 0) {
+                            out.write(buf, 0, r)
+                            written += r
+                            update(
+                                _tasks.value[id]?.copy(downloadedBytes = written, totalBytes = total)
+                                    ?: DownloadTask(id, u, mergedName, total, written, DownloadTask.Status.RUNNING)
+                            )
+                        }
+                    }
+                }
+            }
+            // 分词器（小文件，可选；命名 {mergedName}.tokenizer.json 供 ONNX 后端命中）
+            if (!tokenizerUrl.isNullOrBlank()) {
+                runCatching {
+                    val tkName = "$mergedName.tokenizer.json"
+                    val tkReq = Request.Builder().url(tokenizerUrl).get()
+                        .header("User-Agent", "EtaDuo/${BuildConfig.VERSION_NAME}").build()
+                    client.newCall(tkReq).execute().use { r2 ->
+                        if (r2.isSuccessful) {
+                            val tkTmp = File(downloadDir, tkName)
+                            r2.body?.byteStream()?.use { inp -> tkTmp.outputStream().use { inp.copyTo(it) } }
+                            if (DuoModelStore.insertFromCache(context, tkTmp, tkName) == null) {
+                                tkTmp.renameTo(File(downloadDir, tkName))
+                            } else {
+                                tkTmp.delete()
+                            }
+                        }
+                    }
+                }.onFailure { DuoLogger.w("ModelDownload", "分词器下载跳过：${it.message}") }
+            }
+            // 合并模型落库
+            val finalBytes = tmp.length()
+            val publicUri = DuoModelStore.insertFromCache(context, tmp, mergedName)
+            if (publicUri != null) {
+                tmp.delete()
+                DuoLogger.i("ModelDownload", "分卷合并完成：$mergedName（$finalBytes bytes → ${DuoModelStore.RELATIVE_DIR}）")
+            } else {
+                val target = modelFile(mergedName)
+                if (target.exists()) target.delete()
+                if (!tmp.renameTo(target)) {
+                    tmp.copyTo(target, overwrite = true)
+                    tmp.delete()
+                }
+                DuoLogger.i("ModelDownload", "分卷合并完成（私有目录回退）：$mergedName（${target.length()} bytes）")
+            }
+            update(
+                _tasks.value[id]?.copy(
+                    status = DownloadTask.Status.COMPLETED, downloadedBytes = finalBytes, totalBytes = finalBytes
+                ) ?: DownloadTask(id, chunkUrls.first(), mergedName, finalBytes, finalBytes, DownloadTask.Status.COMPLETED)
+            )
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            Log.w("EtaDuoDownload", "分卷下载失败 $id", e)
+            DuoLogger.e("ModelDownload", "分卷下载失败：$mergedName / ${e.message}")
+            update(
+                _tasks.value[id]?.copy(status = DownloadTask.Status.FAILED, error = e.message)
+                    ?: DownloadTask(id, chunkUrls.first(), mergedName, 0, 0, DownloadTask.Status.FAILED, e.message)
+            )
+            tmp.delete()
         }
     }
 

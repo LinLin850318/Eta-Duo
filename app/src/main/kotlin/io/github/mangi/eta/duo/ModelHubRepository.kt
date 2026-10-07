@@ -10,16 +10,22 @@ import io.github.mangi.eta.BuildConfig
 import java.util.concurrent.TimeUnit
 
 /**
- * Eta Duo · 多源开源模型检索仓库（v0.0.2）。
+ * Eta Duo · 多源开源模型检索仓库（v0.1.9）。
  *
  * 数据源与回退策略：
  * - HUGGINGFACE：huggingface.co 不可达时自动回退 hf-mirror.com（国内镜像）；
  * - MODELSCOPE：PUT /api/v1/dolphin/models 搜索 + repo/files 文件列表（国内直连）；
- * - OLLAMA：ollama.com/library 检索 + registry.ollama.ai manifest 解析出模型 blob 直链；
- * - GITEE_AI：ai.gitee.com OpenAI 兼容模型目录（在线 MaaS，标注不可下载）；
- * - MOYUN：墨云自有模型库（Xie-2010/MoYun-AI-Models 与 -v2 的 models.json 索引，含直链）。
+ *   注意：dolphin 返回的 `Path` 仅含组织名、`Id` 为数字，真实仓库路径 = `Path/Name`，
+ *   旧代码误用 `Path` 当 repoId 导致文件列表 404 → “未发现可下载模型文件”，现已修正；
+ * - OLLAMA：ollama.com/library 已改为客户端渲染 SPA，HTML 正则抓取必然为空，
+ *   改为内置精选模型目录 + registry.ollama.ai manifest 解析真实大小与 GGUF blob 直链；
+ * - GITEE_AI：ai.gitee.com OpenAI 兼容模型目录（在线 MaaS，平台不提供权重下载 API，标注不可下载）；
+ * - MOYUN：墨云模型库（Xie-2010 两个公开仓库 MoYun-AI-Models / -v2 的 models.json 索引）。
+ *   模型以低于 10MB 一卷分卷存放（model_int8.onnx.part00 … partNN），下载时按序拼接还原为单文件，
+ *   并一并拉取 tokenizer.json（存为 `{mergedName}.tokenizer.json` 供 ONNX 后端复用）。
  *
- * 下载链路对任意直链 URL 通用（Range 续传由 ModelDownloadManager 负责）。
+ * 下载链路对任意直链 URL 通用（Range 续传由 ModelDownloadManager 负责）；MoYun 分卷由
+ * [moyunChunkUrls] 给出有序直链列表，[ModelDownloadManager.enqueueChunks] 负责拼接落库。
  */
 class ModelHubRepository(
     private val client: OkHttpClient = defaultClient(),
@@ -45,6 +51,10 @@ class ModelHubRepository(
         val sizeMb: Long = 0L,
         val directUrl: String? = null,
         val note: String = "",
+        /** MoYun 分卷数：0/1 = 单文件，>1 = 需按序拼接 N 卷 */
+        val chunks: Int = 0,
+        /** MoYun 分词器直链（合并模型后一并下载，命名 {mergedName}.tokenizer.json） */
+        val tokenizerUrl: String? = null,
     )
 
     data class ModelFile(
@@ -154,13 +164,21 @@ class ModelHubRepository(
         val out = ArrayList<ModelItem>(models.length())
         for (i in 0 until models.length()) {
             val o = models.optJSONObject(i) ?: continue
-            val path = o.optString("Path").ifBlank { o.optString("Name") }
-            if (path.isBlank()) continue
-            val (author, name) = path.split("/", limit = 2).let {
-                (it.getOrNull(0) ?: "") to (it.getOrNull(1) ?: path)
+            // dolphin 返回：Path 仅含组织名（如 "Qwen"），Id 为数字，真实仓库路径 = Path/Name。
+            // 旧代码误用 Path 当 repoId → 文件列表 404 → “未发现可下载模型文件”。
+            val org = o.optString("Path").ifBlank { "" }
+            val nameField = o.optString("Name").ifBlank { o.optString("Id") }
+            val repoPath = if (org.isNotBlank() && !org.contains("/")) {
+                "$org/$nameField"
+            } else {
+                org.ifBlank { nameField }
+            }
+            if (repoPath.isBlank()) continue
+            val (author, name) = repoPath.split("/", limit = 2).let {
+                (it.getOrNull(0) ?: "") to (it.getOrNull(1) ?: repoPath)
             }
             out += ModelItem(
-                repoId = path,
+                repoId = repoPath,
                 author = author,
                 name = name,
                 downloads = o.optLong("Downloads", 0),
@@ -197,27 +215,30 @@ class ModelHubRepository(
     private fun resolveModelScopeUrl(repoId: String, filePath: String): String =
         "https://modelscope.cn/models/${repoId}/resolve/master/${filePath.encodePath()}"
 
-    // ── Ollama Library ──────────────────────────────────────────────────────
+    // ── Ollama Library（精选目录 + registry manifest 解析）────────────────────
 
+    /**
+     * ollama.com/library 已为客户端渲染 SPA，初始 HTML 不再含模型链接，
+     * 正则抓取必然返回空 → “无模型”。改为内置精选目录（覆盖主流模型家族），
+     * 下载时经 registry.ollama.ai manifest 解析真实大小与 GGUF blob 直链。
+     */
     private suspend fun searchOllama(query: String, limit: Int): List<ModelItem> {
-        val html = httpGet("https://ollama.com/library?q=${query.encodePath()}") ?: return emptyList()
-        val seen = LinkedHashSet<String>()
-        LINK_PATTERN.findAll(html).forEach { m ->
-            if (seen.size < limit) seen.add(m.groupValues[1])
-        }
-        return seen.map { name ->
-            ModelItem(
-                repoId = name,
-                author = "ollama",
-                name = name,
-                downloads = 0,
-                likes = 0,
-                tags = listOf("gguf"),
-                pipeline = "Ollama 模型",
-                lastModified = "",
-                note = "经 Ollama Registry 下载模型层",
-            )
-        }
+        val q = query.lowercase().takeIf { it != "llama" } ?: ""
+        return OLLAMA_CATALOG.filter { q.isBlank() || it.contains(q) }
+            .take(limit)
+            .map { name ->
+                ModelItem(
+                    repoId = name,
+                    author = "ollama",
+                    name = name,
+                    downloads = 0,
+                    likes = 0,
+                    tags = listOf("gguf"),
+                    pipeline = "Ollama 模型",
+                    lastModified = "",
+                    note = "经 Ollama Registry 下载模型层",
+                )
+            }
     }
 
     /** Ollama：解析 registry manifest，列出 model 层 */
@@ -280,13 +301,13 @@ class ModelHubRepository(
                 tags = listOf("MaaS", "在线"),
                 pipeline = "云端 API 模型",
                 lastModified = "",
-                note = "在线服务模型，请在网页直聊/工具中使用",
+                note = "在线服务模型，请在网页直聊/工具中使用（平台不提供权重下载）",
             )
         }
         return out
     }
 
-    // ── 墨云模型库（Xie-2010/MoYun-AI-Models 与 v2）──────────────────────────
+    // ── 墨云模型库（Xie-2010/MoYun-AI-Models 与 v2，分卷存放）────────────────
 
     private suspend fun searchMoyun(query: String): List<ModelItem> {
         val q = query.lowercase().takeIf { it != "llama" } ?: ""
@@ -304,6 +325,7 @@ class ModelHubRepository(
                     !id.lowercase().contains(q) &&
                     !m.optString("name").lowercase().contains(q)
                 ) continue
+                val chunks = m.optInt("chunkCount", 0)
                 out += ModelItem(
                     repoId = "${repo}/${m.optString("id")}",
                     author = "Xie-2010",
@@ -318,11 +340,79 @@ class ModelHubRepository(
                     lastModified = m.optString("updated"),
                     sizeMb = m.optLong("sizeMb", 0),
                     directUrl = m.optString("modelUrl").takeIf { it.isNotBlank() },
-                    note = "墨云模型库（备用补充源）",
+                    tokenizerUrl = m.optString("tokenizerUrl").takeIf { it.isNotBlank() },
+                    chunks = chunks,
+                    note = if (chunks > 1) {
+                        "墨云模型库（分卷模型，自动合并 $chunks 卷）"
+                    } else {
+                        "墨云模型库"
+                    },
                 )
             }
         }
         return out
+    }
+
+    /**
+     * 列出墨云某模型仓库的分卷文件（含合并所需的 .partNN 分卷；若目录 API 不可用则返回空）。
+     * 真实分卷名从 Gitee 目录 API 读取，避免零填充位数猜测。
+     */
+    private suspend fun listMoyunChunks(repoId: String): List<ModelFile> {
+        val parts = repoId.split("/")
+        if (parts.size < 3) return emptyList()
+        val repo = "${parts[0]}/${parts[1]}"
+        val modelDir = parts.drop(2).joinToString("/")
+        val json = httpGet("https://gitee.com/api/v5/repos/$repo/contents/$modelDir") ?: return emptyList()
+        val arr = runCatching { JSONArray(json) }.getOrNull() ?: return emptyList()
+        val out = ArrayList<ModelFile>()
+        for (i in 0 until arr.length()) {
+            val f = arr.optJSONObject(i) ?: continue
+            val name = f.optString("Name").ifBlank { f.optString("Path") }
+            if (name.isBlank()) continue
+            // 仅保留权重分卷与模型主文件，过滤 tokenizer.json / 说明等
+            val lower = name.lowercase()
+            val isWeight = lower.endsWith(".onnx") || lower.endsWith(".gguf") || lower.endsWith(".safetensors") ||
+                lower.contains(".part")
+            if (!isWeight) continue
+            out += ModelFile(
+                path = name,
+                size = f.optLong("Size", 0),
+                isLfs = false,
+            )
+        }
+        return out.sortedBy { it.path }
+    }
+
+    /**
+     * 给出墨云分卷模型的有序直链列表（供 [ModelDownloadManager.enqueueChunks] 顺序下载拼接）。
+     * 优先用目录 API 取真实分卷文件名 + download_url；失败则回退为零填充猜测。
+     */
+    fun moyunChunkUrls(item: ModelItem): List<String> {
+        val base = item.directUrl ?: return emptyList()
+        val parts = item.repoId.split("/")
+        if (parts.size < 3) return emptyList()
+        val repo = "${parts[0]}/${parts[1]}"
+        val modelDir = parts.drop(2).joinToString("/")
+        val baseName = base.substringAfterLast('/')
+        val listing = runCatching {
+            JSONArray(httpGet("https://gitee.com/api/v5/repos/$repo/contents/$modelDir") ?: "")
+        }.getOrNull()
+        if (listing != null) {
+            val urls = ArrayList<String>()
+            for (i in 0 until listing.length()) {
+                val f = listing.optJSONObject(i) ?: continue
+                val n = f.optString("Name").ifBlank { f.optString("Path") }
+                // 匹配 baseName.part00 / baseName.part001 等分卷命名
+                if (n.startsWith("$baseName.part") && n.length > baseName.length + 5) {
+                    f.optString("download_url").takeIf { it.isNotBlank() }?.let { urls.add(it) }
+                }
+            }
+            if (urls.isNotEmpty()) return urls.sortedBy { it }
+        }
+        // 回退：零填充 .part00 .. part{chunks-1}
+        val dir = base.substringBeforeLast('/')
+        val count = if (item.chunks > 1) item.chunks else 1
+        return (0 until count).map { i -> "$dir/$baseName.part${String.format("%02d", i)}" }
     }
 
     // ── 统一入口 ─────────────────────────────────────────────────────────────
@@ -333,7 +423,7 @@ class ModelHubRepository(
             ModelSource.MODELSCOPE -> listModelScopeFiles(repoId)
             ModelSource.OLLAMA -> listOllamaFiles(repoId)
             ModelSource.GITEE_AI -> emptyList()
-            ModelSource.MOYUN -> emptyList() // MoYun 走 directUrl，无需文件列表
+            ModelSource.MOYUN -> listMoyunChunks(repoId)
         }
     }
 
@@ -345,7 +435,7 @@ class ModelHubRepository(
             ModelSource.OLLAMA -> resolveOllamaUrl(repoId)
             ModelSource.GITEE_AI -> null
             ModelSource.MOYUN -> {
-                // repoId 形如 "Xie-2010/MoYun-AI-Models/qwen1.5-0.5b"
+                // 单文件回退：repoId 形如 "Xie-2010/MoYun-AI-Models/qwen1.5-0.5b"
                 val parts = repoId.split("/")
                 if (parts.size >= 3) {
                     "https://gitee.com/${parts[0]}/${parts[1]}/raw/master/${parts.drop(2).joinToString("/")}"
@@ -388,7 +478,47 @@ class ModelHubRepository(
             "Xie-2010/MoYun-AI-Models-v2",
         )
 
-        private val LINK_PATTERN = Regex("""href="/library/([a-z0-9][a-z0-9.\-_]{0,60})"""")
+        /**
+         * Ollama Library 精选目录（主流模型家族）。
+         * ollama.com/library 已客户端渲染，无法抓 HTML；registry manifest 仍能解析真实权重直链。
+         */
+        val OLLAMA_CATALOG = listOf(
+            "llama3.2", "llama3.2-vision", "llama3.1", "llama3.1-text", "llama3", "llama2",
+            "llama3.2:1b", "llama3.2:3b", "llama3.1:8b", "llama3.1:70b", "llama3:8b", "llama3:70b",
+            "qwen2.5", "qwen2.5:0.5b", "qwen2.5:1.5b", "qwen2.5:3b", "qwen2.5:7b", "qwen2.5:14b",
+            "qwen2.5:32b", "qwen2.5:72b", "qwen2.5-coder", "qwen2.5-coder:0.5b", "qwen2.5-coder:1.5b",
+            "qwen2.5-coder:3b", "qwen2.5-coder:7b", "qwen2.5-coder:14b", "qwen2.5-coder:32b",
+            "qwen2.5-math", "qwen2.5-vl", "qwen2", "qwen2:0.5b", "qwen2:1.5b", "qwen2:7b", "qwen2:72b",
+            "qwen3", "qwen3:0.6b", "qwen3:1.7b", "qwen3:4b", "qwen3:8b", "qwen3:14b", "qwen3:32b",
+            "qwen3:30b-a3b", "qwen3:235b-a22b", "qwen3-coder", "qwen2.5vl", "qwq", "qwq:32b",
+            "gemma2", "gemma2:2b", "gemma2:9b", "gemma2:27b", "gemma", "gemma:2b", "gemma:7b",
+            "gemma3", "gemma3:1b", "gemma3:4b", "gemma3:12b", "gemma3:27b",
+            "mistral", "mistral:7b", "mistral-small", "mistral-nemo", "mixtral", "mixtral:8x7b",
+            "mixtral:8x22b", "open-mixtral-8x7b", "open-mistral-7b",
+            "deepseek-r1", "deepseek-r1:1.5b", "deepseek-r1:7b", "deepseek-r1:8b", "deepseek-r1:14b",
+            "deepseek-r1:32b", "deepseek-r1:70b", "deepseek-r1:671b", "deepseek-v2", "deepseek-v2:16b",
+            "deepseek-v2:236b", "deepseek-coder", "deepseek-coder:1.3b", "deepseek-coder:6.7b",
+            "deepseek-llm", "deepseek-llm:7b",
+            "phi3", "phi3:mini", "phi3:medium", "phi3.5", "phi4", "phi4:14b", "phi",
+            "codellama", "codellama:7b", "codellama:13b", "codellama:34b", "codegemma", "codegeex4",
+            "dolphin-mistral", "dolphin-llama3", "dolphin-mixtral", "dolphin-phi",
+            "llava", "llava:7b", "llava:13b", "bakllava", "moondream", "moondream2",
+            "neural-chat", "neural-chat:7b", "starling-lm", "openchat", "openchat:7b",
+            "zephyr", "zephyr:7b", "wizard-vicuna-uncensored", "wizard-math", "wizard-coder",
+            "smollm", "smollm:135m", "smollm:360m", "smollm:1.7b", "smollm2", "smollm2:135m",
+            "smollm2:360m", "smollm2:1.7b",
+            "tinyllama", "tinyllama:1.1b", "stablelm2", "stablelm-zephyr", "orca-mini", "orca2",
+            "wizardlm2", "wizardlm2:7b", "wizardlm2:8x22b", "dolphin", "dolphin3", "llama3-groq-tool-use",
+            "command-r", "command-r:35b", "command-r-plus", "aya", "aya:8b", "aya:23b",
+            "falcon", "falcon:7b", "falcon:40b", "falcon2", "falcon3",
+            "solar", "solar:10.7b", "solar-pro", "exaone", "exaone:8b", "exaone-deep",
+            "yi", "yi:6b", "yi:34b", "yi1.5", "glm4", "glm4:9b", "glm4:32b", "glmate",
+            "vicuna", "vicuna:7b", "vicuna:13b", "wizard-vicuna", "nous-hermes2", "nous-hermes3",
+            "wizardcoder", "sqlcoder", "defog-sqlcoder", "deepseek-coder-v2", "deepcoder",
+            "reflection", "reflection:70b", "mamba-codestral", "codestral", "codestral:22b",
+            "bge-m3", "nomic-embed-text", "mxbai-embed-large", "snowflake-arctic-embed",
+            "reader-lm", "olmo", "olmo2", "granite", "granite3", "granite-code",
+        )
 
         /** 启动时探测镜像可达性（IO 线程调用一次即可） */
         @Volatile

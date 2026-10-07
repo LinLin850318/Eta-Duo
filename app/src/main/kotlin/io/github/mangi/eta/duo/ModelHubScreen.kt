@@ -186,6 +186,18 @@ fun ModelHubScreen() {
             if (loading) {
                 LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
             }
+            // 墨云分卷模型：解析分卷直链 → 顺序下载合并为单文件（含分词器）
+            val onDownloadChunks: (ModelHubRepository.ModelItem) -> Unit = { item ->
+                val chunkUrls = runCatching { repo.moyunChunkUrls(item) }.getOrDefault(emptyList())
+                if (chunkUrls.isNotEmpty()) {
+                    val mergedName = moyunMergedName(item)
+                    manager.enqueueChunks(taskKey(item.repoId, mergedName), chunkUrls, mergedName, item.tokenizerUrl)
+                    DuoLogger.i("ModelHub", "开始分卷下载并合并：${item.repoId}（${chunkUrls.size} 卷）")
+                    runCatching { context.startForegroundService(Intent(context, ModelDownloadService::class.java)) }
+                } else {
+                    DuoLogger.w("ModelHub", "墨云分卷解析失败：${item.repoId}")
+                }
+            }
             val dockBottomSpace = rememberDuoDockBottomSpace()
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
@@ -232,6 +244,7 @@ fun ModelHubScreen() {
                                 if (url != null) onReady(url)
                             }
                         },
+                        onDownloadChunks = onDownloadChunks,
                     )
                 }
             }
@@ -329,6 +342,7 @@ private fun ModelItemCard(
     onToggle: () -> Unit,
     onDownload: (path: String, url: String) -> Unit,
     onResolveUrl: (fileName: String, onReady: (String) -> Unit) -> Unit,
+    onDownloadChunks: (ModelHubRepository.ModelItem) -> Unit,
 ) {
     Column(
         modifier = Modifier.fillMaxWidth()
@@ -387,19 +401,40 @@ private fun ModelItemCard(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    source == ModelHubRepository.ModelSource.MOYUN && item.directUrl != null -> {
-                        val fileName = item.directUrl.substringAfterLast('/')
-                        Text(
-                            "墨云源站文件可能不可达（gitee 大模型权重常返回 404）；若下载失败，请改用 HuggingFace / Ollama 源下载 GGUF 格式模型。",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        FileRow(
-                            file = ModelHubRepository.ModelFile(fileName, item.sizeMb * 1024 * 1024, true),
-                            task = downloadingTasks[taskKey(item.repoId, fileName)],
-                            alreadyDownloaded = fileName in downloadedNames,
-                            onDownload = { onDownload(fileName, item.directUrl) },
-                        )
+                    source == ModelHubRepository.ModelSource.MOYUN -> {
+                        val mergedName = moyunMergedName(item)
+                        if (item.chunks > 1) {
+                            Text(
+                                "该模型以 ${item.chunks} 卷（每卷 <10MB）分卷存放，点击后自动顺序下载并合并为「$mergedName」。",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            FileRow(
+                                file = ModelHubRepository.ModelFile(mergedName, item.sizeMb * 1024 * 1024, true),
+                                task = downloadingTasks[taskKey(item.repoId, mergedName)],
+                                alreadyDownloaded = mergedName in downloadedNames,
+                                onDownload = { onDownloadChunks(item) },
+                            )
+                        } else if (item.directUrl != null) {
+                            val fileName = item.directUrl.substringAfterLast('/')
+                            Text(
+                                "墨云源站文件可能不可达（gitee 大模型权重常返回 404）；若下载失败，请改用 HuggingFace / Ollama 源下载 GGUF 格式模型。",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            FileRow(
+                                file = ModelHubRepository.ModelFile(fileName, item.sizeMb * 1024 * 1024, true),
+                                task = downloadingTasks[taskKey(item.repoId, fileName)],
+                                alreadyDownloaded = fileName in downloadedNames,
+                                onDownload = { onDownload(fileName, item.directUrl) },
+                            )
+                        } else {
+                            Text(
+                                "该源为在线模型目录，不支持文件下载；请在「网页直聊」或 API 工具中使用。",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                     }
                     else -> {
                         val modelFiles = files.filter { isModelFile(it.path) }.take(20)
@@ -499,3 +534,12 @@ private fun isModelFile(path: String): Boolean {
  * 导致子目录文件进度不显示；现在统一用完整路径。
  */
 private fun taskKey(repoId: String, path: String): String = "$repoId::$path"
+
+/**
+ * 墨云分卷模型合并后的文件名：以模型 id 为前缀避免多模型同名 `model_int8.onnx` 互相覆盖，
+ * 形如 `qwen1.5-0.5b_model_int8.onnx`。分词器另存为 `{mergedName}.tokenizer.json`（ONNX 后端可命中）。
+ */
+private fun moyunMergedName(item: ModelHubRepository.ModelItem): String {
+    val base = (item.directUrl ?: item.name).substringAfterLast('/')
+    return "${item.repoId.substringAfterLast('/')}_$base"
+}
