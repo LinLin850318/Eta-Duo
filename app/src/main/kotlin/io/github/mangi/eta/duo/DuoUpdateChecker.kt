@@ -1,5 +1,6 @@
 package io.github.mangi.eta.duo
 
+import android.util.Base64
 import android.util.Log
 import io.github.mangi.eta.BuildConfig
 import kotlinx.coroutines.Dispatchers
@@ -28,10 +29,16 @@ object DuoUpdateChecker {
 
     private const val TAG = "EtaDuoUpdate"
 
-    private const val BASE = "https://gitee.com/Xie-2010/MoYun-UpdateService/raw/master"
-    private const val CONFIG_URL = "$BASE/config/eta-duo.json"
-    private const val ANNOUNCE_URL = "$BASE/announcements/index.json"
-    private const val CHANGELOG_URL = "$BASE/changelog/eta-duo.md"
+    // 优先走 Gitee API contents 接口（实时、不经 raw CDN 缓存，避免读到陈旧版本号），
+    // 失败时兜底回退到 raw 静态地址。
+    private const val API_BASE = "https://gitee.com/api/v5/repos/Xie-2010/MoYun-UpdateService/contents"
+    private const val RAW_BASE = "https://gitee.com/Xie-2010/MoYun-UpdateService/raw/master"
+    private const val CONFIG_API = "$API_BASE/config/eta-duo.json"
+    private const val CONFIG_RAW = "$RAW_BASE/config/eta-duo.json"
+    private const val ANNOUNCE_API = "$API_BASE/announcements/index.json"
+    private const val ANNOUNCE_RAW = "$RAW_BASE/announcements/index.json"
+    private const val CHANGELOG_API = "$API_BASE/changelog/eta-duo.md"
+    private const val CHANGELOG_RAW = "$RAW_BASE/changelog/eta-duo.md"
 
     data class DownloadLink(
         val label: String,
@@ -83,7 +90,8 @@ object DuoUpdateChecker {
 
         // 1. 版本配置
         runCatching {
-            config = parseConfig(httpGet(CONFIG_URL))
+            val raw = fetchContents(CONFIG_API, CONFIG_RAW)
+            if (raw != null) config = parseConfig(raw) else throw IllegalStateException("配置内容为空")
         }.onFailure {
             configError = it.message
             Log.w(TAG, "版本配置拉取失败", it)
@@ -91,7 +99,8 @@ object DuoUpdateChecker {
 
         // 2. 公告
         runCatching {
-            val idx = JSONObject(httpGet(ANNOUNCE_URL))
+            val raw = fetchContents(ANNOUNCE_API, ANNOUNCE_RAW)
+            val idx = JSONObject(raw ?: throw IllegalStateException("公告内容为空"))
             val items = idx.optJSONArray("items") ?: JSONArray()
             for (i in 0 until items.length()) {
                 val o = items.optJSONObject(i) ?: continue
@@ -116,7 +125,7 @@ object DuoUpdateChecker {
     }
 
     suspend fun fetchChangelog(): String? = withContext(Dispatchers.IO) {
-        runCatching { httpGet(CHANGELOG_URL).takeIf { it.isNotBlank() } }.getOrNull()
+        runCatching { fetchContents(CHANGELOG_API, CHANGELOG_RAW)?.takeIf { it.isNotBlank() } }.getOrNull()
     }
 
     private fun parseConfig(json: String): UpdateConfig {
@@ -153,6 +162,26 @@ object DuoUpdateChecker {
         val u = URL(url)
         u.protocol == "https" && (u.host == "gitee.com" || u.host.endsWith(".gitee.com"))
     }.getOrDefault(false)
+
+    /**
+     * 取 Gitee 仓库文件文本：优先 contents API（实时、不经 raw CDN 缓存），失败兜底 raw。
+     * contents API 返回 `{ content: base64, encoding }`，此处解码为明文。
+     */
+    private fun fetchContents(apiUrl: String, rawUrl: String): String? {
+        runCatching {
+            val api = JSONObject(httpGet(apiUrl))
+            val enc = api.optString("encoding", "base64")
+            val content = api.optString("content", "").replace("\n", "").replace("\r", "")
+            if (content.isNotBlank()) {
+                return if (enc == "base64") {
+                    String(Base64.decode(content, Base64.DEFAULT), Charsets.UTF_8)
+                } else {
+                    content
+                }
+            }
+        }
+        return runCatching { httpGet(rawUrl) }.getOrNull()
+    }
 
     private fun httpGet(urlStr: String): String {
         var conn: HttpURLConnection? = null

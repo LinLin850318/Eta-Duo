@@ -4,21 +4,24 @@ import ai.onnxruntime.OnnxJavaType
 import ai.onnxruntime.OnnxTensor
 import ai.onnxruntime.OrtEnvironment
 import ai.onnxruntime.OrtSession
+import ai.onnxruntime.NodeInfo
 import ai.onnxruntime.TensorInfo
 import java.io.File
+import java.nio.FloatBuffer
 import java.nio.LongBuffer
 
 /**
  * ONNX 本地推理后端（基于 ONNX Runtime Mobile，Maven AAR，覆盖全架构原生库）。
  *
- * 自动探测模型 I/O 约定，支持两种常见形态：
+ * 自动探测模型 I/O 约定，支持三种常见形态：
  *  - [Mode.TEXT_IO]：端到端「文本→文本」整图（输入/输出均为 STRING），直接 run 取结果；
- *  - [Mode.DECODER]：标准 decoder-only（input_ids[int64] → logits[float]），自行实现
- *    自回归解码环，并加载同目录 [HfTokenizer]（tokenizer.json）做分词（无则字符级兜底）。
+ *  - [Mode.DECODER]（use_cache=False 导出）：标准 decoder-only（input_ids[int64] → logits[float]），
+ *    采用「全前缀重编码」（每步把已生成序列整体喂入）自回归解码；
+ *  - [Mode.DECODER]（with_past 导出，[requiresPast]=true）：带 `past_key_values` 输入/输出的
+ *    增量式 decoder，本类自行管理 KV cache 自回归（prefill 全前缀一次、后续每步喂 1 token +
+ *    历史 KV），加载同目录 [HfTokenizer]（tokenizer.json）做分词（无则字符级兜底）。
  *
  * 说明：ONNX Runtime Mobile AAR 不含 GenAI 高层运行时，故 LLM 的逐 token 解码由本类实现。
- * decoder 模式采用「全前缀重编码」（每步把已生成序列整体喂入），对 use_cache=False 导出的
- * ONNX LLM 完全正确且规避原生张量所有权陷阱；若模型强依赖 past_key_values 输入则会清晰报错。
  * 真机/模型验证有助于微调个别模型 I/O（沙箱无模型文件，无法端到端跑通）。
  */
 object OrtBackend : LocalBackend {
@@ -35,7 +38,21 @@ object OrtBackend : LocalBackend {
     private var logitsName: String? = null
     private var textInName: String? = null
     private var textOutName: String? = null
+
+    /** 是否为带 past_key_values 的增量式（with_past）decoder 模型 */
     private var requiresPast: Boolean = false
+    /** with_past 模型解析出的层数与 KV 头维度（用于构造空 past 张量） */
+    private var numLayers: Int = 0
+    private var kvHeads: Int = 0
+    private var headDim: Int = 0
+    /** past/present 张量名（按层号排序）：past_key_values.{l}.key / .value、present_key_values.{l}.key / .value */
+    private var pastKeyIn: List<String> = emptyList()
+    private var pastValueIn: List<String> = emptyList()
+    private var presentKeyOut: List<String> = emptyList()
+    private var presentValueOut: List<String> = emptyList()
+    /** 当前持有的 KV cache（每步 own 副本），随生成推进增长 */
+    private var pastKey: List<OnnxTensor> = emptyList()
+    private var pastValue: List<OnnxTensor> = emptyList()
 
     private var systemPrompt: String = ""
     private var userPrompt: String = ""
@@ -47,6 +64,8 @@ object OrtBackend : LocalBackend {
     private var generatedIds = mutableListOf<Long>()
     private var emitId: Long = -1L
     private var done: Boolean = false
+    /** 已生成（含 prompt）的序列长度，作为增量步的 position/attention 长度基准 */
+    private var curSeq: Int = 0
 
     private var fullText: String? = null
     private var textEmitted: Boolean = false
@@ -67,7 +86,11 @@ object OrtBackend : LocalBackend {
             session = env!!.createSession(modelPath, so)
             classifyIo()
             tokenizer = HfTokenizer.tryLoad(File(modelPath).parentFile ?: File("."), File(modelPath).nameWithoutExtension)
-            DuoLogger.i("OrtBackend", "ONNX 模型加载成功：$modelPath，模式=$mode，分词器=${tokenizer != null}")
+            val detail = if (mode == Mode.DECODER) {
+                "decoder(${if (requiresPast) "with_past/KV-cache" else "全前缀重编码"})" +
+                    if (requiresPast) " layers=$numLayers kvHeads=$kvHeads headDim=$headDim" else ""
+            } else "text_io"
+            DuoLogger.i("OrtBackend", "ONNX 模型加载成功：$modelPath，模式=$detail，分词器=${tokenizer != null}")
             0
         } catch (t: Throwable) {
             DuoLogger.e("OrtBackend", "ONNX 模型加载失败：${t.message}")
@@ -76,6 +99,7 @@ object OrtBackend : LocalBackend {
         }
     }
 
+    /** 解析 I/O 约定，并识别 with_past（增量式 KV cache）decoder。 */
     private fun classifyIo() {
         mode = Mode.UNKNOWN
         val s = session ?: return
@@ -98,9 +122,46 @@ object OrtBackend : LocalBackend {
             posIdsName = inputs.keys.firstOrNull { "position_ids" in it }
             logitsName = outputs.values.firstOrNull { (it.info as? TensorInfo)?.type == OnnxJavaType.FLOAT }?.name
                 ?: outputs.keys.firstOrNull()
-            requiresPast = inputs.keys.any { it.startsWith("past_key_values") || "past" in it }
-            if (logitsName == null) mode = Mode.UNKNOWN
+            requiresPast = inputs.keys.any { it.startsWith("past_key_values") || "past_key" in it }
+            if (logitsName == null) { mode = Mode.UNKNOWN; return }
+
+            if (requiresPast) parsePastPresent(inputs, outputs)
         }
+    }
+
+    /** 解析 with_past 模型的 past 输入 / present 输出名，并推断 KV 头维度。 */
+    private fun parsePastPresent(inputs: Map<String, NodeInfo>, outputs: Map<String, NodeInfo>) {
+        val keyIn = inputs.keys.filter { it.startsWith("past_key_values") && it.endsWith(".key") }
+            .sortedBy { layerOf(it) }
+        val valIn = inputs.keys.filter { it.startsWith("past_key_values") && it.endsWith(".value") }
+            .sortedBy { layerOf(it) }
+        val keyOut = outputs.keys.filter { it.startsWith("present_key_values") && it.endsWith(".key") }
+            .sortedBy { layerOf(it) }
+        val valOut = outputs.keys.filter { it.startsWith("present_key_values") && it.endsWith(".value") }
+            .sortedBy { layerOf(it) }
+
+        if (keyIn.isEmpty() || keyOut.isEmpty() || keyIn.size != keyOut.size) {
+            DuoLogger.e("OrtBackend", "with_past 模型 past/present 张量解析异常（keyIn=${keyIn.size}, keyOut=${keyOut.size}），回退报错")
+            requiresPast = false
+            return
+        }
+        pastKeyIn = keyIn; pastValueIn = valIn
+        presentKeyOut = keyOut; presentValueOut = valOut
+        numLayers = keyIn.size
+        // 从 past 输入形状推断 KV 头数 / head_dim：形状 [batch, kv_heads, seq(动态), head_dim]
+        val info = (inputs[keyIn.first()]?.info as? TensorInfo)
+        val dims = info?.shape
+        if (dims != null && dims.size >= 4) {
+            kvHeads = dims[1].toInt().coerceAtLeast(1)
+            headDim = dims[3].toInt().coerceAtLeast(1)
+        }
+        DuoLogger.i("OrtBackend", "解析 with_past：layers=$numLayers kvHeads=$kvHeads headDim=$headDim")
+    }
+
+    /** 从 `past_key_values.12.key` 形式提取层号（用于排序）。 */
+    private fun layerOf(name: String): Int {
+        val m = Regex(""".(\d+).""").find(name) ?: return 0
+        return m.groupValues[1].toIntOrNull() ?: 0
     }
 
     override fun prepare(): Int {
@@ -110,6 +171,8 @@ object OrtBackend : LocalBackend {
         generatedIds.clear()
         emitId = -1L
         done = false
+        curSeq = 0
+        closePast()
         fullText = null
         textEmitted = false
         return 0
@@ -161,7 +224,7 @@ object OrtBackend : LocalBackend {
         }
     }
 
-    // ── decoder-only（全前缀重编码）─────────────────────────────
+    // ── decoder-only 预填充 ─────────────────────────────────────
     private fun prefillDecoder(): Int {
         val tk = tokenizer
         val ids = if (tk != null) {
@@ -172,6 +235,11 @@ object OrtBackend : LocalBackend {
         }
         if (ids.isEmpty()) return -1
         promptIds = ids
+        return if (requiresPast) prefillPast(ids) else prefillFull(ids)
+    }
+
+    /** use_cache=False 模型：全前缀重编码一次取末位 logits。 */
+    private fun prefillFull(ids: LongArray): Int {
         val logits = forward(ids) ?: return -1
         emitId = sample(logits)
         done = false
@@ -179,15 +247,25 @@ object OrtBackend : LocalBackend {
         return 0
     }
 
-    /** 全前缀前向：把 [ids] 整体喂入，返回 logits[vocab] */
+    /** with_past 模型：prefill 整段 prompt 一次，取末位 logits，缓存初始 KV。 */
+    private fun prefillPast(ids: LongArray): Int {
+        val (logits, pk, pv) = runStep(ids, IntArray(ids.size) { it }, null, null) ?: return -1
+        closePast()
+        pastKey = pk; pastValue = pv
+        curSeq = ids.size
+        val vocab = logits.size / ids.size.coerceAtLeast(1)
+        val last = if (vocab > 0 && ids.size > 0) logits.copyOfRange((ids.size - 1) * vocab, ids.size * vocab) else logits
+        emitId = sample(last)
+        done = false
+        generatedIds.clear()
+        return 0
+    }
+
+    /** 全前缀前向（use_cache=False 模型用）：把 [ids] 整体喂入，返回 logits[vocab] */
     private fun forward(ids: LongArray): FloatArray? {
         val envL = env ?: return null
         val s = session ?: return null
         val inIds = inputIdsName ?: return null
-        if (requiresPast) {
-            DuoLogger.e("OrtBackend", "该 decoder 模型要求 past_key_values 输入，当前后端未启用 KV cache，无法运行")
-            return null
-        }
         val inputs = LinkedHashMap<String, OnnxTensor>()
         return try {
             inputs[inIds] = OnnxTensor.createTensor(envL, LongBuffer.wrap(ids), longArrayOf(1, ids.size.toLong()))
@@ -205,13 +283,83 @@ object OrtBackend : LocalBackend {
             val logits = FloatArray(fb.remaining())
             fb.get(logits)
             result.close()
-            return logits
+            logits
         } catch (t: Throwable) {
             DuoLogger.e("OrtBackend", "decoder 前向失败：${t.message}")
             null
         } finally {
             inputs.values.forEach { runCatching { it.close() } }
         }
+    }
+
+    /**
+     * 增量步（with_past 模型用）。
+     * @param inputIds 本步喂入的 token id（prefill 为全 prompt，生成步为单 token）
+     * @param positions 各 token 的 position_ids
+     * @param pastK/pastV 历史 KV cache（首步传 null，内部构造空 past）
+     * @return 末位 logits + 本步 present 的 own 副本（KV cache 增长后）
+     */
+    private fun runStep(
+        inputIds: LongArray,
+        positions: IntArray,
+        pastK: List<OnnxTensor>?,
+        pastV: List<OnnxTensor>?,
+    ): StepResult? {
+        val envL = env ?: return null
+        val s = session ?: return null
+        val inIds = inputIdsName ?: return null
+        val inputs = LinkedHashMap<String, OnnxTensor>()
+        val alloc = mutableListOf<OnnxTensor>()
+        return try {
+            inputs[inIds] = OnnxTensor.createTensor(envL, LongBuffer.wrap(inputIds), longArrayOf(1, inputIds.size.toLong())).also { alloc += it }
+            if (attnMaskName != null) {
+                val mask = LongArray(positions.size) { 1L }
+                inputs[attnMaskName!!] = OnnxTensor.createTensor(envL, LongBuffer.wrap(mask), longArrayOf(1, positions.size.toLong())).also { alloc += it }
+            }
+            if (posIdsName != null) {
+                inputs[posIdsName!!] = OnnxTensor.createTensor(envL, LongBuffer.wrap(positions.map { it.toLong() }.toLongArray()), longArrayOf(1, positions.size.toLong())).also { alloc += it }
+            }
+            if (requiresPast) {
+                for (i in pastKeyIn.indices) {
+                    val k = pastK?.getOrNull(i)
+                    val v = pastV?.getOrNull(i)
+                    inputs[pastKeyIn[i]] = (k ?: emptyPast().also { alloc += it })
+                    inputs[pastValueIn[i]] = (v ?: emptyPast().also { alloc += it })
+                }
+            }
+            val result = s.run(inputs)
+            // 读 logits（形状 [1, seq, vocab] 展平）
+            val f = result[logitsName ?: return null.also { result.close() }].orElse(null) as? OnnxTensor ?: return null.also { result.close() }
+            val fb = f.floatBuffer
+            val logits = FloatArray(fb.remaining()); fb.get(logits)
+            // 取 present 的 own 副本（避免 result.close 后失效）
+            val pk = mutableListOf<OnnxTensor>(); val pv = mutableListOf<OnnxTensor>()
+            for (n in presentKeyOut) pk += ownCopy(result[n].orElse(null) as? OnnxTensor ?: return null.also { result.close() })
+            for (n in presentValueOut) pv += ownCopy(result[n].orElse(null) as? OnnxTensor ?: return null.also { result.close() })
+            result.close()
+            StepResult(logits, pk, pv)
+        } catch (t: Throwable) {
+            DuoLogger.e("OrtBackend", "with_past 增量推理失败：${t.message}")
+            null
+        } finally {
+            alloc.forEach { runCatching { it.close() } }
+        }
+    }
+
+    /** 构造空 KV 张量（首步 past，seq 维 = 0）：形状 [1, kvHeads, 0, headDim] */
+    private fun emptyPast(): OnnxTensor {
+        val shape = longArrayOf(1L, kvHeads.toLong(), 0L, headDim.toLong())
+        return OnnxTensor.createTensor(env, FloatBuffer.wrap(floatArrayOf()), shape)
+    }
+
+    /** 把 ORT 返回的张量拷贝为独立 OnnxTensor（own 数据），便于跨 run 持有。 */
+    private fun ownCopy(t: OnnxTensor): OnnxTensor {
+        val info = t.info as? TensorInfo
+        val shape = info?.shape ?: longArrayOf(1)
+        val fb = t.floatBuffer
+        val n = fb.remaining()
+        val arr = FloatArray(n); fb.get(arr)
+        return OnnxTensor.createTensor(env, FloatBuffer.wrap(arr), shape)
     }
 
     override fun generateNextToken(): String? {
@@ -227,11 +375,27 @@ object OrtBackend : LocalBackend {
         val eos = tokenizer?.eosId ?: -1L
         if (emitId == eos) { done = true; return null }
         val piece = tokenizer?.decode(emitId) ?: emitId.toInt().toChar().toString()
-        val logits = forward(promptIds + generatedIds.toLongArray()) ?: run { done = true; return piece }
-        val nextId = sample(logits)
-        generatedIds.add(emitId)
-        emitId = nextId
+        if (requiresPast) {
+            val (logits, pk, pv) = runStep(longArrayOf(emitId), intArrayOf(curSeq), pastKey, pastValue)
+                ?: run { done = true; return piece }
+            closePast()
+            pastKey = pk; pastValue = pv; curSeq++
+            generatedIds.add(emitId)
+            emitId = sample(logits)
+        } else {
+            val logits = forward(promptIds + generatedIds.toLongArray()) ?: run { done = true; return piece }
+            generatedIds.add(emitId)
+            emitId = sample(logits)
+        }
         return piece
+    }
+
+    /** 关闭并置空当前持有的 KV cache 张量（避免跨会话/卸载泄漏）。 */
+    private fun closePast() {
+        pastKey.forEach { runCatching { it.close() } }
+        pastValue.forEach { runCatching { it.close() } }
+        pastKey = emptyList()
+        pastValue = emptyList()
     }
 
     // ── 采样（贪心；temp/topP 仅记录）────────────────────────────
@@ -243,11 +407,13 @@ object OrtBackend : LocalBackend {
     }
 
     override fun unload(): Int {
+        closePast()
         releaseSession()
         return 0
     }
 
     override fun shutdown(): Int {
+        closePast()
         releaseSession()
         return 0
     }
@@ -256,4 +422,11 @@ object OrtBackend : LocalBackend {
         runCatching { session?.close() }
         session = null
     }
+
+    /** 增量步产出：末位 logits + 本步 present 的 own 副本。 */
+    private data class StepResult(
+        val logits: FloatArray,
+        val presentKey: List<OnnxTensor>,
+        val presentValue: List<OnnxTensor>,
+    )
 }

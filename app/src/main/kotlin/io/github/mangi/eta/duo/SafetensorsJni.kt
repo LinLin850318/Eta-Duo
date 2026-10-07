@@ -13,6 +13,8 @@ object SafetensorsJni {
     }
 
     external fun load(modelPath: String): Int
+    /** 最近一次 [load] 失败的人类可读原因（成功时为空字符串） */
+    external fun lastError(): String
     external fun prepare(): Int
     external fun systemInfo(): String
     external fun setParams(temp: Float, topP: Float)

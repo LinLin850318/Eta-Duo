@@ -9,6 +9,13 @@
 #include <sstream>
 #include "nlohmann/json.hpp"
 
+#ifdef __ANDROID__
+#include <android/log.h>
+#define ST_LOG(...) __android_log_print(ANDROID_LOG_ERROR, "SafetensorsEngine", __VA_ARGS__)
+#else
+#define ST_LOG(...) do { fprintf(stderr, "SafetensorsEngine: "); fprintf(stderr, __VA_ARGS__); fprintf(stderr, "\n"); } while (0)
+#endif
+
 namespace duo {
 
 static std::vector<float> matVec(const float* W, const float* x, int outDim, int inDim) {
@@ -78,19 +85,20 @@ static std::string readFile(const std::string& path) {
 
 bool SafetensorsEngine::load(const std::string& modelPath, const std::string& configPath) {
     valid_ = false;
+    lastError_.clear();
     layers_.clear(); kCache_.clear(); vCache_.clear(); cachePos_ = 0;
     int fd = open(modelPath.c_str(), O_RDONLY);
-    if (fd < 0) return false;
+    if (fd < 0) { lastError_ = "打开模型文件失败（路径不存在或无权限）"; ST_LOG("打开模型文件失败（路径不存在或无权限）：%s", modelPath.c_str()); return false; }
     struct stat st{};
-    if (fstat(fd, &st) != 0) { close(fd); return false; }
+    if (fstat(fd, &st) != 0) { lastError_ = "获取文件信息失败"; ST_LOG("获取文件信息失败：%s", modelPath.c_str()); close(fd); return false; }
     size_t fsize = (size_t)st.st_size;
     void* map = mmap(nullptr, fsize, PROT_READ, MAP_PRIVATE, fd, 0);
-    if (map == MAP_FAILED) { close(fd); return false; }
+    if (map == MAP_FAILED) { lastError_ = "mmap 失败（文件过大或不可读）"; ST_LOG("mmap 失败（文件过大或不可读）：%s", modelPath.c_str()); close(fd); return false; }
     uint8_t* base = (uint8_t*)map;
     uint64_t headerSize = *(uint64_t*)base;
     std::string header((char*)(base + 8), (size_t)headerSize);
     nlohmann::json meta = nlohmann::json::parse(header, nullptr, false);
-    if (meta.is_discarded()) { munmap(map, fsize); close(fd); return false; }
+    if (meta.is_discarded()) { lastError_ = "safetensors 头解析失败（文件损坏或非标准格式）"; ST_LOG("safetensors 头解析失败（文件损坏或非标准格式）：%s", modelPath.c_str()); munmap(map, fsize); close(fd); return false; }
     size_t dataBase = 8 + (size_t)headerSize;
     std::unordered_map<std::string, std::vector<float>> all;
     for (auto& [name, info] : meta.items()) {
@@ -105,7 +113,7 @@ bool SafetensorsEngine::load(const std::string& modelPath, const std::string& co
         if (dtype == "F32") { const float* p = (const float*)td; for (size_t i = 0; i < n; i++) buf[i] = p[i]; }
         else if (dtype == "F16") { const uint16_t* p = (const uint16_t*)td; for (size_t i = 0; i < n; i++) buf[i] = halfToFloat(p[i]); }
         else if (dtype == "BF16") { const uint16_t* p = (const uint16_t*)td; for (size_t i = 0; i < n; i++) buf[i] = bfloatToFloat(p[i]); }
-        else { munmap(map, fsize); close(fd); return false; }  // 不支持的数值类型
+        else { lastError_ = "不支持的数值类型 dtype=" + dtype + "（仅支持 F32/F16/BF16）"; ST_LOG("不支持的数值类型 dtype=%s（仅支持 F32/F16/BF16）", dtype.c_str()); munmap(map, fsize); close(fd); return false; }  // 不支持的数值类型
         all.emplace(name, std::move(buf));
     }
     munmap(map, fsize); close(fd);
@@ -127,7 +135,7 @@ bool SafetensorsEngine::load(const std::string& modelPath, const std::string& co
         }
     }
     nlohmann::json cfgj = nlohmann::json::parse(readFile(cfgPath), nullptr, false);
-    if (cfgj.is_discarded()) return false;
+    if (cfgj.is_discarded()) { lastError_ = "config 解析失败，请确认模型同目录存在 config.json（尝试路径：" + cfgPath + "）"; ST_LOG("config 解析失败，请确认模型同目录存在 config.json（尝试路径：%s）", cfgPath.c_str()); return false; }
     cfg_.hidden_size = cfgj.value("hidden_size", 0);
     cfg_.num_hidden_layers = cfgj.value("num_hidden_layers", cfgj.value("n_layer", 0));
     cfg_.num_attention_heads = cfgj.value("num_attention_heads", 0);
@@ -140,13 +148,13 @@ bool SafetensorsEngine::load(const std::string& modelPath, const std::string& co
 
     // 词表大小从 embed_tokens 形状推导（优先）
     auto it = all.find("model.embed_tokens.weight");
-    if (it == all.end()) return false;
+    if (it == all.end()) { lastError_ = "缺少权重 model.embed_tokens.weight（疑似分卷/不完整模型，或需合并全部分卷）"; ST_LOG("缺少权重 model.embed_tokens.weight（疑似分卷/不完整模型，或需合并全部分卷）"); return false; }
     size_t embedRows = it->second.size() / (size_t)cfg_.hidden_size;
     cfg_.vocab_size = (int)embedRows;
 
     embed_ = std::move(it->second);
     auto lnf = all.find("model.norm.weight");
-    if (lnf == all.end()) return false;
+    if (lnf == all.end()) { lastError_ = "缺少权重 model.norm.weight（疑似分卷/不完整模型）"; ST_LOG("缺少权重 model.norm.weight（疑似分卷/不完整模型）"); return false; }
     ln_f_ = std::move(lnf->second);
     auto lh = all.find("lm_head.weight");
     if (lh != all.end()) { lm_head_ = std::move(lh->second); tieWordEmbeddings_ = false; }
@@ -167,6 +175,10 @@ bool SafetensorsEngine::load(const std::string& modelPath, const std::string& co
         layers_[l].gate_proj = get(p + "mlp.gate_proj.weight");
         layers_[l].up_proj = get(p + "mlp.up_proj.weight");
         layers_[l].down_proj = get(p + "mlp.down_proj.weight");
+        if (layers_[l].in_norm.empty() || layers_[l].q_proj.empty() || layers_[l].k_proj.empty() || layers_[l].v_proj.empty()) {
+            lastError_ = "第 " + std::to_string(l) + " 层注意力权重缺失（疑似分卷或不完整模型，请合并全部 safetensors 分卷）"; ST_LOG("第 %d 层注意力权重缺失（疑似分卷或不完整模型，请合并全部 safetensors 分卷）", l);
+            return false;
+        }
     }
     kCache_.assign(cfg_.num_hidden_layers, {});
     vCache_.assign(cfg_.num_hidden_layers, {});

@@ -40,7 +40,7 @@ Java_io_github_mangi_eta_duo_SafetensorsJni_load(JNIEnv *env, jobject, jstring j
     const char * path = env->GetStringUTFChars(jmodel_path, nullptr);
     bool ok = g_engine.load(path, "");
     env->ReleaseStringUTFChars(jmodel_path, path);
-    if (!ok || !g_engine.valid()) { LOGE("safetensors load failed"); return -1; }
+    if (!ok || !g_engine.valid()) { LOGE("safetensors load failed: %s", g_engine.lastError().c_str()); return -1; }
     LOGI("safetensors loaded: vocab=%d layers=%d heads=%d kv=%d",
          g_engine.config().vocab_size, g_engine.config().num_hidden_layers,
          g_engine.config().num_attention_heads, g_engine.config().num_key_value_heads);
@@ -140,4 +140,10 @@ Java_io_github_mangi_eta_duo_SafetensorsJni_shutdown(JNIEnv *env, jobject thiz) 
     Java_io_github_mangi_eta_duo_SafetensorsJni_unload(env, thiz);
     LOGI("shutdown ok");
     return 0;
+}
+
+extern "C"
+JNIEXPORT jstring JNICALL
+Java_io_github_mangi_eta_duo_SafetensorsJni_lastError(JNIEnv *env, jobject) {
+    return env->NewStringUTF(g_engine.lastError().c_str());
 }

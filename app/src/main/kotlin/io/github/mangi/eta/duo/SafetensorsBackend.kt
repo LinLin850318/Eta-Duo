@@ -19,7 +19,10 @@ object SafetensorsBackend : LocalBackend {
 
     override fun load(modelPath: String): Int {
         val rc = SafetensorsJni.load(modelPath)
-        if (rc != 0) return rc
+        if (rc != 0) {
+            DuoLogger.e("SafetensorsBackend", "safetensors 加载失败：${SafetensorsJni.lastError()}")
+            return rc
+        }
         tokenizer = HfTokenizer.tryLoad(
             File(modelPath).parentFile ?: File("."),
             File(modelPath).nameWithoutExtension,

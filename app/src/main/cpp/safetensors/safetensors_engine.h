@@ -31,6 +31,8 @@ public:
     bool load(const std::string& modelPath, const std::string& configPath);
     bool valid() const { return valid_; }
     const LlamaConfig& config() const { return cfg_; }
+    /** 最近一次 load 失败的人类可读原因（成功为空）。 */
+    const std::string& lastError() const { return lastError_; }
 
     /** 完整前向过 prefix，返回最后一个位置的 logits（长度 = vocab）。用于数值验证。 */
     std::vector<float> logitsAt(const std::vector<int64_t>& prefix);
@@ -50,6 +52,7 @@ public:
 
 private:
     bool valid_ = false;
+    std::string lastError_;
     LlamaConfig cfg_;
     std::vector<float> embed_;                 // [vocab, hidden]
     std::vector<float> ln_f_;                  // [hidden] 最终 norm

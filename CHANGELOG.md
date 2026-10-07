@@ -1,5 +1,14 @@
 # Eta Duo 更新日志
 
+## v0.1.11-beta（versionCode 20）
+
+### 修复
+- **ONNX decoder-only 模型「0 tokens」不回复（核心）**：gpt2 / qwen 等带 `past_key_values` 的增量式（with_past）ONNX 模型，旧后端未实现 KV cache 自回归，前向直接返回空导致「模型根本不回复」。现已在 `OrtBackend` 内自行管理 KV cache（prefill 全前缀一次、后续每步喂 1 token + 历史 KV），覆盖 use_cache=False 与 with_past 两种 ONNX decoder 形态，本地离线对话正常吐字。
+- **safetensors 加载失败无诊断**：引擎 `load()` 各失败点（文件打不开 / 头损坏 / 缺 config / 分卷不完整缺权重等）现在写入人类可读错误串，`SafetensorsJni.lastError()` 暴露给上层，日志与「对话页本地推理失败」提示可显示具体原因（如「缺少权重 model.embed_tokens.weight（疑似分卷/不完整模型）」），便于区分文件不完整还是格式不符。
+
+### 优化
+- **引擎源码独立（私有仓库）**：将自研 safetensors 前向引擎（libsafetensors，C++ 前向 + JNI 桥 + 数值验证）导出至独立私有仓库 **Eta Duo Engine**，与 APP 主仓解耦，便于单独演进与复用。
+
 ## v0.1.10-beta（versionCode 19）
 
 ### 新增
