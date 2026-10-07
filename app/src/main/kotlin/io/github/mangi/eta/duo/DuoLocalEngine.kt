@@ -8,7 +8,7 @@ import io.github.mangi.eta.duo.DuoLogger
  * 按模型格式把请求分派给具体 [LocalBackend] 实现：
  *  - **GGUF** → [LlamaBackend]（llama.cpp，libduogguf 原生库，从源码交叉编译）；
  *  - **ONNX** → [OrtBackend]（ONNX Runtime Mobile，Maven AAR，覆盖全架构原生库）；
- *  - **safetensors** → 暂需先转换为 GGUF/ONNX（端上无免转换即跑的运行时），[supportsFile] 返回 false。
+ *  - **safetensors** → [SafetensorsBackend]（自研 Llama 前向引擎，libsafetensors 原生库，直读 .safetensors 免转换端上即跑）。
  *
  * 对话页只依赖本门面暴露的方法（init/load/prepare/processXxx/generateNextToken/unload/shutdown），
  * 与具体后端解耦；[isAvailable] 在任一后端可用时即为 true，[supportsFile] 用于 UI 判定某文件能否本地运行。
@@ -26,8 +26,12 @@ object DuoLocalEngine {
     var ortAvailable: Boolean = false
         private set
 
+    /** safetensors 后端是否可用（libsafetensors 已成功加载） */
+    var safetensorsAvailable: Boolean = false
+        private set
+
     /** 任一后端可用即为 true */
-    val isAvailable: Boolean get() = ggufAvailable || ortAvailable
+    val isAvailable: Boolean get() = ggufAvailable || ortAvailable || safetensorsAvailable
 
     /** 当前已加载模型所属后端；未加载为 null */
     private var currentBackend: LocalBackend? = null
@@ -47,26 +51,41 @@ object DuoLocalEngine {
             onSuccess = { DuoLogger.i("DuoLocalEngine", "ONNX 推理库（ONNX Runtime）可用"); true },
             onFailure = { DuoLogger.w("DuoLocalEngine", "ONNX 推理库不可用：${it.message}"); false },
         )
-        DuoLogger.i("DuoLocalEngine", "本地推理引擎初始化：gguf=$ggufAvailable, ort=$ortAvailable")
+        // safetensors 后端：加载自研 Llama 前向引擎原生库（失败则不可用，不影响其它后端）
+        safetensorsAvailable = try {
+            System.loadLibrary("safetensors")
+            DuoLogger.i("DuoLocalEngine", "safetensors 原生推理库 libsafetensors 已加载")
+            true
+        } catch (t: Throwable) {
+            DuoLogger.w("DuoLocalEngine", "safetensors 原生库未集成（libsafetensors 缺失）：${t.message}")
+            false
+        }
+        DuoLogger.i("DuoLocalEngine", "本地推理引擎初始化：gguf=$ggufAvailable, ort=$ortAvailable, safetensors=$safetensorsAvailable")
     }
 
     /** 按扩展名判定模型格式 */
     private fun formatOf(modelPath: String): String =
         modelPath.substringAfterLast('.', "").lowercase()
 
-    /** 该文件是否可本地运行（GGUF 需 gguf 后端；ONNX 需 ort 后端；safetensors 暂不支持） */
+    /** 该文件是否可本地运行（GGUF 需 gguf 后端；ONNX 需 ort 后端；safetensors 需 safetensors 后端） */
     fun supportsFile(modelPath: String): Boolean = when (formatOf(modelPath)) {
         "gguf" -> ggufAvailable
         "onnx" -> ortAvailable
+        "safetensors" -> safetensorsAvailable
         else -> false
     }
 
     /** 初始化引擎，nativeLibDir 为 native 库所在目录（通常为应用 lib 路径） */
     fun init(nativeLibDir: String): Int {
-        // 后端各自的全局状态在 load 时惰性建立；此处仅做一次 libduogguf 加载兜底
+        // 后端各自的全局状态在 load 时惰性建立；此处仅做原生库加载兜底
         if (!ggufAvailable) {
             ggufAvailable = try {
                 System.loadLibrary("duogguf"); true
+            } catch (_: Throwable) { false }
+        }
+        if (!safetensorsAvailable) {
+            safetensorsAvailable = try {
+                System.loadLibrary("safetensors"); true
             } catch (_: Throwable) { false }
         }
         return 0
@@ -77,6 +96,7 @@ object DuoLocalEngine {
         val backend = when (formatOf(modelPath)) {
             "gguf" -> LlamaBackend
             "onnx" -> OrtBackend
+            "safetensors" -> SafetensorsBackend
             else -> {
                 DuoLogger.w("DuoLocalEngine", "不支持的本地模型格式：$modelPath")
                 return -1
@@ -108,6 +128,7 @@ object DuoLocalEngine {
     fun shutdown(): Int {
         runCatching { LlamaBackend.shutdown() }
         runCatching { OrtBackend.shutdown() }
+        runCatching { SafetensorsBackend.shutdown() }
         currentBackend = null
         return 0
     }

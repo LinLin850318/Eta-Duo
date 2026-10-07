@@ -24,3 +24,13 @@ add_subdirectory(llama)
 add_library(duogguf SHARED duogguf.cpp)
 target_include_directories(duogguf PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/llama/include)
 target_link_libraries(duogguf llama log)
+
+# Eta Duo 的 safetensors 直跑引擎（自研 Llama 前向，免转换端上即跑）：
+# libsafetensors = 引擎核心 + JNI 桥，链接 Android log。
+add_library(safetensors SHARED
+    safetensors/safetensors_engine.cpp
+    safetensors/safetensors_jni.cpp)
+target_include_directories(safetensors PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/safetensors
+    ${CMAKE_CURRENT_SOURCE_DIR}/3rdparty)
+target_link_libraries(safetensors log)

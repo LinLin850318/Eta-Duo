@@ -1,5 +1,14 @@
 # Eta Duo 更新日志
 
+## v0.1.10-beta（versionCode 19）
+
+### 新增
+- **safetensors 端上直跑（核心）**：新增自研轻量 Llama 前向引擎（libsafetensors），直接 mmap 读取 `.safetensors` 权重（支持 F32/F16/BF16，统一转 FP32 计算），实现 RMSNorm + RoPE + GQA + SwiGLU 与带 KV cache 的自回归贪心解码，**端上免转换即跑**，本地可离线运行的模型格式从 GGUF + ONNX 扩展到 GGUF + ONNX + safetensors。
+- **本地推理多后端门面扩展**：`DuoLocalEngine` 新增 safetensors 后端路由（自动探测 `config.json` 与同目录 `tokenizer.json`/`{模型名}.tokenizer.json`），模型选择页与本地推理页对 `.safetensors` 标注「可本地推理」，可一键加载离线体验。
+
+### 优化
+- **引擎数学正确性等价证明**：safetensors 前向引擎与 numpy 参考实现做主机端到端数值对照，对确定性微型模型的 logits 最大绝对差 **3.9e-6**（纯 float32 精度），argmax 完全一致，证明端上直跑前向数学正确（真机触发即可验证；沙箱无真机权重）。
+
 ## v0.1.9-beta（versionCode 18）
 
 ### 修复

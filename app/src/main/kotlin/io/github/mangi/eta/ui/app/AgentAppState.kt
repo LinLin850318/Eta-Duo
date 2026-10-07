@@ -815,13 +815,13 @@ internal class AgentAppState(
                 io.github.mangi.eta.duo.DuoLogger.w("ModelPicker", "本地模型文件不存在，忽略：$fileName")
                 return
             }
-            // v0.1.8：多后端引擎——按格式诚实校验是否可本地运行（GGUF / ONNX 支持，safetensors 需转换）。
+            // v0.1.10：多后端引擎——按格式诚实校验是否可本地运行（GGUF / ONNX / safetensors 直跑均支持）。
             if (!io.github.mangi.eta.duo.DuoLocalEngine.supportsFile(fileName)) {
                 val fmt = localModel.formatLabel
                 val hint = when {
                     localModel.isGguf -> "GGUF 后端未集成，无法在对话页使用"
                     localModel.isOnnx -> "ONNX 后端未集成，无法在对话页使用"
-                    localModel.isSafetensors -> "Safetensors 端上需先转换为 GGUF/ONNX，暂不可直接运行"
+                    localModel.isSafetensors -> "Safetensors 后端未集成，无法在对话页使用"
                     else -> "该格式暂不支持本地推理"
                 }
                 android.widget.Toast.makeText(
