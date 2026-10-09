@@ -72,20 +72,31 @@ object DuoUpdateCenter {
         p.edit().putStringSet(KEY_DISMISSED, cur).apply()
     }
 
-    /** 启动自动检测：公告只取最新一条；旧公告静默标记已读 */
+    /** 启动自动检测：公告只取最新一条；旧公告静默标记已读。失败时 20s 后自动重试一次。 */
     fun startupCheck(context: Context, scope: CoroutineScope) {
         scope.launch {
             // 错峰 1.5s，避免与冷启动争抢资源
             delay(1500)
             val result = DuoUpdateChecker.check()
-            applyRemoteStatsEndpoint(result)
-            val dismissed = dismissedIds(context)
-            result.announcements.drop(1).forEach {
-                if (it.id !in dismissed) markDismissed(context, it.id)
+            if (result.config == null || result.hasUpdate) {
+                applyRemoteStatsEndpoint(result)
+                val dismissed = dismissedIds(context)
+                result.announcements.drop(1).forEach {
+                    if (it.id !in dismissed) markDismissed(context, it.id)
+                }
+                pendingAnnouncement = result.announcements.firstOrNull()?.takeIf { it.id !in dismissed }
+                pendingUpdate = if (result.hasUpdate) result.config else null
+                lastCheckError = result.error
+            } else {
+                // 配置拉取失败（网络抖动）：延迟重试一次，避免用户收不到更新提示
+                DuoLogger.w("EtaDuoUpdate", "启动更新检测失败，20s 后重试：${result.error}")
+                delay(20_000)
+                val retry = DuoUpdateChecker.check()
+                val dismissed = dismissedIds(context)
+                pendingAnnouncement = retry.announcements.firstOrNull()?.takeIf { it.id !in dismissed }
+                pendingUpdate = if (retry.hasUpdate) retry.config else null
+                lastCheckError = retry.error
             }
-            pendingAnnouncement = result.announcements.firstOrNull()?.takeIf { it.id !in dismissed }
-            pendingUpdate = if (result.hasUpdate) result.config else null
-            lastCheckError = result.error
         }
     }
 

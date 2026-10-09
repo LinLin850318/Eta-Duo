@@ -38,12 +38,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -53,9 +51,124 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+/**
+ * 模型库跨页面共享状态（应用级单例）。
+ *
+ * 之前搜索/文件列表协程挂在 [rememberCoroutineScope] 上，切换页面即取消
+ * （表现为「rememberCoroutineScope left the composition」，搜索无结果且结果丢失），
+ * 返回页面时又重复搜索。现在统一收敛到本单例：
+ * - 搜索/文件列表协程使用应用级作用域，切页不中断、后台完成；
+ * - 结果按「源:关键词」缓存（上限 32 条），返回页面秒显且不重复请求；
+ * - 展开状态与文件列表同样跨页面保留。
+ */
+object ModelHubSearchStore {
+
+    private val searchScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val repo = ModelHubRepository()
+
+    var query by mutableStateOf("")
+    var source by mutableStateOf(ModelHubRepository.ModelSource.HUGGINGFACE)
+    var results by mutableStateOf<List<ModelHubRepository.ModelItem>>(emptyList())
+        private set
+    var loading by mutableStateOf(false)
+        private set
+    var expandedId by mutableStateOf<String?>(null)
+    var files by mutableStateOf<Map<String, List<ModelHubRepository.ModelFile>>>(emptyMap())
+        private set
+
+    /** 结果缓存：key = 源:关键词；仅缓存非空结果（失败不缓存，便于重试） */
+    private val resultCache = object : LinkedHashMap<String, List<ModelHubRepository.ModelItem>>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, List<ModelHubRepository.ModelItem>>): Boolean = size > 32
+    }
+    private var lastSearchKey: String? = null
+    private var searchedOnce = false
+
+    private fun cacheKey(s: ModelHubRepository.ModelSource, q: String) = "${s.name}:${q.trim()}"
+
+    /** 进入页面时调用：已有结果直接显示（缓存命中），否则做首次搜索 */
+    fun ensureInitialSearch() {
+        if (results.isNotEmpty() || loading) return
+        search()
+    }
+
+    fun search(force: Boolean = false) {
+        val key = cacheKey(source, query)
+        if (!force) {
+            resultCache[key]?.let {
+                results = it
+                lastSearchKey = key
+                return
+            }
+            // 同一请求已在路上，避免重复发起
+            if (loading && key == lastSearchKey) return
+        }
+        lastSearchKey = key
+        loading = true
+        searchScope.launch {
+            val found = runCatching { repo.search(source, query, 40) }
+                .onFailure {
+                    if (it is CancellationException) throw it
+                    DuoLogger.e("ModelHub", "搜索失败（${source.label}）：${it.message}")
+                }
+                .getOrDefault(emptyList())
+            if (found.isNotEmpty()) {
+                synchronized(resultCache) { resultCache[key] = found }
+            } else if (!searchedOnce) {
+                DuoLogger.w("ModelHub", "${source.label} 检索无结果或网络不可达")
+            }
+            searchedOnce = true
+            // 请求期间用户可能已切换源/关键词，仅在仍是本次请求时回填
+            if (cacheKey(source, query) == key) {
+                results = found
+                loading = false
+            }
+        }
+    }
+
+    /** 展开条目并按需加载文件列表（结果缓存，切页后返回仍在） */
+    fun toggleExpand(item: ModelHubRepository.ModelItem) {
+        expandedId = if (expandedId == item.repoId) null else item.repoId
+        val id = item.repoId
+        if (expandedId != null && files[id] == null && source.downloadable) {
+            val currentSource = source
+            searchScope.launch {
+                val list = runCatching { repo.listFiles(currentSource, id) }
+                    .onFailure {
+                        if (it is CancellationException) throw it
+                        DuoLogger.e("ModelHub", "文件列表失败：${it.message}")
+                    }
+                    .getOrDefault(emptyList())
+                files = files + (id to list)
+            }
+        }
+    }
+
+    /** 解析下载直链（应用级作用域，切页不中断回调） */
+    fun resolveUrl(fileName: String, onReady: (String) -> Unit) {
+        val currentSource = source
+        val id = expandedId ?: return
+        searchScope.launch {
+            val url = runCatching { repo.resolveUrl(currentSource, id, fileName) }
+                .onFailure {
+                    if (it is CancellationException) throw it
+                    DuoLogger.e("ModelHub", "解析直链失败：${it.message}")
+                }
+                .getOrNull()
+            if (url != null) onReady(url)
+        }
+    }
+
+    /** 墨云分卷直链解析 */
+    fun moyunChunkUrls(item: ModelHubRepository.ModelItem): List<String> =
+        runCatching { repo.moyunChunkUrls(item) }.getOrDefault(emptyList())
+}
 
 /**
  * Eta Duo · 多源开源模型下载屏幕（v0.0.2）。
@@ -70,15 +183,16 @@ import kotlinx.coroutines.withContext
 fun ModelHubScreen() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val repo = remember { ModelHubRepository() }
     val manager = remember { DuoAppHolder.duoDownloadManager ?: ModelDownloadManager(context) }
-    var query by rememberSaveable { mutableStateOf("") }
-    var source by rememberSaveable { mutableStateOf(ModelHubRepository.ModelSource.HUGGINGFACE) }
-    var results by remember { mutableStateOf<List<ModelHubRepository.ModelItem>>(emptyList()) }
-    var loading by remember { mutableStateOf(false) }
-    var expandedId by remember { mutableStateOf<String?>(null) }
-    var files by remember { mutableStateOf<Map<String, List<ModelHubRepository.ModelFile>>>(emptyMap()) }
-    val tasks by manager.tasks.collectAsState()
+    // 搜索/结果/展开状态收敛到应用级单例：切页不丢失、搜索不被取消、缓存秒显
+    val query = ModelHubSearchStore.query
+    val source = ModelHubSearchStore.source
+    val results = ModelHubSearchStore.results
+    val loading = ModelHubSearchStore.loading
+    val expandedId = ModelHubSearchStore.expandedId
+    val files = ModelHubSearchStore.files
+    var tasks by remember { mutableStateOf<Map<String, ModelDownloadManager.DownloadTask>>(emptyMap()) }
+    LaunchedEffect(Unit) { manager.tasks.collect { tasks = it } }
 
     // ---- 本地模型库（公共 Download/EtaDuo/models + 旧私有目录）：右上角入口 + 已下载对号 ----
     var showLocalModels by remember { mutableStateOf(false) }
@@ -95,19 +209,7 @@ fun ModelHubScreen() {
         localModels = models
     }
 
-    fun search() {
-        scope.launch {
-            loading = true
-            expandedId = null
-            results = runCatching { repo.search(source, query, 40) }
-                .onFailure { DuoLogger.e("ModelHub", "搜索失败（${source.label}）：${it.message}") }
-                .getOrDefault(emptyList())
-            if (results.isEmpty()) DuoLogger.w("ModelHub", "${source.label} 检索无结果或网络不可达")
-            loading = false
-        }
-    }
-
-    LaunchedEffect(Unit) { search() }
+    ModelHubSearchStore.ensureInitialSearch()
 
     Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         Column(modifier = Modifier.fillMaxSize()) {
@@ -145,8 +247,9 @@ fun ModelHubScreen() {
                             )
                             .clickable {
                                 if (source != s) {
-                                    source = s
-                                    search()
+                                    ModelHubSearchStore.source = s
+                                    ModelHubSearchStore.expandedId = null
+                                    ModelHubSearchStore.search()
                                 }
                             }
                             .padding(horizontal = 14.dp, vertical = 8.dp),
@@ -163,8 +266,8 @@ fun ModelHubScreen() {
             ) {
                 Icon(Icons.Rounded.Search, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
                 BasicTextField(
-                    value = query,
-                    onValueChange = { query = it },
+                    value = ModelHubSearchStore.query,
+                    onValueChange = { ModelHubSearchStore.query = it },
                     singleLine = true,
                     textStyle = TextStyle(color = MaterialTheme.colorScheme.onSurface),
                     modifier = Modifier.weight(1f).padding(horizontal = 12.dp),
@@ -174,12 +277,12 @@ fun ModelHubScreen() {
                         inner()
                     },
                 )
-                if (query.isNotEmpty()) {
-                    IconButton(onClick = { query = ""; search() }) {
+                if (ModelHubSearchStore.query.isNotEmpty()) {
+                    IconButton(onClick = { ModelHubSearchStore.query = ""; ModelHubSearchStore.search() }) {
                         Icon(Icons.Rounded.Close, "清除", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
-                IconButton(onClick = { search() }) {
+                IconButton(onClick = { ModelHubSearchStore.search() }) {
                     Icon(Icons.Rounded.Search, "搜索", tint = MaterialTheme.colorScheme.primary)
                 }
             }
@@ -188,7 +291,7 @@ fun ModelHubScreen() {
             }
             // 墨云分卷模型：解析分卷直链 → 顺序下载合并为单文件（含分词器）
             val onDownloadChunks: (ModelHubRepository.ModelItem) -> Unit = { item ->
-                val chunkUrls = runCatching { repo.moyunChunkUrls(item) }.getOrDefault(emptyList())
+                val chunkUrls = ModelHubSearchStore.moyunChunkUrls(item)
                 if (chunkUrls.isNotEmpty()) {
                     val mergedName = moyunMergedName(item)
                     manager.enqueueChunks(taskKey(item.repoId, mergedName), chunkUrls, mergedName, item.tokenizerUrl)
@@ -217,19 +320,7 @@ fun ModelHubScreen() {
                         files = files[item.repoId].orEmpty(),
                         downloadingTasks = tasks,
                         downloadedNames = downloadedNames,
-                        onToggle = {
-                            val newId = if (expandedId == item.repoId) null else item.repoId
-                            expandedId = newId
-                            if (newId != null && files[newId] == null && source.downloadable) {
-                                scope.launch {
-                                    files = files + (
-                                        newId to runCatching { repo.listFiles(source, newId) }
-                                            .onFailure { DuoLogger.e("ModelHub", "文件列表失败：${it.message}") }
-                                            .getOrDefault(emptyList())
-                                        )
-                                }
-                            }
-                        },
+                        onToggle = { ModelHubSearchStore.toggleExpand(item) },
                         onDownload = { path, url ->
                             manager.enqueue(taskKey(item.repoId, path), url, path.substringAfterLast('/'))
                             DuoLogger.i("ModelHub", "开始下载：${item.repoId} / ${path.substringAfterLast('/')}（${source.label}）")
@@ -237,12 +328,7 @@ fun ModelHubScreen() {
                             runCatching { context.startForegroundService(Intent(context, ModelDownloadService::class.java)) }
                         },
                         onResolveUrl = { fileName, onReady ->
-                            scope.launch {
-                                val url = runCatching { repo.resolveUrl(source, item.repoId, fileName) }
-                                    .onFailure { DuoLogger.e("ModelHub", "解析直链失败：${it.message}") }
-                                    .getOrNull()
-                                if (url != null) onReady(url)
-                            }
+                            ModelHubSearchStore.resolveUrl(fileName, onReady)
                         },
                         onDownloadChunks = onDownloadChunks,
                     )

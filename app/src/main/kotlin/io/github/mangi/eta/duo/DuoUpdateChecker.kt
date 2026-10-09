@@ -1,7 +1,6 @@
 package io.github.mangi.eta.duo
 
 import android.util.Base64
-import android.util.Log
 import io.github.mangi.eta.BuildConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -28,6 +27,8 @@ import java.net.URL
 object DuoUpdateChecker {
 
     private const val TAG = "EtaDuoUpdate"
+
+    /** 日志统一走 DuoLogger（应用内日志页可采集），避免 android.util.Log 在导出日志中不可见导致排障盲区 */
 
     // 优先走 Gitee API contents 接口（实时、不经 raw CDN 缓存，避免读到陈旧版本号），
     // 失败时兜底回退到 raw 静态地址。
@@ -94,7 +95,7 @@ object DuoUpdateChecker {
             if (raw != null) config = parseConfig(raw) else throw IllegalStateException("配置内容为空")
         }.onFailure {
             configError = it.message
-            Log.w(TAG, "版本配置拉取失败", it)
+            DuoLogger.w(TAG, "版本配置拉取失败：${it.message}")
         }
 
         // 2. 公告
@@ -116,10 +117,10 @@ object DuoUpdateChecker {
                     )
                 }
             }
-        }.onFailure { Log.w(TAG, "公告拉取失败（非致命）", it) }
+        }.onFailure { DuoLogger.w(TAG, "公告拉取失败（非致命）：${it.message}") }
 
         val hasUpdate = config != null && config!!.versionCode > BuildConfig.VERSION_CODE
-        Log.i(TAG, "更新检测: 远程=${config?.versionName}(${config?.versionCode}) 本地=${BuildConfig.VERSION_NAME}(${BuildConfig.VERSION_CODE}) 公告=${announcements.size}条 有更新=$hasUpdate")
+        DuoLogger.i(TAG, "更新检测: 远程=${config?.versionName}(${config?.versionCode}) 本地=${BuildConfig.VERSION_NAME}(${BuildConfig.VERSION_CODE}) 公告=${announcements.size}条 有更新=$hasUpdate")
 
         UpdateResult(hasUpdate = hasUpdate, config = config, announcements = announcements, error = configError)
     }
