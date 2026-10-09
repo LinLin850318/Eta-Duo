@@ -1,5 +1,12 @@
 # Eta Duo 更新日志
 
+## v0.1.12-beta（versionCode 21）
+
+### 修复
+- **ONNX 模型不回复（use_cache_branch 缺失）**：gpt2 等 optimum 导出的 decoder 模型图内含 `optimum::if` 条件节点，要求输入 `use_cache_branch` 布尔量。后端此前未喂该输入，导致 `Missing Input: use_cache_branch` 报错、0 tokens。现已自动探测并每步喂入（false=全前缀重编码 / true=KV cache 分支），含 `past_key_values` 的增量式 ONNX 也能正常吐字。
+- **safetensors 加载失败路径错误（`.jsons` 派生 bug）**：config 路径推导把 12 字符的 `.safetensors` 只替换 11 字符，残留末尾 `s` 生成 `model-xxx.jsons` 这类错误路径。已修正为替换 12 字符；并新增**分卷模型早期报错**——对 `model-XX-of-YY.safetensors` 在加载前明确提示「需先合并为单文件 + 同目录 config.json」，避免误以为是通用加载失败。
+- **统计上报日志刷屏**：设备统计为可选能力（离线/不可达时本就忽略），但其「地址不可达/降级重发/HTTP 失败」每次启动按候选地址反复打 W 级日志。已将单次尝试类日志降级为调试级，仅保留一条汇总，不再污染主日志。
+
 ## v0.1.11-beta（versionCode 20）
 
 ### 修复

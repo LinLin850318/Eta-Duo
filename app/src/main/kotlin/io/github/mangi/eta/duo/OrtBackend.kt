@@ -41,6 +41,8 @@ object OrtBackend : LocalBackend {
 
     /** 是否为带 past_key_values 的增量式（with_past）decoder 模型 */
     private var requiresPast: Boolean = false
+    /** optimum 导出模型的 `use_cache_branch` 布尔输入名（存在则需每步显式喂入：false=全前缀重编码，true=走 KV cache 分支） */
+    private var useCacheBranchName: String? = null
     /** with_past 模型解析出的层数与 KV 头维度（用于构造空 past 张量） */
     private var numLayers: Int = 0
     private var kvHeads: Int = 0
@@ -125,6 +127,14 @@ object OrtBackend : LocalBackend {
             requiresPast = inputs.keys.any { it.startsWith("past_key_values") || "past_key" in it }
             if (logitsName == null) { mode = Mode.UNKNOWN; return }
 
+            // optimum 导出的 decoder 图带 use_cache_branch 条件节点，必须每步显式喂入布尔值
+            useCacheBranchName = inputs.entries.firstOrNull {
+                (it.value.info as? TensorInfo)?.type == OnnxJavaType.BOOL && "use_cache_branch" in it.key
+            }?.key
+            if (useCacheBranchName != null) {
+                DuoLogger.i("OrtBackend", "检测到 use_cache_branch 输入，将自动喂入（false=全前缀重编码 / true=KV cache 分支）")
+            }
+
             if (requiresPast) parsePastPresent(inputs, outputs)
         }
     }
@@ -141,7 +151,7 @@ object OrtBackend : LocalBackend {
             .sortedBy { layerOf(it) }
 
         if (keyIn.isEmpty() || keyOut.isEmpty() || keyIn.size != keyOut.size) {
-            DuoLogger.e("OrtBackend", "with_past 模型 past/present 张量解析异常（keyIn=${keyIn.size}, keyOut=${keyOut.size}），回退报错")
+            DuoLogger.d("OrtBackend", "past/present 不符合增量式 KV cache 约定（keyIn=${keyIn.size}, keyOut=${keyOut.size}），回退到全前缀重编码（若存在 use_cache_branch 将自动喂 false）")
             requiresPast = false
             return
         }
@@ -277,6 +287,9 @@ object OrtBackend : LocalBackend {
                 val posArr = LongArray(ids.size) { it.toLong() }
                 inputs[posIdsName!!] = OnnxTensor.createTensor(envL, LongBuffer.wrap(posArr), longArrayOf(1, ids.size.toLong()))
             }
+            if (useCacheBranchName != null) {
+                inputs[useCacheBranchName!!] = boolScalar(false)  // 全前缀重编码：关闭 KV cache 分支
+            }
             val result = s.run(inputs)
             val f = result[logitsName ?: return null].orElse(null) as? OnnxTensor ?: return null
             val fb = f.floatBuffer
@@ -327,6 +340,9 @@ object OrtBackend : LocalBackend {
                     inputs[pastValueIn[i]] = (v ?: emptyPast().also { alloc += it })
                 }
             }
+            if (useCacheBranchName != null) {
+                inputs[useCacheBranchName!!] = boolScalar(pastK != null)  // 首步 false（无缓存），后续 true（走缓存分支）
+            }
             val result = s.run(inputs)
             // 读 logits（形状 [1, seq, vocab] 展平）
             val f = result[logitsName ?: return null.also { result.close() }].orElse(null) as? OnnxTensor ?: return null.also { result.close() }
@@ -344,6 +360,14 @@ object OrtBackend : LocalBackend {
         } finally {
             alloc.forEach { runCatching { it.close() } }
         }
+    }
+
+    /** 构造 BOOL 标量张量（用于 optimum 的 use_cache_branch 输入）：shape=[1]，false→关闭 KV cache 分支 */
+    private fun boolScalar(value: Boolean): OnnxTensor {
+        val bb = java.nio.ByteBuffer.allocateDirect(1).apply {
+            put((if (value) 1 else 0).toByte()); flip()
+        }
+        return OnnxTensor.createTensor(env, bb, longArrayOf(1), OnnxJavaType.BOOL)
     }
 
     /** 构造空 KV 张量（首步 past，seq 维 = 0）：形状 [1, kvHeads, 0, headDim] */

@@ -89,6 +89,18 @@ bool SafetensorsEngine::load(const std::string& modelPath, const std::string& co
     layers_.clear(); kCache_.clear(); vCache_.clear(); cachePos_ = 0;
     int fd = open(modelPath.c_str(), O_RDONLY);
     if (fd < 0) { lastError_ = "打开模型文件失败（路径不存在或无权限）"; ST_LOG("打开模型文件失败（路径不存在或无权限）：%s", modelPath.c_str()); return false; }
+
+    // 分卷模型（HF 命名 model-XX-of-YY.safetensors）需先合并为单文件再加载
+    {
+        std::string base = modelPath;
+        auto bs = base.find_last_of("/\\");
+        if (bs != std::string::npos) base = base.substr(bs + 1);
+        if (base.rfind("model-", 0) == 0 && base.find("-of-") != std::string::npos && base.find(".safetensors") != std::string::npos) {
+            lastError_ = "这是一个分卷模型（" + base + "）。safetensors 端上直跑需要「单个完整文件」：请先用合并工具/脚本把所有分卷拼接为单一的 .safetensors，并在同目录放置 config.json 后重试；直接加载某一卷会因权重分散在其它卷而失败。";
+            ST_LOG("分卷模型被直接加载（需先合并）：%s", modelPath.c_str());
+            return false;
+        }
+    }
     struct stat st{};
     if (fstat(fd, &st) != 0) { lastError_ = "获取文件信息失败"; ST_LOG("获取文件信息失败：%s", modelPath.c_str()); close(fd); return false; }
     size_t fsize = (size_t)st.st_size;
@@ -130,7 +142,7 @@ bool SafetensorsEngine::load(const std::string& modelPath, const std::string& co
         else {
             cfgPath = modelPath;
             auto p = cfgPath.find(".safetensors");
-            if (p != std::string::npos) cfgPath.replace(p, 11, ".json");
+            if (p != std::string::npos) cfgPath.replace(p, 12, ".json");  // ".safetensors" 长度 12，残留末尾 's' 会误生成 .jsons
             else cfgPath = cfgPath + ".json";
         }
     }

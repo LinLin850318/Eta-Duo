@@ -100,7 +100,7 @@ object DuoDeviceStats {
                 val ok = postWithDowngrade(candidate, body)
                 if (ok) return@withContext
             }
-            DuoLogger.w(TAG, "所有统计端点上报失败（可能离线或地址不可达）")
+            DuoLogger.d(TAG, "所有统计端点上报失败（统计为可选能力，离线/不可达时忽略）")
         }
     }
 
@@ -113,7 +113,7 @@ object DuoDeviceStats {
         if (post(candidate, DEFAULT_COLLECT_PATH, body)) return true
         // 主口失败：404 说明服务端版本旧没有新口，同地址换纯写口重发一次（仅一次）
         if (!candidate.customFullUrl) {
-            DuoLogger.w(TAG, "统计主口不可达，同地址降级重发：base=${candidate.base} fallback=$FALLBACK_COLLECT_PATH")
+            DuoLogger.d(TAG, "统计主口不可达，同地址降级重发：base=${candidate.base} fallback=$FALLBACK_COLLECT_PATH")
             if (post(candidate, FALLBACK_COLLECT_PATH, body)) return true
         }
         return false
@@ -129,12 +129,12 @@ object DuoDeviceStats {
                 if (resp.isSuccessful) {
                     DuoLogger.i(TAG, "统计上报成功 -> $url | body=${respBody.take(120)}")
                 } else {
-                    DuoLogger.w(TAG, "统计上报失败 HTTP ${resp.code} -> $url | body=${respBody.take(120)}")
+                    DuoLogger.d(TAG, "统计上报失败 HTTP ${resp.code} -> $url | body=${respBody.take(120)}")
                 }
                 resp.isSuccessful
             }
         }.onFailure {
-            DuoLogger.w(TAG, "统计地址不可达：$url | cause=${it.javaClass.simpleName}: ${it.message}")
+            DuoLogger.d(TAG, "统计地址不可达：$url | cause=${it.javaClass.simpleName}: ${it.message}")
         }.getOrDefault(false)
     }
 
