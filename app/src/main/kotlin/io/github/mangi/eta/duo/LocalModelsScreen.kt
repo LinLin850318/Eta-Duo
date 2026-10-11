@@ -77,9 +77,10 @@ fun LocalModelsScreen() {
     /** 取模型扩展名（小写，不含点） */
     fun modelExt(name: String): String = name.substringAfterLast('.', "").lowercase()
 
-    // SAF 多选导入：GGUF 没有标准 MIME，用 */* 让用户选择，再按扩展名过滤。
-    // v0.1.5：导入的模型优先写入公共目录（Download/EtaDuo/models，文件管理器可见），
-    // 失败回退为旧私有目录，绝不丢文件。
+    // SAF 多选导入：用 */* 让用户从任意位置（下载/文件管理器等）选择，按扩展名过滤。
+    // v0.1.16：放开全格式——接受 GGUF / ONNX / safetensors 等模型文件，以及同目录的
+    // config.json / tokenizer.json 等伴随文件（多选后统一落公共目录，使 safetensors 端上直跑可找到 config）。
+    // 导入失败回退为旧私有目录，绝不丢文件。
     val importLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenMultipleDocuments(),
     ) { uris ->
@@ -93,9 +94,15 @@ fun LocalModelsScreen() {
                         uri.lastPathSegment?.substringAfterLast('/')?.let { Uri.decode(it) }
                     }.getOrNull()
                     val baseName = rawName?.substringBefore('?')?.substringAfterLast('/')?.trim()
-                    val name = if (baseName.isNullOrBlank()) "imported_$imported.gguf" else baseName
-                    if (!name.lowercase().endsWith(".gguf")) {
+                    val name = if (baseName.isNullOrBlank()) "imported_$imported" else baseName
+                    val lower = name.lowercase()
+                    val isModel = lower.endsWith(".gguf") || lower.endsWith(".onnx") ||
+                        lower.endsWith(".safetensors") || lower.endsWith(".pt") ||
+                        lower.endsWith(".bin") || lower.endsWith(".pth") || lower.endsWith(".ckpt")
+                    val isCompanion = lower.endsWith(".json")
+                    if (!isModel && !isCompanion) {
                         skipped++
+                        DuoLogger.w("LocalModels", "跳过非模型文件：$name")
                         return@forEach
                     }
                     try {
@@ -210,7 +217,7 @@ fun LocalModelsScreen() {
             EtaCard(modifier = Modifier.fillMaxWidth()) {
                 Text(
                     text = "暂无本地模型（已扫描公共目录 ${DuoModelStore.RELATIVE_DIR} 与历史私有目录）。" +
-                        "可前往「模型」页下载 GGUF 格式模型，或在「模型」页右上角查看本地库。",
+                        "可前往「模型」页下载，或点右上角「导入模型」从本机任意位置选择 GGUF / ONNX / safetensors 等模型（含 config.json / tokenizer.json 伴随文件一并导入）。",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
                     modifier = Modifier.padding(16.dp),
@@ -334,16 +341,6 @@ fun LocalModelsScreen() {
                         return@TextButton
                     }
                     if (prompt.isEmpty() || model == null || isGenerating) return@TextButton
-                    if (!io.github.mangi.eta.duo.DuoLocalEngine.supportsFile(model.fileName)) {
-                        val fmt = model.formatLabel
-                        errorMsg = when {
-                            model.isGguf -> "GGUF 后端未集成，无法加载；请在后续版本体验。"
-                            model.isOnnx -> "ONNX 后端未集成，无法加载；请在后续版本体验。"
-                            model.isSafetensors -> "Safetensors 端上需先转换为 GGUF/ONNX，暂不可直接运行。"
-                            else -> "当前引擎暂不支持 $fmt 格式，无法加载。"
-                        }
-                        return@TextButton
-                    }
                     errorMsg = null
                     response = ""
                     isGenerating = true
@@ -355,6 +352,18 @@ fun LocalModelsScreen() {
                             // v0.1.5：公共库/私有目录统一解析为可读路径（必要时拷贝到 cache），再交给引擎
                             val resolved = DuoModelStore.resolveReadableFile(context, model)
                                 ?: throw RuntimeException("模型文件不可读：${model.fileName}")
+                            // v0.1.16：内容嗅探真实格式（导入的非常规扩展名也能正确路由）
+                            if (!io.github.mangi.eta.duo.DuoLocalEngine.supportsFile(resolved.absolutePath)) {
+                                val fmt = model.formatExt.uppercase().ifBlank { "未知" }
+                                throw RuntimeException(
+                                    when {
+                                        model.isGguf -> "GGUF 后端未集成，无法加载；请在后续版本体验。"
+                                        model.isOnnx -> "ONNX 后端未集成，无法加载；请在后续版本体验。"
+                                        model.isSafetensors -> "Safetensors 端上直跑引擎未集成，无法加载；请在后续版本体验。"
+                                        else -> "当前引擎暂不支持 $fmt 格式，无法加载。"
+                                    }
+                                )
+                            }
                             if (DuoLocalEngine.load(resolved.absolutePath) != 0) throw RuntimeException("模型加载失败")
                             DuoLocalEngine.setParams(temperature, topP)
                             if (DuoLocalEngine.prepare() != 0) throw RuntimeException("上下文准备失败")

@@ -1,6 +1,18 @@
 # Eta Duo 更新日志
 
-## v0.1.15-beta（versionCode 24）
+## v0.1.16-beta（versionCode 25）
+
+### 新增（模型覆盖 + 本地导入）
+- **safetensors 引擎支持多架构（自研 C++ 前向，端上免转换直跑）**：按 `config.json` 的 `architectures` / `model_type` 自动识别架构，新增 **GPT-2 系列**（习得位置嵌入 wpe + LayerNorm + `c_attn` QKV 拼接 + GELU MLP，覆盖 GPT-2 / GPT-Neo / GPT-J），与原有 **Llama 系列**（RoPE + RMSNorm + GQA + SwiGLU，覆盖 Llama / Qwen2 / Qwen1.5 / Mistral / Gemma / Gemma2 / Phi / Phi-3 / StableLM 等）并存；新增 **Gemma 每头 q/k 归一化**（q_norm/k_norm，存在则自动启用）。张量名灵活匹配 `model.layers.N` / `transformer.h.N` / `h.N` / `gpt_neox.layers.N` 等多种前缀，小众命名也能加载。
+- **本地导入放开全格式**：「本地推理」页右上角「导入模型」从仅 GGUF 扩展为可接受 **GGUF / ONNX / safetensors** 任意模型文件，并支持连同 **config.json / tokenizer.json / tokenizer_config.json** 等伴随文件一并多选导入（统一落公共目录 `Download/EtaDuo/models`，使 safetensors 端上直跑能找到 config）。从本机任意位置（下载、文件管理器等）选好的模型即可在 APP 内离线使用。
+- **按内容嗅探真实格式**：导入文件扩展名不规范时，`DuoLocalEngine` 读文件魔数判定（GGUF 头 `GGUF`、safetensors 头 JSON），正确路由到对应后端，不再因改名/无扩展名而误判。
+
+### 修复
+- 修正「本地推理」页陈旧的报错文案（safetensors 早已支持端上直跑，不再提示「需转换为 GGUF/ONNX」）。
+- 模型库识别扩展名纳入 `.pt` / `.pth` / `.ckpt`（PyTorch 等暂不可端上直跑的格式会如实标注“引擎暂不支持”，不误导）。
+
+### 说明（能力边界）
+- 端上自研引擎聚焦 **causal-LM（自回归对话）** 类架构；BERT（编码器）、T5（编解码）、Whisper、视觉/多模态等非自回归模型暂不支持（属引擎设计边界，非缺陷）。GGUF 经 llama.cpp、ONNX 经 ONNX Runtime 已覆盖其余绝大多数架构。
 
 ### 修复
 - **HF / ModelScope 的 ONNX 模型下载缺分词器（覆盖面补全）**：上一版仅对 safetensors/gguf 顺带拉取 config/tokenizer，漏掉了同样需要同目录 `tokenizer.json` 的 ONNX 模型——这是「大多数模型已加载但不回复」的系统性根因。现对 HF/ModelScope 的 `.onnx` 也自动拉取 `tokenizer.json` / `tokenizer_config.json` / `config.json`，端上直跑即正确分词、正常回复（best-effort，失败不阻断主模型）。

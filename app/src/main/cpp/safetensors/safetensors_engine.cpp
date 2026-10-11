@@ -10,6 +10,7 @@
 #include <fstream>
 #include <sstream>
 #include <algorithm>
+#include <cctype>
 #include "nlohmann/json.hpp"
 
 #ifdef __ANDROID__
@@ -68,7 +69,41 @@ std::vector<float> SafetensorsEngine::rmsnorm(const float* x, const float* w, in
     return y;
 }
 
+std::vector<float> SafetensorsEngine::layernorm(const float* x, const float* w, int n) const {
+    float mean = 0.f;
+    for (int i = 0; i < n; i++) mean += x[i];
+    mean /= n;
+    float var = 0.f;
+    for (int i = 0; i < n; i++) { float d = x[i] - mean; var += d * d; }
+    var /= n;
+    float inv = 1.0f / std::sqrt(var + cfg_.rms_norm_eps);
+    std::vector<float> y(n);
+    for (int i = 0; i < n; i++) y[i] = (x[i] - mean) * inv * w[i];
+    return y;
+}
+
+std::vector<float> SafetensorsEngine::norm(const float* x, const float* w, int n) const {
+    return cfg_.normKind == 1 ? layernorm(x, w, n) : rmsnorm(x, w, n);
+}
+
+float SafetensorsEngine::gelu(float x) {
+    // GPT-2 采用的 GELU 近似（tanh 形式）
+    return 0.5f * x * (1.0f + std::tanh(0.7978845608f * (x + 0.044715f * x * x * x)));
+}
+
+void SafetensorsEngine::applyHeadRms(float* vec, int nHeads, int hd, const float* w) {
+    if (w == nullptr || hd <= 0) return;
+    for (int hh = 0; hh < nHeads; hh++) {
+        float* base = vec + (size_t)hh * hd;
+        float ss = 0.f;
+        for (int i = 0; i < hd; i++) ss += base[i] * base[i];
+        float inv = 1.0f / std::sqrt(ss / hd + 1e-6f);  // Gemma q/k norm eps≈1e-6
+        for (int i = 0; i < hd; i++) base[i] = base[i] * inv * w[i];
+    }
+}
+
 void SafetensorsEngine::rope(float* vec, int headDim, int pos) const {
+    // 仅 Llama 系列使用（GPT-2 走习得位置嵌入，不调用本函数）
     std::vector<float> tmp(vec, vec + headDim);
     int half = headDim / 2;
     float theta = cfg_.rope_theta;
@@ -174,11 +209,27 @@ static bool stLoadShardTensors(const std::string& path,
     return true;
 }
 
+/** 取第一个命中的张量（多命名候选回退）。 */
+static std::vector<float> findW(const std::unordered_map<std::string, std::vector<float>>& all,
+                                const std::vector<std::string>& names) {
+    for (auto& n : names) {
+        auto it = all.find(n);
+        if (it != all.end() && !it->second.empty()) return it->second;
+    }
+    return {};
+}
+
+static std::string toLower(const std::string& s) {
+    std::string o; o.reserve(s.size());
+    for (char c : s) o.push_back((char)std::tolower((unsigned char)c));
+    return o;
+}
 
 bool SafetensorsEngine::load(const std::string& modelPath, const std::string& configPath) {
     valid_ = false;
     lastError_.clear();
     layers_.clear(); kCache_.clear(); vCache_.clear(); cachePos_ = 0;
+    wpe_.clear();
 
     // 分卷模型（HF 命名 model-XX-of-YY.safetensors）：扫描同目录全部分卷，逐卷 mmap 合并张量，
     // 端上免手动合并即加载；若同目录缺失兄弟分卷则报错提示。
@@ -214,14 +265,13 @@ bool SafetensorsEngine::load(const std::string& modelPath, const std::string& co
         std::ifstream probe(candidate);
         if (probe.good()) cfgPath = candidate;
         else {
-            // 依次尝试 model.json（部分模型以 model.* 命名）> <模型名>.json
             std::vector<std::string> alts = { dir + "model.json" };
             std::string derived = modelPath;
             auto p = derived.find(".safetensors");
             if (p != std::string::npos) derived.replace(p, 12, ".json");  // ".safetensors" 长 12
             else derived = derived + ".json";
             alts.push_back(derived);
-            cfgPath = dir + "config.json";  // 默认回退（即便不存在，下方解析会给出明确报错路径）
+            cfgPath = dir + "config.json";
             for (auto& c : alts) {
                 std::ifstream pr(c);
                 if (pr.good()) { cfgPath = c; break; }
@@ -229,55 +279,149 @@ bool SafetensorsEngine::load(const std::string& modelPath, const std::string& co
         }
     }
     nlohmann::json cfgj = nlohmann::json::parse(readFile(cfgPath), nullptr, false);
-    if (cfgj.is_discarded()) { lastError_ = "config 解析失败，请确认模型同目录存在 config.json（尝试路径：" + cfgPath + "）"; ST_LOG("config 解析失败，请确认模型同目录存在 config.json（尝试路径：%s）", cfgPath.c_str()); return false; }
+    if (cfgj.is_discarded()) { lastError_ = "config 解析失败，请确认模型同目录存在 config.json（尝试路径：" + cfgPath + "）"; ST_LOG("%s", lastError_.c_str()); return false; }
+
+    // ── 架构识别 ──
+    std::string archStr;
+    if (cfgj.contains("architectures") && cfgj["architectures"].is_array() && cfgj["architectures"].size() > 0) {
+        archStr = cfgj["architectures"][0].get<std::string>();
+    } else {
+        archStr = cfgj.value("model_type", std::string());
+    }
+    std::string a = toLower(archStr);
+    bool isGpt2 = a.find("gpt2") != std::string::npos || a.find("gpt-neo") != std::string::npos ||
+                  a.find("gpt_neo") != std::string::npos || a.find("gptj") != std::string::npos ||
+                  a.find("gpt_neox") != std::string::npos || a.find("gptneo") != std::string::npos ||
+                  a.find("neox") != std::string::npos;
+    cfg_.arch = isGpt2 ? 1 : 0;
+    cfg_.normKind = isGpt2 ? 1 : 0;
+    cfg_.mlpKind = isGpt2 ? 1 : 0;
+    ST_LOG("架构识别：architectures=%s -> %s", archStr.c_str(), isGpt2 ? "GPT-2 系列" : "Llama 系列");
+
     cfg_.hidden_size = cfgj.value("hidden_size", 0);
     cfg_.num_hidden_layers = cfgj.value("num_hidden_layers", cfgj.value("n_layer", 0));
     cfg_.num_attention_heads = cfgj.value("num_attention_heads", 0);
     cfg_.num_key_value_heads = cfgj.value("num_key_value_heads", cfg_.num_attention_heads);
-    cfg_.intermediate_size = cfgj.value("intermediate_size", 0);
+    // GPT-2 系列 norm eps 用 layer_norm_epsilon；Llama 用 rms_norm_eps
     cfg_.rms_norm_eps = cfgj.value("rms_norm_eps", 1e-5f);
+    if (cfgj.contains("layer_norm_epsilon")) cfg_.rms_norm_eps = cfgj["layer_norm_epsilon"].get<float>();
     cfg_.rope_theta = cfgj.value("rope_theta", 10000.0f);
     cfg_.head_dim = cfg_.hidden_size / (cfg_.num_attention_heads > 0 ? cfg_.num_attention_heads : 1);
+    if (cfgj.contains("head_dim")) cfg_.head_dim = cfgj["head_dim"].get<int>();
+    cfg_.intermediate_size = cfgj.value("intermediate_size", 0);
+    if (cfg_.intermediate_size == 0) {
+        int nInner = cfgj.value("n_inner", 0);
+        cfg_.intermediate_size = nInner > 0 ? nInner : cfg_.hidden_size * 4;
+    }
+    if (cfgj.contains("max_position_embeddings")) cfg_.maxPosEmbed = cfgj["max_position_embeddings"].get<int>();
+    if (cfgj.contains("n_positions")) cfg_.maxPosEmbed = cfgj["n_positions"].get<int>();
     if (cfgj.contains("vocab_size")) cfg_.vocab_size = cfgj["vocab_size"].get<int>();
 
-    // 词表大小从 embed_tokens 形状推导（优先）
-    auto it = all.find("model.embed_tokens.weight");
-    if (it == all.end()) { lastError_ = "缺少权重 model.embed_tokens.weight（疑似分卷/不完整模型，或需合并全部分卷）"; ST_LOG("缺少权重 model.embed_tokens.weight（疑似分卷/不完整模型，或需合并全部分卷）"); return false; }
-    size_t embedRows = it->second.size() / (size_t)cfg_.hidden_size;
-    cfg_.vocab_size = (int)embedRows;
+    // ── 词嵌入 / 输出层 ──
+    auto it = findW(all, { "model.embed_tokens.weight", "wte.weight", "tok_embeddings.weight",
+                           "transformer.wte.weight", "model.token_embeddings.weight" });
+    if (it.empty()) {
+        lastError_ = "缺少词嵌入权重（model.embed_tokens.weight / wte.weight 等，疑似分卷/不完整模型）";
+        ST_LOG("%s", lastError_.c_str()); return false;
+    }
+    size_t embedRows = it.size() / (size_t)cfg_.hidden_size;
+    if (cfg_.vocab_size <= 0) cfg_.vocab_size = (int)embedRows;
+    embed_ = std::move(it);
 
-    embed_ = std::move(it->second);
-    auto lnf = all.find("model.norm.weight");
-    if (lnf == all.end()) { lastError_ = "缺少权重 model.norm.weight（疑似分卷/不完整模型）"; ST_LOG("缺少权重 model.norm.weight（疑似分卷/不完整模型）"); return false; }
-    ln_f_ = std::move(lnf->second);
-    auto lh = all.find("lm_head.weight");
-    if (lh != all.end()) { lm_head_ = std::move(lh->second); tieWordEmbeddings_ = false; }
+    if (cfg_.arch == 1) {  // GPT-2 习得位置嵌入
+        wpe_ = findW(all, { "wpe.weight", "transformer.wpe.weight" });
+        if (wpe_.empty()) ST_LOG("GPT-2 未找到 wpe.weight（将退化为无位置编码）");
+    }
+
+    ln_f_ = findW(all, { "model.norm.weight", "ln_f.weight", "transformer.ln_f.weight" });
+    if (ln_f_.empty()) { lastError_ = "缺少最终 norm 权重（model.norm.weight / ln_f.weight 等）"; ST_LOG("%s", lastError_.c_str()); return false; }
+
+    auto lh = findW(all, { "lm_head.weight", "output.weight", "model.lm_head.weight" });
+    if (!lh.empty()) { lm_head_ = std::move(lh); tieWordEmbeddings_ = false; }
     else tieWordEmbeddings_ = true;
 
+    // ── 逐层权重（灵活命名：model.layers.N / transformer.h.N / h.N / gpt_neox.layers.N）──
     layers_.resize(cfg_.num_hidden_layers);
+    const std::vector<std::string> prefixes = {
+        "model.layers.", "transformer.h.", "h.", "gpt_neox.layers.", "layers.",
+    };
+    auto get = [&](int l, const std::vector<std::string>& rels) -> std::vector<float> {
+        std::string lp = std::to_string(l);
+        for (auto& pre : prefixes) {
+            for (auto& r : rels) {
+                std::string name = pre + lp + "." + r;
+                auto x = all.find(name);
+                if (x != all.end() && !x->second.empty()) return x->second;
+            }
+        }
+        return {};
+    };
+
     for (int l = 0; l < cfg_.num_hidden_layers; l++) {
-        auto get = [&](const std::string& n) -> std::vector<float> {
-            auto x = all.find(n); if (x == all.end()) return {}; return std::move(x->second);
-        };
-        std::string p = "model.layers." + std::to_string(l) + ".";
-        layers_[l].in_norm = get(p + "input_layernorm.weight");
-        layers_[l].q_proj = get(p + "self_attn.q_proj.weight");
-        layers_[l].k_proj = get(p + "self_attn.k_proj.weight");
-        layers_[l].v_proj = get(p + "self_attn.v_proj.weight");
-        layers_[l].o_proj = get(p + "self_attn.o_proj.weight");
-        layers_[l].post_norm = get(p + "post_attention_layernorm.weight");
-        layers_[l].gate_proj = get(p + "mlp.gate_proj.weight");
-        layers_[l].up_proj = get(p + "mlp.up_proj.weight");
-        layers_[l].down_proj = get(p + "mlp.down_proj.weight");
-        if (layers_[l].in_norm.empty() || layers_[l].q_proj.empty() || layers_[l].k_proj.empty() || layers_[l].v_proj.empty()) {
-            lastError_ = "第 " + std::to_string(l) + " 层注意力权重缺失（疑似分卷或不完整模型，请合并全部 safetensors 分卷）"; ST_LOG("第 %d 层注意力权重缺失（疑似分卷或不完整模型，请合并全部 safetensors 分卷）", l);
-            return false;
+        auto& L = layers_[l];
+        L.in_norm   = get(l, { "input_layernorm.weight", "ln_1.weight", "self_attention.input_layernorm.weight" });
+        L.post_norm = get(l, { "post_attention_layernorm.weight", "ln_2.weight", "self_attention.post_attention_layernorm.weight" });
+
+        // 注意力 QKV：GPT-2 用 c_attn（QKV 拼接），其余用独立 q/k/v_proj
+        auto cAttn = get(l, { "attn.c_attn.weight", "self_attn.c_attn.weight", "attn.attention.c_attn.weight" });
+        if (!cAttn.empty() && cfg_.arch == 1) {
+            int H = cfg_.hidden_size;
+            int per = cfg_.num_attention_heads * cfg_.head_dim;  // GPT-2 无 GQA：nkv==nh
+            // c_attn 布局：[q(per,H); k(per,H); v(per,H)]
+            auto sliceRows = [&](int start) {
+                std::vector<float> out((size_t)per * H);
+                std::memcpy(out.data(), cAttn.data() + (size_t)start * H, (size_t)per * H * sizeof(float));
+                return out;
+            };
+            L.q_proj = sliceRows(0);
+            L.k_proj = sliceRows(per);
+            L.v_proj = sliceRows(per * 2);
+        } else {
+            L.q_proj = get(l, { "self_attn.q_proj.weight", "attn.q_proj.weight", "attn.attention.q_proj.weight" });
+            L.k_proj = get(l, { "self_attn.k_proj.weight", "attn.k_proj.weight", "attn.attention.k_proj.weight" });
+            L.v_proj = get(l, { "self_attn.v_proj.weight", "attn.v_proj.weight", "attn.attention.v_proj.weight" });
+        }
+        L.o_proj = get(l, { "self_attn.o_proj.weight", "attn.c_proj.weight", "attn.o_proj.weight" });
+
+        // Gemma 每头 q/k 归一化（Llama 架构，存在则启用）
+        if (cfg_.arch == 0) {
+            L.q_norm = get(l, { "self_attn.q_norm.weight", "attn.q_norm.weight" });
+            L.k_norm = get(l, { "self_attn.k_norm.weight", "attn.k_norm.weight" });
+        }
+
+        // MLP
+        if (cfg_.mlpKind == 0) {  // SwiGLU（Llama）
+            L.gate_proj = get(l, { "mlp.gate_proj.weight" });
+            L.up_proj   = get(l, { "mlp.up_proj.weight" });
+            L.down_proj = get(l, { "mlp.down_proj.weight" });
+        } else {  // GELU（GPT-2 / Neo / J）
+            L.mlp_fc   = get(l, { "mlp.c_fc.weight", "attn.c_fc.weight" });
+            L.mlp_proj = get(l, { "mlp.c_proj.weight", "attn.c_proj.weight" });
+        }
+
+        bool core = !L.in_norm.empty() && !L.q_proj.empty() && !L.k_proj.empty() && !L.v_proj.empty() &&
+                    !L.o_proj.empty() && !L.post_norm.empty();
+        if (!core) {
+            lastError_ = "第 " + std::to_string(l) + " 层注意力权重缺失（疑似分卷或不完整模型，请合并全部 safetensors 分卷；或架构不被支持）";
+            ST_LOG("%s", lastError_.c_str()); return false;
+        }
+        if (cfg_.mlpKind == 0 && (L.gate_proj.empty() || L.up_proj.empty() || L.down_proj.empty())) {
+            lastError_ = "第 " + std::to_string(l) + " 层 SwiGLU MLP 权重缺失（gate/up/down_proj）";
+            ST_LOG("%s", lastError_.c_str()); return false;
+        }
+        if (cfg_.mlpKind == 1 && (L.mlp_fc.empty() || L.mlp_proj.empty())) {
+            lastError_ = "第 " + std::to_string(l) + " 层 GELU MLP 权重缺失（c_fc/c_proj）";
+            ST_LOG("%s", lastError_.c_str()); return false;
         }
     }
+
     kCache_.assign(cfg_.num_hidden_layers, {});
     vCache_.assign(cfg_.num_hidden_layers, {});
     cachePos_ = 0;
     valid_ = true;
+    ST_LOG("load 成功：arch=%d layers=%d heads=%d kv=%d hidden=%d vocab=%d",
+           cfg_.arch, cfg_.num_hidden_layers, cfg_.num_attention_heads, cfg_.num_key_value_heads,
+           cfg_.hidden_size, cfg_.vocab_size);
     return true;
 }
 
@@ -296,14 +440,28 @@ std::vector<float> SafetensorsEngine::forwardToken(const std::vector<int64_t>& p
     if (tok < 0 || tok >= cfg_.vocab_size) tok = 0;
     const float* emb = embed_.data() + (size_t)tok * H;
     for (int i = 0; i < H; i++) x[i] = emb[i];
+    // GPT-2 习得绝对位置嵌入（Llama 系列走 RoPE，不加 wpe）
+    if (cfg_.arch == 1 && !wpe_.empty()) {
+        int ppos = pos % (wpe_.size() / (size_t)H > 0 ? (int)(wpe_.size() / H) : 1);
+        const float* pe = wpe_.data() + (size_t)ppos * H;
+        for (int i = 0; i < H; i++) x[i] += pe[i];
+    }
     for (int l = 0; l < cfg_.num_hidden_layers; l++) {
         const Layer& L = layers_[l];
-        std::vector<float> h = rmsnorm(x.data(), L.in_norm.data(), H);
+        std::vector<float> h = norm(x.data(), L.in_norm.data(), H);
         std::vector<float> q = matVec(L.q_proj.data(), h.data(), nh * hd, H);
         std::vector<float> k = matVec(L.k_proj.data(), h.data(), nkv * hd, H);
         std::vector<float> v = matVec(L.v_proj.data(), h.data(), nkv * hd, H);
-        for (int hh = 0; hh < nh; hh++) rope(&q[hh * hd], hd, pos);
-        for (int kv = 0; kv < nkv; kv++) rope(&k[kv * hd], hd, pos);
+        // Gemma 每头 q/k 归一化（仅 Llama 架构，权重存在时）
+        if (cfg_.arch == 0 && !L.q_norm.empty()) {
+            applyHeadRms(q.data(), nh, hd, L.q_norm.data());
+            applyHeadRms(k.data(), nkv, hd, L.k_norm.data());
+        }
+        // RoPE（仅 Llama 系列；GPT-2 无）
+        if (cfg_.arch == 0) {
+            for (int hh = 0; hh < nh; hh++) rope(&q[hh * hd], hd, pos);
+            for (int kv = 0; kv < nkv; kv++) rope(&k[kv * hd], hd, pos);
+        }
         kCache_[l].insert(kCache_[l].end(), k.begin(), k.end());
         vCache_[l].insert(vCache_[l].end(), v.begin(), v.end());
         std::vector<float> attn(nh * hd, 0.f);
@@ -328,17 +486,25 @@ std::vector<float> SafetensorsEngine::forwardToken(const std::vector<int64_t>& p
         }
         std::vector<float> attn2 = matVec(L.o_proj.data(), attn.data(), H, nh * hd);
         for (int i = 0; i < H; i++) x[i] += attn2[i];
-        std::vector<float> h2 = rmsnorm(x.data(), L.post_norm.data(), H);
-        std::vector<float> gate = matVec(L.gate_proj.data(), h2.data(), cfg_.intermediate_size, H);
-        std::vector<float> up = matVec(L.up_proj.data(), h2.data(), cfg_.intermediate_size, H);
-        std::vector<float> act(cfg_.intermediate_size);
-        for (int i = 0; i < cfg_.intermediate_size; i++) {
-            float g = gate[i]; act[i] = g / (1.0f + std::exp(-g)) * up[i];
+        std::vector<float> h2 = norm(x.data(), L.post_norm.data(), H);
+        if (cfg_.mlpKind == 0) {  // SwiGLU
+            std::vector<float> gate = matVec(L.gate_proj.data(), h2.data(), cfg_.intermediate_size, H);
+            std::vector<float> up = matVec(L.up_proj.data(), h2.data(), cfg_.intermediate_size, H);
+            std::vector<float> act(cfg_.intermediate_size);
+            for (int i = 0; i < cfg_.intermediate_size; i++) {
+                float g = gate[i]; act[i] = g / (1.0f + std::exp(-g)) * up[i];
+            }
+            std::vector<float> mlpOut = matVec(L.down_proj.data(), act.data(), H, cfg_.intermediate_size);
+            for (int i = 0; i < H; i++) x[i] += mlpOut[i];
+        } else {  // GELU MLP（GPT-2 系列）
+            std::vector<float> fc = matVec(L.mlp_fc.data(), h2.data(), cfg_.intermediate_size, H);
+            std::vector<float> act(cfg_.intermediate_size);
+            for (int i = 0; i < cfg_.intermediate_size; i++) act[i] = gelu(fc[i]);
+            std::vector<float> mlpOut = matVec(L.mlp_proj.data(), act.data(), H, cfg_.intermediate_size);
+            for (int i = 0; i < H; i++) x[i] += mlpOut[i];
         }
-        std::vector<float> mlpOut = matVec(L.down_proj.data(), act.data(), H, cfg_.intermediate_size);
-        for (int i = 0; i < H; i++) x[i] += mlpOut[i];
     }
-    return rmsnorm(x.data(), ln_f_.data(), H);
+    return norm(x.data(), ln_f_.data(), H);
 }
 
 std::vector<float> SafetensorsEngine::logitsAt(const std::vector<int64_t>& prefix) {
@@ -349,7 +515,8 @@ std::vector<float> SafetensorsEngine::logitsAt(const std::vector<int64_t>& prefi
     return matVec(lm_head_.data(), hidden.data(), cfg_.vocab_size, cfg_.hidden_size);
 }
 
-std::vector<int> SafetensorsEngine::generate(const std::vector<int64_t>& prompt, int maxNewTokens) {    resetCache();
+std::vector<int> SafetensorsEngine::generate(const std::vector<int64_t>& prompt, int maxNewTokens) {
+    resetCache();
     std::vector<int> out;
     std::vector<int64_t> full = prompt;
     std::vector<float> hidden;

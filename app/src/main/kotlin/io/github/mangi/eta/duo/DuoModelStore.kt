@@ -28,8 +28,8 @@ object DuoModelStore {
     /** 公共库的相对路径（MediaStore RELATIVE_PATH，不含挂载点前缀） */
     const val RELATIVE_DIR = "Download/EtaDuo/models"
 
-    /** 引擎可用的模型文件扩展名 */
-    private val MODEL_EXTS = setOf("gguf", "onnx", "safetensors", "bin", "pt")
+    /** 本地模型库识别的模型文件扩展名（含 PyTorch/Pickle 等暂不可端上直跑的格式，列出后如实标注“引擎暂不支持”） */
+    private val MODEL_EXTS = setOf("gguf", "onnx", "safetensors", "bin", "pt", "pth", "ckpt")
 
     /** 本地模型统一描述 */
     data class LocalModel(

@@ -63,12 +63,49 @@ object DuoLocalEngine {
         DuoLogger.i("DuoLocalEngine", "本地推理引擎初始化：gguf=$ggufAvailable, ort=$ortAvailable, safetensors=$safetensorsAvailable")
     }
 
-    /** 按扩展名判定模型格式 */
+    /** 按扩展名取格式（小写，不含点） */
     private fun formatOf(modelPath: String): String =
         modelPath.substringAfterLast('.', "").lowercase()
 
+    /**
+     * 按内容嗅探真实格式（覆盖导入文件扩展名不规范的情况）：
+     *  - GGUF：文件头 4 字节为 "GGUF"；
+     *  - safetensors：前 8 字节小端 uint64 头长度，其后 JSON 以 '{' 开头；
+     *  - ONNX：protobuf 无可靠魔数，回退到扩展名 .onnx；
+     * 扩展名已知（gguf/onnx/safetensors）直接返回，避免无谓 I/O。
+     */
+    fun sniffFormat(modelPath: String): String {
+        val ext = formatOf(modelPath)
+        if (ext in setOf("gguf", "onnx", "safetensors")) return ext
+        runCatching {
+            val f = java.io.RandomAccessFile(modelPath, "r")
+            try {
+                val head = ByteArray(8)
+                val n = f.read(head)
+                if (n >= 4 && head[0] == 'G'.code.toByte() && head[1] == 'G'.code.toByte() &&
+                    head[2] == 'U'.code.toByte() && head[3] == 'F'.code.toByte()
+                ) return "gguf"
+                if (n >= 8) {
+                    var hl: Long = 0
+                    for (i in 0..7) hl = hl or (head[i].toUByte().toLong() shl (8 * i))
+                    if (hl in 1..(50L * 1024 * 1024)) {
+                        val hdr = ByteArray(hl.toInt())
+                        if (f.read(hdr) == hl.toInt()) {
+                            val first = hdr.dropWhile {
+                                it == ' '.code.toByte() || it == '\n'.code.toByte() ||
+                                    it == '\r'.code.toByte() || it == '\t'.code.toByte()
+                            }.firstOrNull()
+                            if (first == '{'.code.toByte()) return "safetensors"
+                        }
+                    }
+                }
+            } finally { f.close() }
+        }
+        return ext
+    }
+
     /** 该文件是否可本地运行（GGUF 需 gguf 后端；ONNX 需 ort 后端；safetensors 需 safetensors 后端） */
-    fun supportsFile(modelPath: String): Boolean = when (formatOf(modelPath)) {
+    fun supportsFile(modelPath: String): Boolean = when (sniffFormat(modelPath)) {
         "gguf" -> ggufAvailable
         "onnx" -> ortAvailable
         "safetensors" -> safetensorsAvailable
@@ -91,9 +128,10 @@ object DuoLocalEngine {
         return 0
     }
 
-    /** 加载模型，按格式分派后端；返回 0 表示成功 */
+    /** 加载模型，按格式（扩展名或内容嗅探）分派后端；返回 0 表示成功 */
     fun load(modelPath: String): Int {
-        val backend = when (formatOf(modelPath)) {
+        val fmt = sniffFormat(modelPath)
+        val backend = when (fmt) {
             "gguf" -> LlamaBackend
             "onnx" -> OrtBackend
             "safetensors" -> SafetensorsBackend
