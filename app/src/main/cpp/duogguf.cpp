@@ -44,10 +44,24 @@ static int tokenize_text(const char * text, std::vector<llama_token> & out) {
     return n;
 }
 
+// llama.cpp 要求加载模型前先初始化后端（llama_backend_init 内部会 ggml_backend_load_all）。
+// 历史 bug：上层两条加载路径（对话页本地推理 / 本地推理页）都只 System.loadLibrary，
+// 从未调用 LlamaJni.init()→llama_backend_init()，导致 ggml 后端从未就绪，
+// llama_model_load_from_file 返回 null，所有 GGUF 模型 load 必失败
+// （表现为「模型加载失败 / Runtime 运行失败」）。此处幂等保证：load 前必初始化，且不依赖上层是否先调 init。
+static bool g_backend_inited = false;
+static void ensureBackend() {
+    if (!g_backend_inited) {
+        llama_backend_init();
+        g_backend_inited = true;
+        LOGI("ggml backend initialized");
+    }
+}
+
 extern "C"
 JNIEXPORT jint JNICALL
 Java_io_github_mangi_eta_duo_LlamaJni_init(JNIEnv *, jobject, jstring) {
-    llama_backend_init();
+    ensureBackend();
     LOGI("init ok");
     return 0;
 }
@@ -55,6 +69,7 @@ Java_io_github_mangi_eta_duo_LlamaJni_init(JNIEnv *, jobject, jstring) {
 extern "C"
 JNIEXPORT jint JNICALL
 Java_io_github_mangi_eta_duo_LlamaJni_load(JNIEnv *env, jobject, jstring jmodel_path) {
+    ensureBackend();
     if (g_model) { llama_model_free(g_model); g_model = nullptr; }
     const char * path = env->GetStringUTFChars(jmodel_path, nullptr);
     llama_model_params mparams = llama_model_default_params();

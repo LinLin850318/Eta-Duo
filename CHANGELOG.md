@@ -1,5 +1,10 @@
 # Eta Duo 更新日志
 
+## v0.1.18-beta（versionCode 27）
+
+### 修复
+- **所有本地模型「模型加载失败 / Runtime 运行失败」根因修复（长期未决）**：GGUF 推理后端在加载模型前从未调用 `llama_backend_init()`（llama.cpp 要求加载前先初始化，内部 `ggml_backend_load_all`），导致 ggml 后端始终未就绪，`llama_model_load_from_file` 直接返回 null，每一个 GGUF 模型 `load()` 都返回 -1。此前多次修复都聚焦推理前向，却没发现 `load()` 本身因后端未初始化而失败，故「所有本地模型都失败」反复出现。现于 `duogguf.cpp` 增加幂等 `ensureBackend()`（init 与 load 均调用），并在 `DuoLocalEngine.init()` 显式初始化 GGUF 后端；对话页与「本地推理」页两条加载链路均已覆盖。本地推理失败会级联触发 `system_notice_runtime_failed`（Runtime 运行失败）通知，后端就绪后两者一并消失。
+
 ## v0.1.17-beta（versionCode 26）
 
 ### 修复

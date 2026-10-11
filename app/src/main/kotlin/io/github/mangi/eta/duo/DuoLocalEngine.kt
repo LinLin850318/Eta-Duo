@@ -125,6 +125,13 @@ object DuoLocalEngine {
                 System.loadLibrary("safetensors"); true
             } catch (_: Throwable) { false }
         }
+        // GGUF 后端必须显式初始化（llama.cpp 要求加载模型前 llama_backend_init，
+        // 内部 ggml_backend_load_all；漏掉会导致所有 GGUF load 失败）。
+        // C++ 侧 load 已加幂等 ensureBackend 兜底，此处显式调用以匹配官方范式并确保 Ready。
+        if (ggufAvailable) {
+            runCatching { LlamaJni.init(nativeLibDir) }
+                .onFailure { DuoLogger.w("DuoLocalEngine", "GGUF 后端初始化异常（load 时惰性重试）：${it.message}") }
+        }
         return 0
     }
 
