@@ -1,5 +1,10 @@
 # Eta Duo 更新日志
 
+## v0.1.19-beta（versionCode 28）
+
+### 修复
+- **ONNX 模型推理崩溃「length=93; index=93」（长期未决，本轮根治）**：墨云/ModelScope 的 int8 ONNX 模型多为「带 `past_key_values` 输入、但无 present 输出」的 merged decoder 图（`use_cache_branch` 控制路径）。`OrtBackend` 此前检测到无 present 输出时提前返回，未读取 KV 头维，导致喂给 ONNX Runtime 的空 KV 形状为 `[1,0,0,0]` 而非标准 `[1,kvHeads,0,headDim]`；ORT 按 kvHeads=0/headDim=0 合并 KV/注意力时访问长度=seq 的缓冲下标 seq，抛出 `ArrayIndexOutOfBoundsException(length=seq; index=seq)`（即日志中反复出现的 `length=93; index=93`），所有 ONNX 模型（qwen/gpt2 等）均崩。现对齐 optimum/transformers.js 范式：无论是否走增量 KV cache，均从 `past` 输入形状读取真实 `kvHeads/headDim`；`emptyPast()` 加 `(kvHeads>0?kvHeads:1)` 防御兜底，杜绝 `[1,0,0,0]`。本地推理两个 catch 点补充完整堆栈日志，便于后续精确定位。
+
 ## v0.1.18-beta（versionCode 27）
 
 ### 修复

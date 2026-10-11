@@ -394,7 +394,7 @@ fun LocalModelsScreen() {
                             DuoLocalEngine.unload()
                             withContext(Dispatchers.Main) {
                                 errorMsg = "推理失败：${t.message}"
-                                DuoLogger.e("DuoLocal", "推理异常：${t.message}")
+                                DuoLogger.e("DuoLocal", "推理异常：${t.message}\n${t.stackTraceToString()}")
                             }
                         } finally {
                             withContext(Dispatchers.Main) { isGenerating = false }

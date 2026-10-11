@@ -1585,7 +1585,7 @@ internal class AgentAppState(
                 io.github.mangi.eta.duo.DuoLogger.i("LocalChat", "对话页本地推理完成：$count tokens（模型=$fileName）")
             } catch (t: Throwable) {
                 runCatching { io.github.mangi.eta.duo.DuoLocalEngine.unload() }
-                io.github.mangi.eta.duo.DuoLogger.e("LocalChat", "对话页本地推理失败：${t.message}")
+                io.github.mangi.eta.duo.DuoLogger.e("LocalChat", "对话页本地推理失败：${t.message}\n${t.stackTraceToString()}")
                 withContext(Dispatchers.Main) {
                     android.widget.Toast.makeText(appContext, "本地推理失败：${t.message}，请在「本地推理」页单独测试该模型。", android.widget.Toast.LENGTH_LONG).show()
                     applyRunResult(runId, AgentRuntimeWire.RunResult(runId, false, "", "本地推理失败：${t.message}"))

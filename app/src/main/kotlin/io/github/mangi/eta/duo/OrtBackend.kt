@@ -160,25 +160,31 @@ object OrtBackend : LocalBackend {
         val keyOut = outputs.keys.filter { it.endsWith(".key") && isKvOut(it) }.sortedBy { layerOf(it) }
         val valOut = outputs.keys.filter { it.endsWith(".value") && isKvOut(it) }.sortedBy { layerOf(it) }
 
+        // 始终从 past 输入形状推断 KV 头维（即便无 present 输出、需回退到全前缀重编码，
+        // 也必须喂入正确 [1, kvHeads, 0, headDim] 的空 KV）。否则 emptyPast() 会以 [1,0,0,0]
+        // 喂入，ORT 按 kvHeads=0/headDim=0 处理 KV 合并/注意力时访问长度=seq 的缓冲下标 seq，
+        // 触发 ArrayIndexOutOfBoundsException（日志中反复出现的「length=93; index=93」），导致所有 ONNX 模型崩溃。
+        numLayers = keyIn.size
+        if (keyIn.isNotEmpty()) {
+            val info = (inputs[keyIn.first()]?.info as? TensorInfo)
+            val dims = info?.shape
+            if (dims != null && dims.size >= 4) {
+                kvHeads = dims[1].toInt().coerceAtLeast(1)
+                headDim = dims[3].toInt().coerceAtLeast(1)
+            }
+        }
+
         if (keyIn.isEmpty() || keyOut.isEmpty() || keyIn.size != keyOut.size) {
             // 无 present 输出：无法做增量式 KV cache。保留 past 输入名（全前缀模式下喂空 past 以满足必需输入），
             // 回退到全前缀重编码（若存在 use_cache_branch 将自动喂 false）。
             pastKeyIn = keyIn; pastValueIn = valIn
             presentKeyOut = emptyList(); presentValueOut = emptyList()
-            DuoLogger.d("OrtBackend", "past/present 不符合增量式 KV cache 约定（keyIn=${keyIn.size}, keyOut=${keyOut.size}），回退到全前缀重编码（若存在 use_cache_branch 将自动喂 false）")
+            DuoLogger.d("OrtBackend", "past/present 不符合增量式 KV cache 约定（keyIn=${keyIn.size}, keyOut=${keyOut.size}），回退到全前缀重编码（若存在 use_cache_branch 将自动喂 false），空 KV 形状=[1,$kvHeads,0,$headDim]")
             requiresPast = false
             return
         }
         pastKeyIn = keyIn; pastValueIn = valIn
         presentKeyOut = keyOut; presentValueOut = valOut
-        numLayers = keyIn.size
-        // 从 past 输入形状推断 KV 头数 / head_dim：形状 [batch, kv_heads, seq(动态), head_dim]
-        val info = (inputs[keyIn.first()]?.info as? TensorInfo)
-        val dims = info?.shape
-        if (dims != null && dims.size >= 4) {
-            kvHeads = dims[1].toInt().coerceAtLeast(1)
-            headDim = dims[3].toInt().coerceAtLeast(1)
-        }
         DuoLogger.i("OrtBackend", "解析 with_past：layers=$numLayers kvHeads=$kvHeads headDim=$headDim")
     }
 
@@ -398,9 +404,13 @@ object OrtBackend : LocalBackend {
         return OnnxTensor.createTensor(env, bb, longArrayOf(1), OnnxJavaType.BOOL)
     }
 
-    /** 构造空 KV 张量（首步 past，seq 维 = 0）：形状 [1, kvHeads, 0, headDim] */
+    /** 构造空 KV 张量（首步 past，seq 维 = 0）：形状 [1, kvHeads, 0, headDim]。
+     *  对齐 optimum/transformers.js 范式（use_cache_branch=false 全前缀重编码时喂入正确头维的空 KV）。
+     *  kvHeads/headDim 防御性兜底为 1，避免 [1,0,0,0] 致 ORT 越界崩溃。 */
     private fun emptyPast(): OnnxTensor {
-        val shape = longArrayOf(1L, kvHeads.toLong(), 0L, headDim.toLong())
+        val k = if (kvHeads > 0) kvHeads.toLong() else 1L
+        val d = if (headDim > 0) headDim.toLong() else 1L
+        val shape = longArrayOf(1L, k, 0L, d)
         return OnnxTensor.createTensor(env, FloatBuffer.wrap(floatArrayOf()), shape)
     }
 
