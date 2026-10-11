@@ -1,5 +1,18 @@
 # Eta Duo 更新日志
 
+## v0.1.15-beta（versionCode 24）
+
+### 修复
+- **HF / ModelScope 的 ONNX 模型下载缺分词器（覆盖面补全）**：上一版仅对 safetensors/gguf 顺带拉取 config/tokenizer，漏掉了同样需要同目录 `tokenizer.json` 的 ONNX 模型——这是「大多数模型已加载但不回复」的系统性根因。现对 HF/ModelScope 的 `.onnx` 也自动拉取 `tokenizer.json` / `tokenizer_config.json` / `config.json`，端上直跑即正确分词、正常回复（best-effort，失败不阻断主模型）。
+
+### 修复（v0.1.14 已含、本次一并发布）
+- **safetensors 分卷模型端上直跑**：自动扫描同目录全部分卷按卷号合并加载，免手动合并。
+- **safetensors config 路径误探**：修正为 `config.json` > `model.json` > 派生名。
+- **ONNX 缺分词器（gpt2/qwen 无回复）**：内嵌 gpt2/qwen2 分词器 + 多命名约定命中 + 字符级越界夹紧。
+- **ONNX 增量式 KV cache（qwen 无回复）**：`past_key_values.*` 同名输出识别 + 全前缀空 KV 喂入。
+- **墨云分词器命名错位**：命中 `{完整文件名}.tokenizer.json` 合并产物。
+- **更新配置从未同步导致设备收不到更新**：本轮把 `eta-duo.json` 一并更新到 v0.1.15-beta（此前一直停在 0.1.13-beta）。
+
 ## v0.1.14-beta（versionCode 23）
 
 ### 修复
