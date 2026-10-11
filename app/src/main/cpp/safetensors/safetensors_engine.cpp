@@ -11,6 +11,7 @@
 #include <sstream>
 #include <algorithm>
 #include <cctype>
+#include <set>
 #include "nlohmann/json.hpp"
 
 #ifdef __ANDROID__
@@ -171,6 +172,32 @@ static std::vector<std::string> stFindSiblingShards(const std::string& modelPath
     return out;
 }
 
+/** 由分卷文件名推导 HF 分卷索引文件命名：model-00004-of-00004.safetensors -> model.safetensors.index.json */
+static std::string stIndexName(const std::string& base) {
+    auto pos = base.find("-of-");
+    if (pos == std::string::npos) return "";
+    auto dash = base.find_last_of('-', pos - 1);
+    if (dash == std::string::npos) return "";
+    std::string stem = base.substr(0, dash);
+    return stem + ".safetensors.index.json";
+}
+
+/** 读取 model.safetensors.index.json 的 weight_map，返回同目录「缺失」的分卷文件名（相对名）。 */
+static std::vector<std::string> stMissingIndexShards(const std::string& dir, const std::string& indexName) {
+    std::vector<std::string> missing;
+    nlohmann::json idx = nlohmann::json::parse(readFile(dir + indexName), nullptr, false);
+    if (idx.is_discarded() || !idx.contains("weight_map") || !idx["weight_map"].is_object()) return missing;
+    std::set<std::string> allShards;
+    for (auto& [_, fn] : idx["weight_map"].items()) {
+        if (fn.is_string()) allShards.insert(fn.get<std::string>());
+    }
+    for (auto& fn : allShards) {
+        std::ifstream pr(dir + fn);
+        if (!pr.good()) missing.push_back(fn);
+    }
+    return missing;
+}
+
 /** 把一个 safetensors 分卷/单文件的全部张量拷贝进 [all]（按张量名合并，跨卷唯一） */
 static bool stLoadShardTensors(const std::string& path,
                                std::unordered_map<std::string, std::vector<float>>& all,
@@ -225,6 +252,122 @@ static std::string toLower(const std::string& s) {
     return o;
 }
 
+/** 取某层（优先 0，其次 1）的权重（多前缀候选回退），用于无 config 时按形状推断。 */
+static std::vector<float> findLayerW0(const std::unordered_map<std::string, std::vector<float>>& all,
+                                      const std::vector<std::string>& prefixes,
+                                      const std::vector<std::string>& rels) {
+    for (int l = 0; l < 2; l++) {
+        for (auto& pre : prefixes) {
+            for (auto& r : rels) {
+                std::string name = pre + std::to_string(l) + "." + r;
+                auto x = all.find(name);
+                if (x != all.end() && !x->second.empty()) return x->second;
+            }
+        }
+    }
+    return {};
+}
+
+/** 按张量名后缀匹配取首个命中的张量（用于无 config 时探测架构/特殊权重）。 */
+static std::vector<float> findFirstBySuffix(const std::unordered_map<std::string, std::vector<float>>& all,
+                                            const std::vector<std::string>& suffixes) {
+    for (auto& [name, v] : all) {
+        for (auto& s : suffixes) {
+            if (name.size() >= s.size() && name.compare(name.size() - s.size(), s.size(), s) == 0 && !v.empty())
+                return v;
+        }
+    }
+    return {};
+}
+
+/**
+ * 当模型同目录缺失 config.json 时，纯靠 safetensors 张量形状 + 命名约定推断 [LlamaConfig]。
+ * 可推断：架构（Llama/GPT-2）、hidden_size、num_hidden_layers、vocab_size、注意力头（含 GQA）、
+ * intermediate_size、GPT-2 位置嵌入长度。head_dim 由常见候选集合选举（最佳 effort，可能近似）。
+ * 返回 false 且置 err 时表示无法推断（模型不完整或非标准因果-LM）。
+ */
+static bool inferConfigFromTensors(const std::unordered_map<std::string, std::vector<float>>& all,
+                                   LlamaConfig& cfg, std::string& err) {
+    const std::vector<std::string> prefixes = { "model.layers.", "transformer.h.", "h.", "gpt_neox.layers.", "layers." };
+
+    bool hasWpe = !findFirstBySuffix(all, { "wpe.weight" }).empty();
+    bool hasCattn = !findFirstBySuffix(all, { "c_attn.weight" }).empty();
+    bool hasLn1 = !findFirstBySuffix(all, { "ln_1.weight" }).empty();
+    bool isGpt2 = hasWpe || hasCattn || hasLn1;
+    cfg.arch = isGpt2 ? 1 : 0;
+    cfg.normKind = isGpt2 ? 1 : 0;
+    cfg.mlpKind = isGpt2 ? 1 : 0;
+
+    // hidden_size：取某层 norm 权重（[hidden]）；否则由 q_proj 行数开方近似
+    auto normW = findFirstBySuffix(all, { "input_layernorm.weight", "ln_1.weight", "self_attention.input_layernorm.weight" });
+    int hidden = (int)normW.size();
+    if (hidden <= 0) {
+        auto q = findLayerW0(all, prefixes, { "self_attn.q_proj.weight", "attn.q_proj.weight" });
+        if (!q.empty()) hidden = (int)std::sqrt((double)q.size());
+    }
+    if (hidden <= 0) { err = "无法从张量推断 hidden_size（model.safetensors 可能不完整或非标准因果-LM）"; return false; }
+
+    // 层数：逐层探测某层 norm 权重是否存在
+    auto hasLayerNorm = [&](int l) -> bool {
+        for (auto& pre : prefixes) {
+            for (auto& r : { "input_layernorm.weight", "ln_1.weight", "self_attention.input_layernorm.weight" }) {
+                std::string name = pre + std::to_string(l) + "." + r;
+                auto x = all.find(name);
+                if (x != all.end() && !x->second.empty()) return true;
+            }
+        }
+        return false;
+    };
+    int layers = 0;
+    for (int l = 0; l < 1024; l++) { if (hasLayerNorm(l)) layers = l + 1; else break; }
+    if (layers == 0) { err = "无法从张量推断层数（model.safetensors 可能不完整或非标准因果-LM）"; return false; }
+
+    auto embed = findW(all, { "model.embed_tokens.weight", "wte.weight", "tok_embeddings.weight",
+                               "transformer.wte.weight", "model.token_embeddings.weight" });
+    if (embed.empty()) { err = "缺少词嵌入权重，无法推断 vocab（疑似不完整模型）"; return false; }
+
+    cfg.hidden_size = hidden;
+    cfg.num_hidden_layers = layers;
+    cfg.vocab_size = (int)(embed.size() / hidden);
+
+    // 注意力头（含 GQA）：k_proj 行数 = nkv*head_dim
+    auto k = findLayerW0(all, prefixes, { "self_attn.k_proj.weight", "attn.k_proj.weight", "attn.attention.k_proj.weight" });
+    int kvHeadDim = hidden;  // 默认无 GQA（nkv==nh）
+    if (!k.empty()) kvHeadDim = (int)(k.size() / hidden);
+
+    int chosenHd = 0, nh = 0, nkv = 0;
+    static const int cands[] = { 128, 192, 96, 256, 80, 64, 32, 16 };
+    for (int hd : cands) {
+        if (hidden % hd != 0) continue;
+        int nhC = hidden / hd;
+        int nkvC = isGpt2 ? nhC : (kvHeadDim % hd != 0 ? 0 : kvHeadDim / hd);
+        if (nkvC < 1 || nhC < nkvC) continue;
+        if (!isGpt2 && nhC % nkvC != 0) continue;
+        chosenHd = hd; nh = nhC; nkv = nkvC; break;
+    }
+    if (chosenHd == 0) { chosenHd = hidden; nh = 1; nkv = 1; }  // 兜底：单头（尽力）
+    cfg.head_dim = chosenHd;
+    cfg.num_attention_heads = nh;
+    cfg.num_key_value_heads = nkv;
+
+    // intermediate_size：SwiGLU gate_proj 或 GPT-2 c_fc
+    auto gate = findLayerW0(all, prefixes, { "mlp.gate_proj.weight" });
+    auto cfc = findLayerW0(all, prefixes, { "mlp.c_fc.weight", "attn.c_fc.weight" });
+    int inter = !gate.empty() ? (int)(gate.size() / hidden) : (!cfc.empty() ? (int)(cfc.size() / hidden) : 0);
+    cfg.intermediate_size = inter > 0 ? inter : hidden * 4;
+
+    if (isGpt2) {
+        auto wpe = findW(all, { "wpe.weight", "transformer.wpe.weight" });
+        if (!wpe.empty()) cfg.maxPosEmbed = (int)(wpe.size() / hidden);
+    }
+    cfg.rms_norm_eps = 1e-5f;
+    cfg.rope_theta = 10000.0f;
+    ST_LOG("按张量推断配置：arch=%s layers=%d heads=%d kv=%d hidden=%d vocab=%d head_dim=%d inter=%d",
+           isGpt2 ? "GPT-2" : "Llama", layers, nh, nkv, hidden, cfg.vocab_size, chosenHd, cfg.intermediate_size);
+    return true;
+}
+
+
 bool SafetensorsEngine::load(const std::string& modelPath, const std::string& configPath) {
     valid_ = false;
     lastError_.clear();
@@ -238,7 +381,19 @@ bool SafetensorsEngine::load(const std::string& modelPath, const std::string& co
     if (stIsShardName(base)) {
         shardFiles = stFindSiblingShards(modelPath);
         if (shardFiles.size() <= 1) {
-            lastError_ = "分卷模型（" + base + "）：未在同目录找到全部分卷（model-XX-of-YY.safetensors）。safetensors 端上直跑需「单个完整文件或同目录全部分卷」：请确认所有分卷已下载到同一目录后重试。";
+            // 尽量给出缺失分卷清单：读取 model.safetensors.index.json（若存在）列出本地缺失的分卷文件
+            std::string dir = stDirOf(modelPath);
+            std::string idxName = stIndexName(base);
+            std::string hint;
+            if (!idxName.empty()) {
+                auto missing = stMissingIndexShards(dir, idxName);
+                if (!missing.empty()) {
+                    hint = " 缺失分卷（来自 " + idxName + "）：" + missing[0];
+                    for (size_t i = 1; i < missing.size(); i++) hint += "、" + missing[i];
+                    hint += "。";
+                }
+            }
+            lastError_ = "分卷模型（" + base + "）：未在同目录找到全部分卷（model-XX-of-YY.safetensors）。safetensors 端上直跑需「单个完整文件或同目录全部分卷」：请确认所有分卷已下载到同一目录后重试。" + hint;
             ST_LOG("分卷模型缺少兄弟分卷：%s", modelPath.c_str());
             return false;
         }
@@ -279,8 +434,15 @@ bool SafetensorsEngine::load(const std::string& modelPath, const std::string& co
         }
     }
     nlohmann::json cfgj = nlohmann::json::parse(readFile(cfgPath), nullptr, false);
-    if (cfgj.is_discarded()) { lastError_ = "config 解析失败，请确认模型同目录存在 config.json（尝试路径：" + cfgPath + "）"; ST_LOG("%s", lastError_.c_str()); return false; }
-
+    bool haveConfig = !cfgj.is_discarded();
+    if (!haveConfig) {
+        // config.json 缺失/损坏：改为按 safetensors 张量形状 + 命名约定推断配置，使无 config 的
+        // safetensors 也能端上直跑（最佳 effort；head_dim 由常见候选选举，个别小众架构可能近似）。
+        ST_LOG("config.json 缺失或解析失败（路径：%s），尝试按张量形状推断配置", cfgPath.c_str());
+        if (!inferConfigFromTensors(all, cfg_, lastError_)) {
+            ST_LOG("%s", lastError_.c_str()); return false;
+        }
+    } else {
     // ── 架构识别 ──
     std::string archStr;
     if (cfgj.contains("architectures") && cfgj["architectures"].is_array() && cfgj["architectures"].size() > 0) {
@@ -316,6 +478,7 @@ bool SafetensorsEngine::load(const std::string& modelPath, const std::string& co
     if (cfgj.contains("max_position_embeddings")) cfg_.maxPosEmbed = cfgj["max_position_embeddings"].get<int>();
     if (cfgj.contains("n_positions")) cfg_.maxPosEmbed = cfgj["n_positions"].get<int>();
     if (cfgj.contains("vocab_size")) cfg_.vocab_size = cfgj["vocab_size"].get<int>();
+    }
 
     // ── 词嵌入 / 输出层 ──
     auto it = findW(all, { "model.embed_tokens.weight", "wte.weight", "tok_embeddings.weight",

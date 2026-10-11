@@ -1,5 +1,15 @@
 # Eta Duo 更新日志
 
+## v0.1.17-beta（versionCode 26）
+
+### 修复
+- **ONNX 全前缀解码采样越界崩溃（模型已加载但不回复）**：`use_cache=False` / 无法走增量 KV cache 的 decoder 模型（如 qwen1.5 / gpt2 的 `past_key_values` 同名输出形态），此前对整段 `[seq×vocab]` 的 logits 取全局 argmax，采样出远超词表的 id 并喂回 `input_ids`，触发 ONNX Runtime 越界异常（设备日志 `length=93; index=93`）且不回复。现改为仅取末位（最后一个 token）的 vocab 维 logits 采样，并对输入 id 做越界夹紧兜底。
+- **safetensors 缺 config.json 直接加载失败**：模型同目录无 `config.json` 时不再硬失败，改为按 safetensors 张量形状 + 命名约定自动推断架构（Llama / GPT-2 系列）、`hidden_size`、`num_hidden_layers`、`vocab_size`、注意力头（含 GQA）、`intermediate_size`、GPT-2 位置嵌入长度，使无 config 的 safetensors 也能端上直跑（head_dim 由常见候选选举，个别小众架构可能近似）。
+- **分卷 safetensors 缺失分卷提示不清**：导入单个分卷（如 `model-00004-of-00004.safetensors`）时，若同目录存在 `model.safetensors.index.json`，会列出本地实际缺失的分卷文件名，引导用户补全全部分卷。
+
+### 优化
+- ONNX 解码采样对空 logits 做兜底，避免极端情况下索引崩溃。
+
 ## v0.1.16-beta（versionCode 25）
 
 ### 新增（模型覆盖 + 本地导入）

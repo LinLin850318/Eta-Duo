@@ -267,7 +267,7 @@ object OrtBackend : LocalBackend {
     /** use_cache=False 模型：全前缀重编码一次取末位 logits。 */
     private fun prefillFull(ids: LongArray): Int {
         val logits = forward(ids) ?: return -1
-        emitId = sample(logits)
+        emitId = sample(lastPositionLogits(logits))
         done = false
         generatedIds.clear()
         return 0
@@ -294,7 +294,12 @@ object OrtBackend : LocalBackend {
         val inIds = inputIdsName ?: return null
         val inputs = LinkedHashMap<String, OnnxTensor>()
         return try {
-            inputs[inIds] = OnnxTensor.createTensor(envL, LongBuffer.wrap(ids), longArrayOf(1, ids.size.toLong()))
+            // 越界夹紧：全前缀路径若采样出的 token id 意外越界词表，clamp 到 [0, vocab-1]，
+            // 避免把越界 id 喂回 input_ids 触发 ORT 的 Gather/Embedding 越界异常（曾致 length=93; index=93 崩溃）。
+            val safeIds = if (vocabSize > 0) {
+                LongArray(ids.size) { ids[it].coerceIn(0L, (vocabSize - 1).toLong()) }
+            } else ids
+            inputs[inIds] = OnnxTensor.createTensor(envL, LongBuffer.wrap(safeIds), longArrayOf(1, safeIds.size.toLong()))
             if (attnMaskName != null) {
                 val mask = LongArray(ids.size) { 1L }
                 inputs[attnMaskName!!] = OnnxTensor.createTensor(envL, LongBuffer.wrap(mask), longArrayOf(1, ids.size.toLong()))
@@ -432,7 +437,7 @@ object OrtBackend : LocalBackend {
         } else {
             val logits = forward(promptIds + generatedIds.toLongArray()) ?: run { done = true; return piece }
             generatedIds.add(emitId)
-            emitId = sample(logits)
+            emitId = sample(lastPositionLogits(logits))
         }
         return piece
     }
@@ -446,7 +451,21 @@ object OrtBackend : LocalBackend {
     }
 
     // ── 采样（贪心；temp/topP 仅记录）────────────────────────────
+    /**
+     * 全前缀 decoder 的输出 logits 形状为 [1, seq, vocab]（每个位置都输出 logits）。
+     * 自回归解码只需「最后一个 token（位置 seq-1）」的 vocab 维 logits，故在此裁剪掉前面
+     * 位置的 logits，避免把整段 [seq×vocab] 当成一个大词表做全局 argmax（旧实现会采样出
+     * 远超词表的 id 并喂回 input_ids，触发 ORT 越界异常、模型不回复）。
+     */
+    private fun lastPositionLogits(logits: FloatArray): FloatArray {
+        if (vocabSize > 0 && logits.size > vocabSize && logits.size % vocabSize == 0) {
+            return logits.copyOfRange(logits.size - vocabSize, logits.size)
+        }
+        return logits
+    }
+
     private fun sample(logits: FloatArray): Long {
+        if (logits.isEmpty()) return -1L
         var best = 0
         var bestV = logits[0]
         for (i in 1 until logits.size) if (logits[i] > bestV) { bestV = logits[i]; best = i }
