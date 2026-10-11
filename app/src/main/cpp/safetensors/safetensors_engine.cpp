@@ -1,12 +1,15 @@
 #include "safetensors_engine.h"
 #include <cmath>
 #include <cstring>
+#include <cstdlib>
+#include <dirent.h>
 #include <fcntl.h>
 #include <sys/mman.h>
 #include <sys/stat.h>
 #include <unistd.h>
 #include <fstream>
 #include <sstream>
+#include <algorithm>
 #include "nlohmann/json.hpp"
 
 #ifdef __ANDROID__
@@ -29,7 +32,7 @@ static std::vector<float> matVec(const float* W, const float* x, int outDim, int
     return y;
 }
 
-float SafetensorsEngine::halfToFloat(uint16_t h) {
+static float halfToFloat(uint16_t h) {
     uint32_t hb = h;
     uint32_t sign = (hb & 0x8000u) << 16;
     uint32_t exp = (hb & 0x7C00u) >> 10;
@@ -51,7 +54,7 @@ float SafetensorsEngine::halfToFloat(uint16_t h) {
     float out; std::memcpy(&out, &f, 4); return out;
 }
 
-float SafetensorsEngine::bfloatToFloat(uint16_t h) {
+static float bfloatToFloat(uint16_t h) {
     uint32_t f = (uint32_t)h << 16;
     float out; std::memcpy(&out, &f, 4); return out;
 }
@@ -79,58 +82,129 @@ void SafetensorsEngine::rope(float* vec, int headDim, int pos) const {
 }
 
 static std::string readFile(const std::string& path) {
-    std::ifstream f(path, std::ios::binary);
-    std::stringstream ss; ss << f.rdbuf(); return ss.str();
+    int fd = open(path.c_str(), O_RDONLY);
+    if (fd < 0) return "";
+    std::string s;
+    char buf[4096];
+    ssize_t n;
+    while ((n = read(fd, buf, sizeof(buf))) > 0) s.append(buf, (size_t)n);
+    close(fd);
+    return s;
 }
 
-bool SafetensorsEngine::load(const std::string& modelPath, const std::string& configPath) {
-    valid_ = false;
-    lastError_.clear();
-    layers_.clear(); kCache_.clear(); vCache_.clear(); cachePos_ = 0;
-    int fd = open(modelPath.c_str(), O_RDONLY);
-    if (fd < 0) { lastError_ = "打开模型文件失败（路径不存在或无权限）"; ST_LOG("打开模型文件失败（路径不存在或无权限）：%s", modelPath.c_str()); return false; }
-
-    // 分卷模型（HF 命名 model-XX-of-YY.safetensors）需先合并为单文件再加载
-    {
-        std::string base = modelPath;
-        auto bs = base.find_last_of("/\\");
-        if (bs != std::string::npos) base = base.substr(bs + 1);
-        if (base.rfind("model-", 0) == 0 && base.find("-of-") != std::string::npos && base.find(".safetensors") != std::string::npos) {
-            lastError_ = "这是一个分卷模型（" + base + "）。safetensors 端上直跑需要「单个完整文件」：请先用合并工具/脚本把所有分卷拼接为单一的 .safetensors，并在同目录放置 config.json 后重试；直接加载某一卷会因权重分散在其它卷而失败。";
-            ST_LOG("分卷模型被直接加载（需先合并）：%s", modelPath.c_str());
-            return false;
-        }
+// ── 分卷（model-XX-of-YY.safetensors）合并加载辅助 ──────────────
+static std::string stDirOf(const std::string& path) {
+    auto sl = path.find_last_of("/\\");
+    return sl == std::string::npos ? "." : path.substr(0, sl + 1);
+}
+static std::string stBaseOf(const std::string& path) {
+    auto sl = path.find_last_of("/\\");
+    return sl == std::string::npos ? path : path.substr(sl + 1);
+}
+static bool stIsShardName(const std::string& base) {
+    return base.rfind("model-", 0) == 0 && base.find("-of-") != std::string::npos &&
+           base.find(".safetensors") != std::string::npos;
+}
+static int stSafeInt(const std::string& s) {
+    if (s.empty()) return 0;
+    int v = 0;
+    for (char c : s) { if (c < '0' || c > '9') break; v = v * 10 + (c - '0'); }
+    return v;
+}
+static int stShardIndex(const std::string& base) {
+    // model-00003-of-00008.safetensors -> 3
+    auto a = base.find('-');               // 跳过 "model"
+    auto b = base.find("-of-");
+    if (a == std::string::npos || b == std::string::npos) return 0;
+    return stSafeInt(base.substr(a + 1, b - a - 1));
+}
+/** 列出同目录所有分卷并按卷号升序排序（HF 命名 model-NN-of-NN.safetensors） */
+static std::vector<std::string> stFindSiblingShards(const std::string& modelPath) {
+    std::string dir = stDirOf(modelPath);
+    std::vector<std::string> out;
+    DIR* d = opendir(dir.c_str());
+    if (!d) return out;
+    struct dirent* e;
+    while ((e = readdir(d)) != nullptr) {
+        std::string nm(e->d_name);
+        if (stIsShardName(nm)) out.push_back(dir + nm);
     }
+    closedir(d);
+    std::sort(out.begin(), out.end(), [](const std::string& x, const std::string& y) {
+        return stShardIndex(stBaseOf(x)) < stShardIndex(stBaseOf(y));
+    });
+    return out;
+}
+
+/** 把一个 safetensors 分卷/单文件的全部张量拷贝进 [all]（按张量名合并，跨卷唯一） */
+static bool stLoadShardTensors(const std::string& path,
+                               std::unordered_map<std::string, std::vector<float>>& all,
+                               std::string& err) {
+    int fd = open(path.c_str(), O_RDONLY);
+    if (fd < 0) { err = "打开文件失败（路径不存在或无权限）：" + path; return false; }
     struct stat st{};
-    if (fstat(fd, &st) != 0) { lastError_ = "获取文件信息失败"; ST_LOG("获取文件信息失败：%s", modelPath.c_str()); close(fd); return false; }
+    if (fstat(fd, &st) != 0) { close(fd); err = "获取文件信息失败：" + path; return false; }
     size_t fsize = (size_t)st.st_size;
+    if (fsize < 8) { close(fd); err = "文件过小（损坏）：" + path; return false; }
     void* map = mmap(nullptr, fsize, PROT_READ, MAP_PRIVATE, fd, 0);
-    if (map == MAP_FAILED) { lastError_ = "mmap 失败（文件过大或不可读）"; ST_LOG("mmap 失败（文件过大或不可读）：%s", modelPath.c_str()); close(fd); return false; }
-    uint8_t* base = (uint8_t*)map;
-    uint64_t headerSize = *(uint64_t*)base;
-    std::string header((char*)(base + 8), (size_t)headerSize);
+    if (map == MAP_FAILED) { close(fd); err = "mmap 失败（文件过大或不可读）：" + path; return false; }
+    uint8_t* mb = (uint8_t*)map;
+    uint64_t headerSize = *(uint64_t*)mb;
+    if (headerSize + 8 > fsize) { munmap(map, fsize); close(fd); err = "文件头异常：" + path; return false; }
+    std::string header((char*)(mb + 8), (size_t)headerSize);
     nlohmann::json meta = nlohmann::json::parse(header, nullptr, false);
-    if (meta.is_discarded()) { lastError_ = "safetensors 头解析失败（文件损坏或非标准格式）"; ST_LOG("safetensors 头解析失败（文件损坏或非标准格式）：%s", modelPath.c_str()); munmap(map, fsize); close(fd); return false; }
+    if (meta.is_discarded()) { munmap(map, fsize); close(fd); err = "safetensors 头解析失败（非标准格式）：" + path; return false; }
     size_t dataBase = 8 + (size_t)headerSize;
-    std::unordered_map<std::string, std::vector<float>> all;
     for (auto& [name, info] : meta.items()) {
         if (name == "__metadata__") continue;
         if (!info.contains("dtype") || !info.contains("data_offsets")) continue;
         std::string dtype = info["dtype"].get<std::string>();
         auto off = info["data_offsets"].get<std::vector<uint64_t>>();
         auto shape = info["shape"].get<std::vector<int64_t>>();
-        const uint8_t* td = base + dataBase + off[0];
+        const uint8_t* td = mb + dataBase + off[0];
         size_t n = 1; for (int64_t s : shape) n *= (s > 0 ? (size_t)s : 1);
         std::vector<float> buf(n);
         if (dtype == "F32") { const float* p = (const float*)td; for (size_t i = 0; i < n; i++) buf[i] = p[i]; }
         else if (dtype == "F16") { const uint16_t* p = (const uint16_t*)td; for (size_t i = 0; i < n; i++) buf[i] = halfToFloat(p[i]); }
         else if (dtype == "BF16") { const uint16_t* p = (const uint16_t*)td; for (size_t i = 0; i < n; i++) buf[i] = bfloatToFloat(p[i]); }
-        else { lastError_ = "不支持的数值类型 dtype=" + dtype + "（仅支持 F32/F16/BF16）"; ST_LOG("不支持的数值类型 dtype=%s（仅支持 F32/F16/BF16）", dtype.c_str()); munmap(map, fsize); close(fd); return false; }  // 不支持的数值类型
-        all.emplace(name, std::move(buf));
+        else { munmap(map, fsize); close(fd); err = "不支持的数值类型 dtype=" + dtype + "（仅支持 F32/F16/BF16）"; return false; }
+        all[name] = std::move(buf);
     }
     munmap(map, fsize); close(fd);
+    return true;
+}
 
-    // 解析 config.json：显式传入 > 同目录 config.json > 由模型名派生 xxx.json
+
+bool SafetensorsEngine::load(const std::string& modelPath, const std::string& configPath) {
+    valid_ = false;
+    lastError_.clear();
+    layers_.clear(); kCache_.clear(); vCache_.clear(); cachePos_ = 0;
+
+    // 分卷模型（HF 命名 model-XX-of-YY.safetensors）：扫描同目录全部分卷，逐卷 mmap 合并张量，
+    // 端上免手动合并即加载；若同目录缺失兄弟分卷则报错提示。
+    std::string base = stBaseOf(modelPath);
+    std::vector<std::string> shardFiles;
+    if (stIsShardName(base)) {
+        shardFiles = stFindSiblingShards(modelPath);
+        if (shardFiles.size() <= 1) {
+            lastError_ = "分卷模型（" + base + "）：未在同目录找到全部分卷（model-XX-of-YY.safetensors）。safetensors 端上直跑需「单个完整文件或同目录全部分卷」：请确认所有分卷已下载到同一目录后重试。";
+            ST_LOG("分卷模型缺少兄弟分卷：%s", modelPath.c_str());
+            return false;
+        }
+        ST_LOG("分卷模型：发现 %zu 个分卷，开始合并加载", shardFiles.size());
+    } else {
+        shardFiles = { modelPath };
+    }
+
+    std::unordered_map<std::string, std::vector<float>> all;
+    for (auto& sp : shardFiles) {
+        if (!stLoadShardTensors(sp, all, lastError_)) {
+            ST_LOG("分卷加载失败：%s（%s）", sp.c_str(), lastError_.c_str());
+            return false;
+        }
+    }
+
+    // 解析 config.json：显式传入 > 同目录 config.json > model.json > 由模型名派生 xxx.json
     std::string cfgPath = configPath;
     if (cfgPath.empty() || cfgPath.find(".json") == std::string::npos) {
         std::string dir = ".";
@@ -140,10 +214,18 @@ bool SafetensorsEngine::load(const std::string& modelPath, const std::string& co
         std::ifstream probe(candidate);
         if (probe.good()) cfgPath = candidate;
         else {
-            cfgPath = modelPath;
-            auto p = cfgPath.find(".safetensors");
-            if (p != std::string::npos) cfgPath.replace(p, 12, ".json");  // ".safetensors" 长度 12，残留末尾 's' 会误生成 .jsons
-            else cfgPath = cfgPath + ".json";
+            // 依次尝试 model.json（部分模型以 model.* 命名）> <模型名>.json
+            std::vector<std::string> alts = { dir + "model.json" };
+            std::string derived = modelPath;
+            auto p = derived.find(".safetensors");
+            if (p != std::string::npos) derived.replace(p, 12, ".json");  // ".safetensors" 长 12
+            else derived = derived + ".json";
+            alts.push_back(derived);
+            cfgPath = dir + "config.json";  // 默认回退（即便不存在，下方解析会给出明确报错路径）
+            for (auto& c : alts) {
+                std::ifstream pr(c);
+                if (pr.good()) { cfgPath = c; break; }
+            }
         }
     }
     nlohmann::json cfgj = nlohmann::json::parse(readFile(cfgPath), nullptr, false);
@@ -209,7 +291,10 @@ std::vector<float> SafetensorsEngine::forwardToken(const std::vector<int64_t>& p
     const int H = cfg_.hidden_size, nh = cfg_.num_attention_heads, nkv = cfg_.num_key_value_heads, hd = cfg_.head_dim;
     const int group = nh / (nkv > 0 ? nkv : 1);
     std::vector<float> x(H);
-    const float* emb = embed_.data() + (size_t)prefix[pos] * H;
+    int tok = (int)prefix[pos];
+    // 字符级兜底/异常 id 越界保护：超出词表范围时回退到 0，避免 embed_ 越界读崩
+    if (tok < 0 || tok >= cfg_.vocab_size) tok = 0;
+    const float* emb = embed_.data() + (size_t)tok * H;
     for (int i = 0; i < H; i++) x[i] = emb[i];
     for (int l = 0; l < cfg_.num_hidden_layers; l++) {
         const Layer& L = layers_[l];

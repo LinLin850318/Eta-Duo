@@ -1,5 +1,16 @@
 # Eta Duo 更新日志
 
+## v0.1.14-beta（versionCode 23）
+
+### 修复
+- **safetensors 分卷模型端上直跑（核心）**：此前 `model-XX-of-YY.safetensors` 被直接拒载（提示需先合并为单文件）。C++ 引擎现自动扫描同目录全部分卷并按卷号排序合并加载权重，端上免手动合并即用；同目录缺失兄弟分卷时给出明确报错。
+- **safetensors config 路径误探**：config 解析顺序修正为 `config.json` > `model.json`（部分模型以 model.* 命名）> 由模型名派生的 `xxx.json`，修正误探 `model.json` 导致「config 解析失败」的加载失败。
+- **ONNX 模型已加载但无回复（gpt2/qwen 缺分词器，核心）**：模型目录无 `tokenizer.json` 时不再退化为字符级兜底喂越界 id 致 ORT 崩（如 gpt2 `idx=301553` 越界）。现按文件名启发回退到 APK 内嵌的 gpt2 / qwen2 分词器（资产 `assets/tokenizers/`），并对目录命名多约定匹配——`tokenizer.json` / `tokenizer_config.json` / `{不含扩展名}.tokenizer.json` / `{完整文件名}.tokenizer.json`（命中墨云合并产物 `xxx.onnx.tokenizer.json`）。
+- **ONNX 增量式 KV cache 探测（qwen 无回复）**：`past_key_values.*` 同名复用为输出（optimum 导出约定）现已正确识别两种 KV 输出命名；全前缀重编码回退时自动喂入空 KV（seq=0）以满足必需输入，修复 qwen `Missing Input: past_key_values.0.key` 不回复。
+- **字符级兜底越界保护**：ONNX 后端按 logits 输出末维推断词表大小并夹紧字符级 id；safetensors C++ 引擎在 embed 读取处对越界 token id 夹紧到 0，避免越界读崩导致整段无输出。
+- **墨云模型加载失败（分词器命名错位）**：墨云分卷合并把分词器存为 `{mergedName}.tokenizer.json`（如 `qwen1.5-0.5b_model_int8.onnx.tokenizer.json`），旧逻辑按 `nameWithoutExtension` 查找永远 miss。现覆盖完整文件名约定，墨云 ONNX 模型可正常分词并回复。
+- **HF/ModelScope safetensors/gguf 伴随文件缺失**：下载主模型时顺带拉取同目录 `config.json` 与 `tokenizer.json`（best-effort），端上直跑即加载，无需手动补齐配置文件。
+
 ## v0.1.13-beta（versionCode 22）
 
 ### 修复

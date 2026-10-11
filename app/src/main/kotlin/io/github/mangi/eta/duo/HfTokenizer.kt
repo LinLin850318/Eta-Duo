@@ -1,5 +1,6 @@
 package io.github.mangi.eta.duo
 
+import io.github.mangi.eta.agent.runtime.AgentAppContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -148,35 +149,93 @@ class HfTokenizer private constructor(
             return map
         }
 
-        /** 在模型目录尝试加载 tokenizer.json，找不到或解析失败返回 null（调用方字符级兜底） */
-        fun tryLoad(modelDir: File, baseName: String): HfTokenizer? {
+        /**
+         * 在模型目录尝试加载 tokenizer.json；找不到时按模型文件名启发回退到 APK 内嵌分词器
+         * （gpt2 / qwen2 覆盖绝大多数端侧 ONNX/LLM），仍失败返回 null（调用方字符级兜底）。
+         *
+         * 命中候选覆盖多种命名约定（已实测修复「墨云合并模型分词器找不到」问题）：
+         *  - `tokenizer.json` / `tokenizer_config.json`
+         *  - `{文件名不含扩展名}.tokenizer.json`（如 `qwen1.5-0.5b_model_int8.tokenizer.json`）
+         *  - `{完整文件名}.tokenizer.json`（如 `qwen1.5-0.5b_model_int8.onnx.tokenizer.json`，墨云合并产物）
+         */
+        fun tryLoad(modelDir: File, modelFile: File): HfTokenizer? {
+            val baseName = modelFile.nameWithoutExtension
+            val fullName = modelFile.name
             val candidates = listOf(
                 File(modelDir, "tokenizer.json"),
                 File(modelDir, "$baseName.tokenizer.json"),
+                File(modelDir, "$fullName.tokenizer.json"),
                 File(modelDir, "tokenizer_config.json"),
+                File(modelDir, "$baseName.tokenizer_config.json"),
             )
-            val jsonFile = candidates.firstOrNull { it.exists() && it.length() > 0 } ?: return null
-            return runCatching { parse(jsonFile) }.getOrNull()
+            val jsonFile = candidates.firstOrNull { it.exists() && it.length() > 0 }
+            if (jsonFile != null) {
+                return runCatching { parse(jsonFile) }.getOrNull()
+            }
+            // 目录无 tokenizer：回退到内嵌资产（按模型名启发匹配 gpt2 / qwen2）
+            return tryEmbedded(fullName)
+        }
+
+        /**
+         * 按模型文件名启发匹配 APK 内嵌分词器（[assets/tokenizers/]），覆盖端侧最常见两类：
+         *  - 含 "qwen" → qwen2_tokenizer.json（Qwen2 / Qwen1.5 词表与特殊 token 完全一致，可直接复用）
+         *  - 含 "gpt2" → gpt2_tokenizer.json
+         * 解决「gpt2/qwen ONNX 模型已加载但无回复」：缺失 tokenizer.json 时不再退化为字符级兜底喂越界 id 导致 ORT 崩。
+         */
+        private fun tryEmbedded(fullName: String): HfTokenizer? {
+            val lower = fullName.lowercase()
+            val asset = when {
+                "qwen" in lower -> "qwen2_tokenizer.json"
+                "gpt2" in lower -> "gpt2_tokenizer.json"
+                else -> return null
+            }
+            return runCatching {
+                val ctx = AgentAppContext.resolve() ?: return@runCatching null
+                ctx.assets.open("tokenizers/$asset").use { inp ->
+                    val root = Json.parseToJsonElement(inp.bufferedReader().readText()) as? JsonObject
+                        ?: return@runCatching null
+                    parseJson(root)
+                }
+            }.getOrNull().also { tk ->
+                if (tk != null) DuoLogger.i("HfTokenizer", "使用内嵌分词器：$asset（模型目录无 tokenizer.json）")
+                else DuoLogger.w("HfTokenizer", "内嵌分词器回退失败：$asset（将退化为字符级编码）")
+            }
         }
 
         private fun parse(file: File): HfTokenizer? {
             val root = Json.parseToJsonElement(file.readText()) as? JsonObject ?: return null
-            val model = root["model"] as? JsonObject ?: return null
-            val type = (model["type"] as? JsonPrimitive)?.content ?: return null
-            val eosId = (model["eos_id"] as? JsonPrimitive)?.intOrNull?.toLong()
-                ?: (root["added_tokens"] as? JsonArray)?.firstOrNull {
-                    (it as? JsonObject)?.get("special") as? JsonPrimitive != null &&
-                        (it as JsonObject)["special"]?.jsonPrimitive?.content == "true"
-                }?.let { (it as JsonObject)["id"]?.jsonPrimitive?.intOrNull?.toLong() } ?: -1L
+            return parseJson(root)
+        }
 
-            return when (type) {
-                "Unigram" -> parseUnigram(model, eosId)
-                "BPE" -> parseBpe(model, root, eosId)
+        /** 从已解析的 tokenizer.json 根对象构造分词器（文件与内嵌资产共用）。 */
+        private fun parseJson(root: JsonObject): HfTokenizer? {
+            val model = root["model"] as? JsonObject ?: return null
+            val type = (model["type"] as? JsonPrimitive)?.content ?: ""
+            val eosId = detectEos(root, model)
+
+            return when {
+                type == "Unigram" -> parseUnigram(model, eosId)
+                // BPE：标准 type=="BPE"，或 GPT2 旧格式（无 type 字段但有 vocab+merges）
+                type == "BPE" || (type.isBlank() && model.containsKey("vocab") && model.containsKey("merges")) ->
+                    parseBpe(model, root, eosId)
                 else -> {
                     DuoLogger.w("HfTokenizer", "不支持的 tokenizer 类型：$type（退化为字符级）")
                     null
                 }
             }
+        }
+
+        /** eos 检测优先级：model.eos_id > added_tokens 中内容含 im_end/endoftext > added_tokens 最大 id > -1 */
+        private fun detectEos(root: JsonObject, model: JsonObject): Long {
+            (model["eos_id"] as? JsonPrimitive)?.intOrNull?.toLong()?.let { return it }
+            val added = root["added_tokens"] as? JsonArray
+            added?.firstOrNull { at ->
+                val c = (at as? JsonObject)?.get("content")?.jsonPrimitive?.content ?: ""
+                "im_end" in c || "endoftext" in c || "eos" in c
+            }?.let { ((it as JsonObject)["id"] as? JsonPrimitive)?.intOrNull?.toLong() }?.let { return it }
+            // 兜底：取 added_tokens 中最大 id（多数模型 eos 在最后追加）
+            return added?.maxByOrNull { ((it as? JsonObject)?.get("id") as? JsonPrimitive)?.intOrNull ?: -1 }
+                ?.let { ((it as JsonObject)["id"] as? JsonPrimitive)?.intOrNull?.toLong() } ?: -1L
         }
 
         private fun parseUnigram(model: JsonObject, eosId: Long): HfTokenizer? {

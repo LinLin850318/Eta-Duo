@@ -324,6 +324,20 @@ fun ModelHubScreen() {
                         onDownload = { path, url ->
                             manager.enqueue(taskKey(item.repoId, path), url, path.substringAfterLast('/'))
                             DuoLogger.i("ModelHub", "开始下载：${item.repoId} / ${path.substringAfterLast('/')}（${source.label}）")
+                            // 伴随文件：HF/ModelScope 的 safetensors/gguf 端上直跑需同目录 config.json（及 tokenizer.json），
+                            // 主文件下载后顺带拉取（best-effort，失败不阻断主模型）。
+                            val lower = path.lowercase()
+                            if ((source == ModelHubRepository.ModelSource.HUGGINGFACE ||
+                                source == ModelHubRepository.ModelSource.MODELSCOPE) &&
+                                (lower.endsWith(".safetensors") || lower.endsWith(".gguf"))
+                            ) {
+                                val dir = url.substringBeforeLast('/')
+                                for (companion in listOf("config.json", "tokenizer.json")) {
+                                    val cUrl = "$dir/$companion"
+                                    manager.enqueue(taskKey(item.repoId, companion), cUrl, companion)
+                                }
+                                DuoLogger.i("ModelHub", "已附带拉取 config.json / tokenizer.json（${source.label}）")
+                            }
                             // 拉起前台服务
                             runCatching { context.startForegroundService(Intent(context, ModelDownloadService::class.java)) }
                         },

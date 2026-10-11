@@ -73,6 +73,8 @@ object OrtBackend : LocalBackend {
     private var textEmitted: Boolean = false
 
     private var tokenizer: HfTokenizer? = null
+    /** 词表大小（从 logits 输出末维推断），用于字符级兜底越界保护，避免喂越界 id 致 ORT 崩 */
+    private var vocabSize: Int = 0
 
     /** 探测 ORT 原生库是否可用（加载一次环境即可） */
     fun probe() {
@@ -87,7 +89,7 @@ object OrtBackend : LocalBackend {
             so.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)
             session = env!!.createSession(modelPath, so)
             classifyIo()
-            tokenizer = HfTokenizer.tryLoad(File(modelPath).parentFile ?: File("."), File(modelPath).nameWithoutExtension)
+            tokenizer = HfTokenizer.tryLoad(File(modelPath).parentFile ?: File("."), File(modelPath))
             val detail = if (mode == Mode.DECODER) {
                 "decoder(${if (requiresPast) "with_past/KV-cache" else "全前缀重编码"})" +
                     if (requiresPast) " layers=$numLayers kvHeads=$kvHeads headDim=$headDim" else ""
@@ -126,6 +128,9 @@ object OrtBackend : LocalBackend {
                 ?: outputs.keys.firstOrNull()
             requiresPast = inputs.keys.any { it.startsWith("past_key_values") || "past_key" in it }
             if (logitsName == null) { mode = Mode.UNKNOWN; return }
+            // 从 logits 输出形状末维（[1, seq, vocab]）推断词表大小，供字符级兜底越界夹紧
+            val lshape = (outputs[logitsName]?.info as? TensorInfo)?.shape
+            vocabSize = if (lshape != null && lshape.isNotEmpty()) lshape.last().toInt().coerceAtLeast(0) else 0
 
             // optimum 导出的 decoder 图带 use_cache_branch 条件节点，必须每步显式喂入布尔值
             useCacheBranchName = inputs.entries.firstOrNull {
@@ -145,12 +150,21 @@ object OrtBackend : LocalBackend {
             .sortedBy { layerOf(it) }
         val valIn = inputs.keys.filter { it.startsWith("past_key_values") && it.endsWith(".value") }
             .sortedBy { layerOf(it) }
-        val keyOut = outputs.keys.filter { it.startsWith("present_key_values") && it.endsWith(".key") }
-            .sortedBy { layerOf(it) }
-        val valOut = outputs.keys.filter { it.startsWith("present_key_values") && it.endsWith(".value") }
-            .sortedBy { layerOf(it) }
+        // present 输出命名：optimum 常把 KV 输出「原地复用」为与输入同名的 past_key_values.*，
+        // 也可能显式命名为 present_key_values.*；两种约定都识别。
+        val isKvOut: (String) -> Boolean = { n ->
+            n in keyIn || n in valIn ||
+                (n.startsWith("past_key_values") || n.startsWith("present_key_values")) &&
+                    (n.endsWith(".key") || n.endsWith(".value"))
+        }
+        val keyOut = outputs.keys.filter { it.endsWith(".key") && isKvOut(it) }.sortedBy { layerOf(it) }
+        val valOut = outputs.keys.filter { it.endsWith(".value") && isKvOut(it) }.sortedBy { layerOf(it) }
 
         if (keyIn.isEmpty() || keyOut.isEmpty() || keyIn.size != keyOut.size) {
+            // 无 present 输出：无法做增量式 KV cache。保留 past 输入名（全前缀模式下喂空 past 以满足必需输入），
+            // 回退到全前缀重编码（若存在 use_cache_branch 将自动喂 false）。
+            pastKeyIn = keyIn; pastValueIn = valIn
+            presentKeyOut = emptyList(); presentValueOut = emptyList()
             DuoLogger.d("OrtBackend", "past/present 不符合增量式 KV cache 约定（keyIn=${keyIn.size}, keyOut=${keyOut.size}），回退到全前缀重编码（若存在 use_cache_branch 将自动喂 false）")
             requiresPast = false
             return
@@ -241,7 +255,9 @@ object OrtBackend : LocalBackend {
             tk.encode(if (systemPrompt.isNotBlank()) "$systemPrompt\n$userPrompt" else userPrompt)
         } else {
             DuoLogger.w("OrtBackend", "decoder-only 模型无 tokenizer.json，使用字符级兜底（可能不符模型词表）")
-            userPrompt.map { it.code.toLong() }.toLongArray()
+            // 越界夹紧：字符码点超过词表时 clamp 到 [0, vocabSize-1]，避免喂越界 id 致 ORT 崩（如 gpt2 idx=301553）
+            val maxId = if (vocabSize > 0) (vocabSize - 1).toLong() else Long.MAX_VALUE
+            userPrompt.map { it.code.toLong().coerceAtMost(maxId).coerceAtLeast(0L) }.toLongArray()
         }
         if (ids.isEmpty()) return -1
         promptIds = ids
@@ -289,6 +305,13 @@ object OrtBackend : LocalBackend {
             }
             if (useCacheBranchName != null) {
                 inputs[useCacheBranchName!!] = boolScalar(false)  // 全前缀重编码：关闭 KV cache 分支
+            }
+            if (pastKeyIn.isNotEmpty()) {
+                // 全前缀模式下，若图声明了 past_key_values 必需输入，喂入空 KV（seq=0）以满足签名，避免 Missing Input
+                for (i in pastKeyIn.indices) {
+                    inputs[pastKeyIn[i]] = emptyPast()
+                    inputs[pastValueIn[i]] = emptyPast()
+                }
             }
             val result = s.run(inputs)
             val f = result[logitsName ?: return null].orElse(null) as? OnnxTensor ?: return null

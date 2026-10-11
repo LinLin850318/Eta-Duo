@@ -25,7 +25,7 @@ object SafetensorsBackend : LocalBackend {
         }
         tokenizer = HfTokenizer.tryLoad(
             File(modelPath).parentFile ?: File("."),
-            File(modelPath).nameWithoutExtension,
+            File(modelPath),
         )
         DuoLogger.i("SafetensorsBackend", "safetensors 模型加载成功：$modelPath，分词器=${tokenizer != null}")
         return 0

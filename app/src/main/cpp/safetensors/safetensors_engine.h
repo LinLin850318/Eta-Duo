@@ -78,9 +78,6 @@ private:
 
     const std::vector<float>* wt(const std::string& name) const;
 
-    static float halfToFloat(uint16_t h);
-    static float bfloatToFloat(uint16_t h);
-
     std::vector<float> rmsnorm(const float* x, const float* w, int n) const;
     void rope(float* vec, int headDim, int pos) const;  // 原地旋转（rotate_half 约定）
     // 单 token 在 pos 处的前向（填充 KV cache），输出 hidden
