@@ -1,5 +1,12 @@
 # Eta Duo 更新日志
 
+## v0.1.21-beta（versionCode 30）
+
+### 修复（模型推理失败 / 对话页模型切换 / 语音无法识别）
+- **本地模型推理失败（长期 bug 根治）**：`HfTokenizer.buildByteToUnicode` 的 `BYTE_LEVEL_ALPHABET` 仅约 94 个字符，但 GPT-2 字节级编码需要 256 个映射；当映射字节索引超过字母表长度时 `charAt(n)` 越界抛 `StringIndexOutOfBoundsException(length=93; index=93)`，导致所有 BPE 分词器（gpt2/qwen/llama/tamil 等）一编码即崩。改为标准 GPT-2 byte_to_unicode 算法，生成完整 256 项映射，本地模型对话恢复可用。
+- **对话页模型无法切换**：`observeRuntimeSelection` 此前未观察 `DuoPrefs` 的本地离线模型选择流，且投影逻辑把瞬态 `isChanging` 标志透传，存在竞态会把选择器按钮永久禁用。现把 `localChatModelFile` 纳入选择投影的 `combine` 实时重投影，并在投影时强制复位 `isChanging`，本地/云端切换后选择器正确反映、对话正确路由，不再卡死。
+- **语音无法识别**：在无 GMS / 系统语音服务的国产 ROM 上，`SystemSpeechRecognizer.select()` 直接返回 null 导致系统识别不可用。现增强弹性（误报 `isRecognitionAvailable=false` 时也尝试创建默认识别器，再回退 on-device）；并在 `SpeechInputController` 中：当系统识别器不可用且用户已配置云端 ASR 密钥（通义千问/豆包）时**自动回退到云端语音**，否则给出明确配置提示，避免语音彻底不可用。
+
 ## v0.1.20-beta（versionCode 29）
 
 ### 修复（本地模型对话 — 完全重写 ONNX 推理后端，根治「加载成功但不回复 / 崩溃」）

@@ -179,18 +179,32 @@ class HfTokenizer private constructor(
     companion object {
         private const val UNIGRAM_MAX_PIECE = 16
 
-        private val BYTE_LEVEL_ALPHABET =
-            "!#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~"
-
+        /**
+         * 标准 GPT-2 字节级编码（byte-level encoding）：把 256 个字节映射到 256 个互不相同的 Unicode 字符。
+         * 可打印 ASCII（33..126）+ 扩展段（161..172、174..255）直接用，其余字节用 0x100+n 范围内的字符补齐，
+         * 合计正好 256 项。
+         *
+         * 此前实现只生成了约 94 项（仅可打印段），当映射字节索引 n 超过字母表长度时 `charAt(n)` 越界，
+         * 抛 `StringIndexOutOfBoundsException(length=93; index=93)`，导致所有 BPE 分词器（gpt2/qwen/llama 等）
+         * 一编码就崩 —— 这是「本地模型推理失败」长期 bug 的根因。
+         */
         private fun buildByteToUnicode(): Map<Int, Char> {
-            val map = LinkedHashMap<Int, Char>()
-            val bs = ('!'..'~').map { it.code }
-            val b2 = ('¡'..'¬').map { it.code }
-            val b3 = ('®'..'ÿ').map { it.code }
+            val byteList = mutableListOf<Int>()
+            byteList += ('!'..'~').map { it.code }   // 33..126，94 个可打印 ASCII
+            byteList += ('¡'..'¬').map { it.code }   // 161..172
+            byteList += ('®'..'ÿ').map { it.code }   // 174..255
+            val charList = byteList.toMutableList()
             var n = 0
-            for (b in bs + b2 + b3) {
-                map[b] = BYTE_LEVEL_ALPHABET[n]
-                n++
+            for (b in 0 until 256) {
+                if (b !in byteList) {
+                    byteList.add(b)
+                    charList.add(256 + n)
+                    n++
+                }
+            }
+            val map = LinkedHashMap<Int, Char>(256)
+            for (i in byteList.indices) {
+                map[byteList[i]] = charList[i].toChar()
             }
             return map
         }

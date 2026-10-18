@@ -38,6 +38,11 @@ internal object SystemSpeechRecognizer {
         if (SpeechRecognizer.isRecognitionAvailable(appContext)) {
             return Selection(SpeechRecognizer.createSpeechRecognizer(appContext), SYSTEM_DEFAULT)
         }
+        // v0.1.21：部分国产 ROM（无 GMS）会误报 isRecognitionAvailable=false，却仍存在可用默认识别器。
+        // 即便布尔为 false 也尝试创建一次；失败由调用方错误回调兜底，不会比直接返回 null 更糟。
+        runCatching { SpeechRecognizer.createSpeechRecognizer(appContext) }.getOrNull()
+            ?.let { return Selection(it, SYSTEM_DEFAULT) }
+        // 最后回退到 on-device 识别器（若设备支持）。
         return if (SpeechRecognizer.isOnDeviceRecognitionAvailable(appContext)) {
             Selection(SpeechRecognizer.createOnDeviceSpeechRecognizer(appContext), Source(null))
         } else {

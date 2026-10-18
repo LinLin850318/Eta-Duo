@@ -62,58 +62,27 @@ internal class SpeechInputController(
                     else SpeechSettingsRepository.credentials(context)
                 validateSpeechSettings(config, secrets, synthesis = false)
                 if (config.asr == AsrProvider.SYSTEM) {
-                    startSystem(session)
-                    awaitCancellation()
+                    if (SystemSpeechRecognizer.select(context) != null) {
+                        startSystem(session)
+                        awaitCancellation()
+                    } else {
+                        // 本设备无系统语音识别服务（常见于无 GMS / 国产 ROM）：自动回退到已配置密钥的云端 ASR，
+                        // 否则明确提示用户去设置里配置云端语音，避免语音彻底不可用。
+                        val fallback = resolveSystemFallback()
+                        if (fallback != null) {
+                            mutableState.value = SpeechInputState(
+                                phase = EtaSpeechPhase.STARTING,
+                                progress = context.getString(R.string.voice_system_fallback_cloud),
+                            )
+                            runCloudRecognition(session, fallback.first, fallback.second)
+                        } else {
+                            mutableState.value = SpeechInputState(
+                                error = context.getString(R.string.voice_no_system_speech_fallback),
+                            )
+                        }
+                    }
                 } else {
-                    val audio = SpeechRecorder()
-                    recorder = audio
-                    fun update(transform: (SpeechInputState) -> SpeechInputState) {
-                        scope.launch(Dispatchers.Main.immediate) {
-                            if (generation == session) mutableState.value = transform(mutableState.value)
-                        }
-                    }
-                    val text = coroutineScope {
-                        var recording: Job? = null
-                        val begin = {
-                            if (recording == null) {
-                                beforeCapture()
-                                capturing = true
-                                recording = launch {
-                                    try {
-                                        audio.record(
-                                            onReady = { update { it.copy(phase = EtaSpeechPhase.LISTENING, progress = "正在聆听，点击完成结束") } },
-                                            onLevel = { level -> update { it.copy(level = level) } },
-                                        )
-                                    } finally {
-                                        if (generation == session) releaseCapture()
-                                    }
-                                    update { it.copy(phase = EtaSpeechPhase.RECOGNIZING, level = 0f, progress = "正在识别") }
-                                }
-                            }
-                            Unit
-                        }
-                        try {
-                            if (config.asr == AsrProvider.QWEN_REALTIME || config.asr == AsrProvider.DOUBAO) {
-                                recognizeSpeechStream(config, secrets, audio.frames, begin,
-                                    onPreview = { preview -> update { it.copy(preview = preview) } },
-                                    onEndpoint = { audio.finish() }, automaticEndpoint = automaticEndpoint)
-                            } else {
-                                begin()
-                                val wav = withTimeout(65_000) { collectSpeechAudio(audio.frames) }
-                                recognizeSpeechFile(context, config, secrets, wav) { progress ->
-                                    update { it.copy(phase = EtaSpeechPhase.RECOGNIZING, progress = progress) }
-                                }
-                            }
-                        } finally {
-                            audio.cancel()
-                            recording?.cancel()
-                        }
-                    }
-                    if (text.isBlank()) throw SpeechFailure(SpeechErrorCode.NO_SPEECH, "没有识别到语音，请重试")
-                    if (generation == session) {
-                        cancel()
-                        onResult(text)
-                    }
+                    runCloudRecognition(session, config, secrets)
                 }
             } catch (error: Exception) {
                 if (error is CancellationException && error !is kotlinx.coroutines.TimeoutCancellationException) throw error
@@ -130,6 +99,79 @@ internal class SpeechInputController(
             } finally {
                 if (generation == session) cancel()
             }
+        }
+    }
+
+    /**
+     * 系统识别器不可用时的回退：若用户已配置任一云端 ASR 的密钥（通义千问/豆包），返回对应的
+     * (配置, 凭据)，交由 [runCloudRecognition] 走云端识别（无需设备 GMS）。未配置则返回 null。
+     */
+    private suspend fun resolveSystemFallback(): Pair<SpeechSettings, SpeechCredentials>? {
+        val creds = runCatching { SpeechSettingsRepository.credentials(context) }.getOrNull() ?: return null
+        val candidate = listOf(
+            AsrProvider.QWEN_REALTIME to creds.qwenAsr,
+            AsrProvider.QWEN_FILE to creds.qwenAsr,
+            AsrProvider.QWEN_FLASH to creds.qwenAsr,
+            AsrProvider.DOUBAO to creds.doubaoAsr,
+        ).firstOrNull { (_, key) -> key.isNotBlank() } ?: return null
+        val config = SpeechSettingsRepository.settings().copy(asr = candidate.first)
+        return config to creds
+    }
+
+    /** 云端 ASR 识别：录音后调用通义千问实时/豆包流式，或非实时模型走文件识别。 */
+    private suspend fun runCloudRecognition(
+        session: Long,
+        config: SpeechSettings,
+        secrets: SpeechCredentials,
+    ) {
+        val audio = SpeechRecorder()
+        recorder = audio
+        fun update(transform: (SpeechInputState) -> SpeechInputState) {
+            scope.launch(Dispatchers.Main.immediate) {
+                if (generation == session) mutableState.value = transform(mutableState.value)
+            }
+        }
+        val text = coroutineScope {
+            var recording: Job? = null
+            val begin = {
+                if (recording == null) {
+                    beforeCapture()
+                    capturing = true
+                    recording = launch {
+                        try {
+                            audio.record(
+                                onReady = { update { it.copy(phase = EtaSpeechPhase.LISTENING, progress = "正在聆听，点击完成结束") } },
+                                onLevel = { level -> update { it.copy(level = level) } },
+                            )
+                        } finally {
+                            if (generation == session) releaseCapture()
+                        }
+                        update { it.copy(phase = EtaSpeechPhase.RECOGNIZING, level = 0f, progress = "正在识别") }
+                    }
+                }
+                Unit
+            }
+            try {
+                if (config.asr == AsrProvider.QWEN_REALTIME || config.asr == AsrProvider.DOUBAO) {
+                    recognizeSpeechStream(config, secrets, audio.frames, begin,
+                        onPreview = { preview -> update { it.copy(preview = preview) } },
+                        onEndpoint = { audio.finish() }, automaticEndpoint = automaticEndpoint)
+                } else {
+                    begin()
+                    val wav = withTimeout(65_000) { collectSpeechAudio(audio.frames) }
+                    recognizeSpeechFile(context, config, secrets, wav) { progress ->
+                        update { it.copy(phase = EtaSpeechPhase.RECOGNIZING, progress = progress) }
+                    }
+                }
+            } finally {
+                audio.cancel()
+                recording?.cancel()
+            }
+        }
+        if (text.isBlank()) throw SpeechFailure(SpeechErrorCode.NO_SPEECH, "没有识别到语音，请重试")
+        if (generation == session) {
+            cancel()
+            onResult(text)
         }
     }
 

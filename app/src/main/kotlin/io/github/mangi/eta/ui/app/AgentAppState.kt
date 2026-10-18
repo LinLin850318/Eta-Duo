@@ -178,39 +178,56 @@ internal class AgentAppState(
         }
     }
 
+    /**
+     * 对话页模型选择投影输入。除云端 provider/模型外，额外纳入 [DuoPrefs] 的本地离线模型选择，
+     * 使本地/云端切换实时反映到选择器，不再依赖 selectModel 的就地 mutate（会被后续投影覆盖）。
+     */
+    private data class RuntimeSelectionInput(
+        val providerId: String?,
+        val modelId: String?,
+        val providers: List<io.github.mangi.eta.data.model.ProviderSetting>,
+        val localChatModelFile: String?,
+    )
+
     private fun observeRuntimeSelection() {
         scope.launch(Dispatchers.IO) {
             combine(
                 RuntimeConfigRepository.selectedProviderIdFlow(),
                 RuntimeConfigRepository.selectedModelIdFlow(),
                 ProviderRepository.providersFlow(),
-            ) { providerId, modelId, providers ->
-                Triple(providerId, modelId, providers)
+                io.github.mangi.eta.duo.DuoPrefs.state,
+            ) { providerId, modelId, providers, duoPrefs ->
+                RuntimeSelectionInput(
+                    providerId = providerId,
+                    modelId = modelId,
+                    providers = providers,
+                    localChatModelFile = duoPrefs.localChatModelFile,
+                )
             }
                 .distinctUntilChanged()
-                .collectLatest { (providerId, modelId, providers) ->
+                .collectLatest { input ->
                     // v0.1.7：本地分组展示全部本地模型（含非 GGUF），让对话页有可选入口；
                     // 非 GGUF 在 selectModel 选中时给出「引擎暂不支持」的诚实提示，而非静默失败。
                     val localModels = runCatching {
                         io.github.mangi.eta.duo.DuoModelStore.listAll(appContext)
                     }.getOrDefault(emptyList())
                     // 若用户选用了本地离线模型，以 local:<fileName> 注入选中态，重启后保持选择。
-                    val selectedId = io.github.mangi.eta.duo.DuoPrefs.state.value.localChatModelFile
+                    val selectedId = input.localChatModelFile
                         ?.takeIf { fn -> localModels.any { it.fileName == fn } }
                         ?.let { "local:$it" }
-                        ?: modelId
+                        ?: input.modelId
                     val pickerState = AgentModelPickerProjector.project(
-                        providers = providers,
-                        selectedProviderId = providerId,
+                        providers = input.providers,
+                        selectedProviderId = input.providerId,
                         selectedModelId = selectedId,
                         localModels = localModels,
                     )
                     val capabilities = RuntimeConfigRepository.currentRuntimeConfig()
                         ?.reasoningCapabilities
                     withContext(Dispatchers.Main) {
-                        modelPickerState = pickerState.copy(
-                            isChanging = modelPickerState.isChanging,
-                        )
+                        // 投影只反映持久化选择；瞬态 isChanging 由 selectModel 单独管理并在其收尾复位，
+                        // 此处强制置 false，避免残留 true 把选择器按钮永久禁用（即"模型无法切换"）。
+                        modelPickerState = pickerState.copy(isChanging = false)
                         applyReasoningCapabilities(capabilities)
                     }
                 }
