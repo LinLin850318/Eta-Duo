@@ -1,5 +1,11 @@
 # Eta Duo 更新日志
 
+## v0.1.22-beta（versionCode 31）
+
+### 修复（本地模型「已运行但 0 tokens」根治 + 极小众架构兼容）
+- **本地模型推理 0 tokens（本次真因）**：`OrtBackend.classifyIo` 在图「无 present 输出」分支（llama2-15m / qwen1.5-0.5b 等 `past_key_values` 为必需输入但无 present 的图）**漏调 `parseKvDims`**，导致 `kvHeads/headDim` 保持 0，`emptyPast()` 喂出 `[1,1,0,1]`，与模型真实 KV `[1,kvHeads,seq,headDim]`（如 `[1,6,0,48]`）不符，抛 `ORT_INVALID_ARGUMENT: Got invalid dimensions for input: past_key_values.0.key`（index 1/3 越界），`forwardFull` 返回 null → 对话页「模型已运行但未返回文字」。现**无论有无 present 都从 past 输入真实张量形状推导头维**，空 KV 仅把序列维置 0，彻底修复。
+- **KV 张量命名兼容极小众架构（无 config 也能正确加载）**：`isKvName` 原来只认 `past_key_values`/`present_key_values` + `.key`/`.value` 后缀，对 `k_cache`/`v_cache`/`key.0`/`value.0` 等非标准命名会漏检或误判。现拆分为 `is4dFloat`（KV 必为 4D FLOAT，天然排除 3D logits）+ `isKvTensorName`/`isKeyTensor`/`isValueTensor`（放宽门控与 key/value 区分），并新增 `findPresent`：按 显式 present/out/new 命名 → 与 past 同名（merged 图）→ past→present/out 重命名 → 层号排序 四层回退定位 present 输出，无 config 也能正确识别增量式/全前缀路径与头维。
+
 ## v0.1.21-beta（versionCode 30）
 
 ### 修复（模型推理失败 / 对话页模型切换 / 语音无法识别）

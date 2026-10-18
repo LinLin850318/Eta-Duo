@@ -26,8 +26,10 @@ import kotlin.random.Random
  *        后续每步喂 1 token + 历史 KV，最快最省；
  *      - **全前缀重编码（其余所有情况：纯 `use_cache=False` 图 / 无 present 的 merged 图）**：
  *        每步把 `[prompt+已生成]` 整体重跑，最稳、彻底规避 KV 张量管理越界；若图声明了
- *        `past_key_values` 必需输入则喂正确形状 `[1,kvHeads,0,headDim]` 的空 KV 满足签名；
- *        若有 `use_cache_branch` 输入则喂 `false` 走全计算路径。
+ *        `past_key_values` 必需输入则喂空 KV 满足签名——空 KV 形状**从 past 输入真实张量形状推导**
+ *        （kvHeads/headDim/序列布局均按真实维度，无需 config），此前误按 0 头维导致 ORT 越界、0 tokens；
+ *        若有 `use_cache_branch` 输入则喂 `false` 走全计算路径。KV 张量命名判定已放宽
+ *        （兼容 k_cache/v_cache/key.0/value.0 等非标准命名的小众架构）。
  *
  *  3. **采样**：默认贪心；`temp>0` 时温度 softmax + top-p 采样（更自然、避免重复死循环）；
  *     输入 id 越界夹紧到 `[0, vocab-1]`；空 logits 兜底。
@@ -69,6 +71,9 @@ object OrtBackend : LocalBackend {
 
     // 全前缀重编码：图声明了 past 必需输入（但无 present 输出）时，每步喂空 KV 满足签名
     private var requiresEmptyPastInput: Boolean = false
+
+    // past 输入的真实形状（构造空 KV 时作为基底，确保头维/序列布局与模型一致；无 config 也能正确推导）
+    private var pastShape: LongArray? = null
 
     // ── 提示词与采样 ──────────────────────────────────────────
     private var systemPrompt: String = ""
@@ -169,16 +174,25 @@ object OrtBackend : LocalBackend {
             val lshape = (outputs[logitsName]?.info as? TensorInfo)?.shape
             vocabSize = if (lshape != null && lshape.isNotEmpty()) lshape.last().toInt().coerceAtLeast(0) else 0
 
-            // 探测 past/present KV 张量（KV 张量名必含 key/value 后缀，天然排除 attention_mask/position_ids）
-            val pk = inputs.keys.filter { isKvName(it) && it.endsWith(".key") }.sortedBy { layerOf(it) }
-            val pv = inputs.keys.filter { isKvName(it) && it.endsWith(".value") }.sortedBy { layerOf(it) }
+            // 探测 past/present KV 张量：KV 缓存为 4D FLOAT，天然排除 logits(3D)/attention_mask/position_ids。
+            // 命名规则放宽以兼容非标准张量名（无 config 的小众架构）：
+            //   key   → 以 .key/_key 结尾、含 k_cache、或以 .k 结尾；
+            //   value → 以 .value/_value 结尾、含 v_cache、或以 .v 结尾；
+            //   KV 门控 → 名含 key/value/kv/k_cache/v_cache/key_values 之一。
+            val inKv = inputs.filter { (k, v) -> is4dFloat(v) && isKvTensorName(k) }
+            val outKv = outputs.filter { (k, v) -> k != logitsName && is4dFloat(v) && isKvTensorName(k) }
+
+            val pk = inKv.keys.filter { isKeyTensor(it) }.sortedBy { layerOf(it) }
+            val pv = inKv.keys.filter { isValueTensor(it) }.sortedBy { layerOf(it) }
             pastKeyIn = pk
             pastValueIn = pv
-            val ok = outputs.keys.filter { isKvName(it) && it.endsWith(".key") }.sortedBy { layerOf(it) }
-            val ov = outputs.keys.filter { isKvName(it) && it.endsWith(".value") }.sortedBy { layerOf(it) }
+
+            val ok = findPresent(outKv, pk) { isKeyTensor(it) }
+            val ov = findPresent(outKv, pv) { isValueTensor(it) }
 
             // 严格判定增量式：past 输入与 present 输出都存在、数量相等且等于层数
-            val hasPresent = ok.isNotEmpty() && ov.isNotEmpty() && ok.size == ov.size && ok.size == pk.size
+            val hasPresent = pk.isNotEmpty() && ok.isNotEmpty() && ov.isNotEmpty()
+                && ok.size == ov.size && ok.size == pk.size && pk.size == pv.size
             if (hasPresent) {
                 requiresPast = true
                 presentKeyOut = ok
@@ -188,6 +202,9 @@ object OrtBackend : LocalBackend {
             } else {
                 requiresPast = false
                 requiresEmptyPastInput = pk.isNotEmpty()
+                // 即便无 present，也必须从 past 输入形状取真实头维：否则空 KV 喂 [1,1,0,1]，
+                // 与模型真实 [1,kvHeads,seq,headDim] 不符，抛 ORT_INVALID_ARGUMENT（index 1/3 越界）→ 推理 0 tokens。
+                parseKvDims(inputs)
                 // use_cache_branch 仅全前缀路径需要（增量路径有 present 输出，不走该分支）
                 useCacheBranchName = inputs.entries.firstOrNull {
                     isBool(it) && it.key.contains("use_cache_branch", ignoreCase = true)
@@ -207,18 +224,26 @@ object OrtBackend : LocalBackend {
             ?.let { return it }
         val floats = outputs.entries.filter { isFloat(it) }
         if (floats.size == 1) return floats[0].key
-        floats.firstOrNull { !isKvName(it.key) }?.key?.let { return it }
+        floats.firstOrNull { !isKvTensorName(it.key) }?.key?.let { return it }
         return floats.firstOrNull()?.key
     }
 
-    /** 从 past 输入形状读真实 KV 头维（决定空 KV 形状与注意力拼接正确性）。 */
+    /** 从 past 输入形状读真实 KV 头维（决定空 KV 形状与注意力拼接正确性），并缓存形状供构造空 KV。 */
     private fun parseKvDims(inputs: Map<String, NodeInfo>) {
         numLayers = pastKeyIn.size
+        pastShape = null
         if (pastKeyIn.isNotEmpty()) {
             val dims = (inputs[pastKeyIn.first()]?.info as? TensorInfo)?.shape
-            if (dims != null && dims.size >= 4) {
-                kvHeads = dims[1].toInt().coerceAtLeast(1)
-                headDim = dims[3].toInt().coerceAtLeast(1)
+            if (dims != null && dims.size == 4) {
+                pastShape = dims.copyOf()
+                // 序列维为动态/空维（通常为 -1 或 0），其余两维为 num_kv_heads 与 head_dim。
+                // 兼容两种 4D 布局：[batch, kvHeads, seq, headDim]（optimum 标准）与 [batch, seq, kvHeads, headDim]。
+                val dynIdx = dims.indexOfFirst { it <= 0L }
+                val headDims = dims.mapIndexed { i, d ->
+                    if (i != 0 && i != dynIdx) d.toInt().coerceAtLeast(1) else null
+                }.filterNotNull()
+                kvHeads = headDims.getOrNull(0) ?: 1
+                headDim = headDims.getOrNull(1) ?: 1
             }
         }
         if (kvHeads <= 0) kvHeads = 1
@@ -234,12 +259,67 @@ object OrtBackend : LocalBackend {
     private fun isBool(e: Map.Entry<String, NodeInfo>): Boolean =
         (e.value.info as? TensorInfo)?.type == OnnxJavaType.BOOL
 
-    /** KV 张量名判定：含 past/present 且以 .key/.value 结尾（排除 attention_mask / position_ids）。 */
-    private fun isKvName(name: String): Boolean {
+    /** 4 维 FLOAT 张量判定（KV 缓存为 4D FLOAT；logits 为 3D，可借此排除）。 */
+    private fun is4dFloat(v: NodeInfo): Boolean {
+        val t = v.info as? TensorInfo ?: return false
+        return t.type == OnnxJavaType.FLOAT && t.shape.size == 4
+    }
+
+    /** KV 张量名门控：放宽以兼容非标准命名（无 config 的小众架构）。 */
+    private fun isKvTensorName(name: String): Boolean {
         val n = name.lowercase()
-        return (n.contains("past_key_values") || n.contains("present_key_values") ||
-            n.contains("past_key") || n.contains("present_key")) &&
-            (n.endsWith(".key") || n.endsWith(".value"))
+        return n.contains("key") || n.contains("value") || n.contains("kv")
+            || n.contains("k_cache") || n.contains("v_cache")
+            || n.contains("key_cache") || n.contains("value_cache")
+            || n.contains("key_values")
+    }
+
+    /** 判定为 key 类 KV 张量（避免 key_values 中含 value 子串造成的歧义）。 */
+    private fun isKeyTensor(name: String): Boolean {
+        val n = name.lowercase()
+        return n.endsWith(".key") || n.endsWith("_key") || n.contains("k_cache") || n.endsWith(".k")
+            || (n.contains("key") && !n.contains("value"))
+    }
+
+    /** 判定为 value 类 KV 张量。 */
+    private fun isValueTensor(name: String): Boolean {
+        val n = name.lowercase()
+        return n.endsWith(".value") || n.endsWith("_value") || n.contains("v_cache") || n.endsWith(".v")
+            || (n.contains("value") && !n.contains("key"))
+    }
+
+    /**
+     * 在非标准命名下定位 present 输出（与 past 输入成对）：
+     *  1) 显式含 present/out/new 的命名；2) 与 past 同名（merged 图把更新 KV 以同名输出）；
+     *  3) past 名中 past→present/out 替换可命中；4) 按层号排序配对（兜底）。
+     * 任一层级数量对齐即采用，否则返回空（视为无 present，走全前缀重编码）。
+     */
+    private fun findPresent(
+        outKv: Map<String, NodeInfo>,
+        past: List<String>,
+        isType: (String) -> Boolean,
+    ): List<String> {
+        if (past.isEmpty()) return emptyList()
+        val outs = outKv.filter { (k, _) -> isType(k) }.keys
+        // 1) 显式 present/out/new
+        val explicit = outs.filter { k ->
+            k.lowercase().let { it.contains("present") || it.contains("out") || it.contains("new") }
+        }.sortedBy { layerOf(it) }
+        if (explicit.size == past.size) return explicit
+        // 2) 与 past 同名（merged 图）
+        val same = past.filter { p -> outs.any { it == p } }
+        if (same.size == past.size) return same
+        // 3) past→present/out 重命名
+        val renamed = past.mapNotNull { p ->
+            outs.firstOrNull { it.equals(p.replace("past", "present"), ignoreCase = true) }
+                ?: outs.firstOrNull { it.equals(p.replace("past_", "out_"), ignoreCase = true) }
+                ?: outs.firstOrNull { it.equals(p.replace("past_key", "present_key"), ignoreCase = true) }
+        }
+        if (renamed.size == past.size) return renamed
+        // 4) 层号排序配对兜底
+        val byLayer = outs.sortedBy { layerOf(it) }
+        if (byLayer.size == past.size) return byLayer
+        return emptyList()
     }
 
     /** 从 `past_key_values.12.key` 形式提取层号（用于排序）。 */
@@ -455,13 +535,19 @@ object OrtBackend : LocalBackend {
     }
 
     /**
-     * 构造空 KV 张量（首步 past / 全前缀空 KV）：形状 [1, kvHeads, 0, headDim]。
-     * 对齐 optimum/transformers.js 范式：即便图未输出 present（merged 图），也必须喂入**正确头维**的空 KV，
-     * 否则喂 [1,0,0,0] 会令 ORT 按 kvHeads=0/headDim=0 合并 KV / 注意力时访问长度=seq 的缓冲下标 seq，
-     * 抛 ArrayIndexOutOfBoundsException（历史反复出现的「length=seq; index=seq」崩溃）。
+     * 构造空 KV 张量（首步 past / 全前缀空 KV）：以 past 输入真实形状为基底，仅把序列维（动态/空维）置 0，
+     * 头维保持模型真实值。此前错误地把 kvHeads/headDim 当作 0，喂出 [1,1,0,1]，与模型真实
+     * [1,kvHeads,seq,headDim]（如 llama2-15m 的 [1,6,0,48]）不符，抛
+     * `ORT_INVALID_ARGUMENT: Got invalid dimensions for input: past_key_values.0.key`
+     * （index 1/3 越界）——正是「模型已运行但返回 0 tokens」的根因（v0.1.22 修复）。
      */
     private fun emptyPast(): OnnxTensor {
-        val shape = longArrayOf(1L, kvHeads.toLong().coerceAtLeast(1), 0L, headDim.toLong().coerceAtLeast(1))
+        val base = pastShape
+            ?: longArrayOf(1L, kvHeads.toLong().coerceAtLeast(1), 0L, headDim.toLong().coerceAtLeast(1))
+        val shape = base.copyOf()
+        val dynIdx = shape.indexOfFirst { it <= 0L }   // 序列维（动态/-1 或已为 0）
+        if (dynIdx >= 0) shape[dynIdx] = 0L
+        for (i in shape.indices) if (shape[i] <= 0L) shape[i] = 1L   // 其余符号维兜底为 1
         return OnnxTensor.createTensor(env, FloatBuffer.wrap(floatArrayOf()), shape)
     }
 
