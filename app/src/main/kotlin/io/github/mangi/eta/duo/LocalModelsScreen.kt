@@ -364,7 +364,7 @@ fun LocalModelsScreen() {
                                     }
                                 )
                             }
-                            if (DuoLocalEngine.load(resolved.absolutePath) != 0) throw RuntimeException("模型加载失败")
+                            if (DuoLocalEngine.load(resolved.absolutePath) != 0) throw RuntimeException("模型加载失败：${DuoLocalEngine.lastError()}")
                             DuoLocalEngine.setParams(temperature, topP)
                             if (DuoLocalEngine.prepare() != 0) throw RuntimeException("上下文准备失败")
                             DuoLocalEngine.processSystemPrompt(systemPrompt)

@@ -1,5 +1,16 @@
 # Eta Duo 更新日志
 
+## v0.1.20-beta（versionCode 29）
+
+### 修复（本地模型对话 — 完全重写 ONNX 推理后端，根治「加载成功但不回复 / 崩溃」）
+- **ONNX 推理后端完全重写（彻底修复历史累积脆弱性）**：原 `OrtBackend` 是主力本地后端（HF/ModelScope/墨云下载的 ONNX 小模型均走它），但存在结构性缺陷导致「模型已加载但对话无法使用」。现重写为统一、健壮的自回归解码器：
+  - **稳健 I/O 探测**：正确识别 `logits` 输出（优先按名、再排除 KV 张量），彻底消除旧实现用 `outputs.firstOrNull{FLOAT}` 误把 `present_key_values` 当 logits、导致词表维度错乱/解码全错的隐患；识别可选 `attention_mask` / `position_ids`，全前缀路径每步正确喂入 `position_ids` 避免 RoPE 模型生成退化。
+  - **双解码策略（严格探测选择）**：标准 `with_past`（past 输入 + present 输出一一对应）走增量式 KV cache（最快最省）；其余（纯 `use_cache=False` 图 / 无 present 的墨云 merged 图）统一走**全前缀重编码**，每步重跑完整前缀、彻底规避 KV 张量管理越界；图若声明 `past` 必需输入则喂正确形状 `[1,kvHeads,0,headDim]` 空 KV、若有 `use_cache_branch` 则喂 `false` 走全计算路径。
+  - **采样**：默认贪心；`temp>0` 时温度 softmax + top-p 采样（更自然、避免重复死循环）；输入 id 越界夹紧到 `[0,vocab-1]`；空 logits 兜底。
+  - **分词与停止**：优先同目录/HF 内嵌 `tokenizer.json`，缺失则字符级兜底并 clamp；正确识别 eos 即停止，避免空/无限生成；全链路详细日志便于定位。
+- **分词器覆盖增强**：`HfTokenizer` 在原有 Unigram/BPE 基础上新增 **WordPiece（BERT / DistilBERT / Electra / RoBERTa 等）** 支持；eos/特殊 token 识别更稳健（兼顾 `model.eos_id` / `tokenizer_config.eos_token` / `added_tokens`），避免小众架构分词错乱导致乱码或空回复。
+- **门面错误透传**：`DuoLocalEngine` 加载失败时透传后端具体根因（如「无法识别模型 I/O 约定」「GGUF 加载失败：llama.cpp 返回 null…」），对话页/本地推理页直接展示，不再笼统报「模型加载失败 / Runtime 运行失败」而无根因。
+
 ## v0.1.19-beta（versionCode 28）
 
 ### 修复

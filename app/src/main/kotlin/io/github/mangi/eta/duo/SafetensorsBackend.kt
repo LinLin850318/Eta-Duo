@@ -17,12 +17,17 @@ object SafetensorsBackend : LocalBackend {
     private var tokenizer: HfTokenizer? = null
     private var systemPrompt: String = ""
 
+    /** 最近一次失败原因（供门面/UI 透传，便于定位） */
+    var lastError: String = ""
+
     override fun load(modelPath: String): Int {
         val rc = SafetensorsJni.load(modelPath)
         if (rc != 0) {
-            DuoLogger.e("SafetensorsBackend", "safetensors 加载失败：${SafetensorsJni.lastError()}")
+            lastError = SafetensorsJni.lastError()
+            DuoLogger.e("SafetensorsBackend", "safetensors 加载失败：$lastError")
             return rc
         }
+        lastError = ""
         tokenizer = HfTokenizer.tryLoad(
             File(modelPath).parentFile ?: File("."),
             File(modelPath),

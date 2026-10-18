@@ -36,6 +36,9 @@ object DuoLocalEngine {
     /** 当前已加载模型所属后端；未加载为 null */
     private var currentBackend: LocalBackend? = null
 
+    /** 最近一次加载/推理失败的人类可读原因（调用方在 load!=0 后可读取，用于 UI 提示） */
+    var lastErrorMsg: String = ""
+
     init {
         // GGUF 后端：加载原生库（失败则 gguf 不可用，但不影响 ONNX）
         ggufAvailable = try {
@@ -135,26 +138,48 @@ object DuoLocalEngine {
         return 0
     }
 
-    /** 加载模型，按格式（扩展名或内容嗅探）分派后端；返回 0 表示成功 */
+    /** 加载模型，按格式（扩展名或内容嗅探）分派后端；返回 0 表示成功，非 0 时 [lastError] 给出原因 */
     fun load(modelPath: String): Int {
         val fmt = sniffFormat(modelPath)
-        val backend = when (fmt) {
+        val backend: LocalBackend = when (fmt) {
             "gguf" -> LlamaBackend
             "onnx" -> OrtBackend
             "safetensors" -> SafetensorsBackend
             else -> {
-                DuoLogger.w("DuoLocalEngine", "不支持的本地模型格式：$modelPath")
+                lastErrorMsg = "不支持的本地模型格式：${fmt.ifBlank { "未知" }}（引擎仅支持 GGUF / ONNX / safetensors）"
+                DuoLogger.w("DuoLocalEngine", lastErrorMsg)
                 return -1
             }
         }
         if (!supportsFile(modelPath)) {
-            DuoLogger.w("DuoLocalEngine", "对应后端不可用，无法加载：$modelPath")
+            lastErrorMsg = when (fmt) {
+                "gguf" -> "GGUF 后端未集成（libduogguf 原生库缺失），无法加载"
+                "onnx" -> "ONNX 后端未集成（ONNX Runtime 不可用），无法加载"
+                "safetensors" -> "safetensors 后端未集成（libsafetensors 原生库缺失），无法加载"
+                else -> "对应后端不可用，无法加载：$modelPath"
+            }
+            DuoLogger.w("DuoLocalEngine", lastErrorMsg)
             return -1
         }
         val rc = backend.load(modelPath)
+        if (rc != 0) {
+            lastErrorMsg = when (backend) {
+                is OrtBackend -> OrtBackend.lastError.ifBlank { "ONNX 模型加载失败" }
+                is LlamaBackend -> LlamaBackend.lastError.ifBlank { "GGUF 模型加载失败" }
+                is SafetensorsBackend -> SafetensorsBackend.lastError.ifBlank { "safetensors 模型加载失败" }
+                else -> "模型加载失败"
+            }
+            DuoLogger.w("DuoLocalEngine", "模型加载失败：$lastErrorMsg")
+        } else {
+            lastErrorMsg = ""
+            currentBackend = backend
+        }
         currentBackend = if (rc == 0) backend else null
         return rc
     }
+
+    /** 读取最近一次失败原因（用于 UI 精确提示，避免笼统的「模型加载失败」） */
+    fun lastError(): String = lastErrorMsg
 
     fun prepare(): Int = currentBackend?.prepare() ?: -1
     fun setParams(temp: Float, topP: Float) = currentBackend?.setParams(temp, topP)

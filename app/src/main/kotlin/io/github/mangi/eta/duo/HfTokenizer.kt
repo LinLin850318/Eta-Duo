@@ -14,15 +14,15 @@ import java.io.File
 import java.text.Normalizer
 
 /**
- * 极简 HuggingFace `tokenizer.json` 加载器，覆盖端侧 ONNX LLM 最常见的两类：
+ * 极简 HuggingFace `tokenizer.json` 加载器，覆盖端侧 ONNX/safetensors LLM 最常见的三类：
  *  - **Unigram**（T5 / mT5 等）：greedy longest-match + 字节回退 `<0xXX>`；
- *  - **BPE**（GPT-2 / Llama 等）：ByteLevel 字节级编码 + merges 合并。
+ *  - **BPE**（GPT-2 / Llama / Qwen2 等）：ByteLevel 字节级编码 + merges 合并；
+ *  - **WordPiece**（BERT / DistilBERT / Electra / RoBERTa 等）：Basic+BertPreTokenizer 简化切分 + 子词匹配。
  *
  * 不含 normalizer / post_processor 的高级语义（仅做 NFC 规整与可选 metaspace 前缀），
- * 对多数端侧 ONNX LLM 够用。若模型目录无 `tokenizer.json` 或类型不支持，[tryLoad] 返回
- * null，调用方（[OrtBackend]）退化为字符级编码。
+ * 对多数端侧模型够用。若目录无 `tokenizer.json` 或类型不支持，[tryLoad] 返回 null，调用方退化为字符级编码。
  *
- * 注意：分词器与具体模型强绑定，真机/模型校验有助于微调个别模型 I/O（沙箱无模型文件，无法端到端验证）。
+ * 注意：分词器与具体模型强绑定，真机 / 模型校验有助于微调个别模型 I/O（沙箱无模型文件，无法端到端验证）。
  */
 class HfTokenizer private constructor(
     private val type: String,
@@ -36,6 +36,7 @@ class HfTokenizer private constructor(
     override fun encode(text: String): LongArray = when (type) {
         "Unigram" -> encodeUnigram(text)
         "BPE" -> encodeBpe(text)
+        "WordPiece" -> encodeWordPiece(text)
         else -> longArrayOf()
     }
 
@@ -44,6 +45,7 @@ class HfTokenizer private constructor(
         return when (type) {
             "Unigram" -> unescapeUnigram(piece)
             "BPE" -> unescapeBpe(piece)
+            "WordPiece" -> piece.replace("##", "")
             else -> piece
         }
     }
@@ -64,7 +66,6 @@ class HfTokenizer private constructor(
             if (matched >= 0) {
                 ids.add(matched); i += matchedLen
             } else {
-                // 字节回退：把当前字符按 UTF-8 拆字节，逐个查 <0xXX>
                 val bytes = norm.substring(i, i + 1).toByteArray(Charsets.UTF_8)
                 var consumed = false
                 for (b in bytes) {
@@ -82,8 +83,6 @@ class HfTokenizer private constructor(
         if (piece.startsWith("<0x")) {
             val hex = piece.substring(3, 5)
             val byte = runCatching { hex.toInt(16).toByte() }.getOrNull() ?: return piece
-            // 单字节回退：ASCII 精确；多字节 UTF-8 字符（跨多个 <0xXX> 片）需整序列 UTF-8 重组，
-            // 逐 token 解码下为已知近似（端侧 decoder-only ONNX 的兜底路径，真机校验微调）。
             return String(byteArrayOf(byte), Charsets.UTF_8)
         }
         return piece.replace('▁', ' ')
@@ -130,6 +129,53 @@ class HfTokenizer private constructor(
         return bytes.fold(byteArrayOf()) { acc, b -> acc + b.toByte() }.let { String(it, Charsets.UTF_8) }
     }
 
+    // ── WordPiece（BERT 系）─────────────────────────────────────
+    private fun encodeWordPiece(text: String): LongArray {
+        val norm = Normalizer.normalize(text, Normalizer.Form.NFC)
+        val ids = mutableListOf<Int>()
+        for (word in bertTokenize(norm)) {
+            if (pieceToId.containsKey(word)) { ids.add(pieceToId[word]!!); continue }
+            // WordPiece 子词拆分：首个子词无 ## 前缀，后续子词加 ## 前缀
+            var i = 0
+            val n = word.length
+            while (i < n) {
+                var j = n
+                var matched: String? = null
+                while (j > i) {
+                    val cand = if (i == 0) word.substring(i, j) else "##" + word.substring(i, j)
+                    if (pieceToId.containsKey(cand)) { matched = cand; break }
+                    j--
+                }
+                if (matched != null) {
+                    ids.add(pieceToId[matched]!!); i = j
+                } else {
+                    // 未登录字符：用 [UNK]（缺失则按单字符跳过，避免崩溃）
+                    val unk = pieceToId["[UNK]"]
+                    if (unk != null) { ids.add(unk) }
+                    i++
+                }
+            }
+        }
+        return ids.map { it.toLong() }.toLongArray()
+    }
+
+    /** BertPreTokenizer 简化：按空白切分；ASCII 字母数字连写；CJK 与标点按单字符切分。 */
+    private fun bertTokenize(text: String): List<String> {
+        val out = mutableListOf<String>()
+        val sb = StringBuilder()
+        fun flush() { if (sb.isNotEmpty()) { out.add(sb.toString()); sb.clear() } }
+        for (ch in text) {
+            when {
+                ch.isWhitespace() -> flush()
+                (ch.isLetterOrDigit() && ch.code < 0x2E80) || ch in 'a'..'z' || ch in 'A'..'Z' || ch in '0'..'9' -> sb.append(ch)
+                ch.code > 0x2E80 -> sb.append(ch) // CJK / 全角：整词尝试，WordPiece 会再拆单字
+                else -> { flush(); out.add(ch.toString()) } // 标点单独成 token
+            }
+        }
+        flush()
+        return out
+    }
+
     companion object {
         private const val UNIGRAM_MAX_PIECE = 16
 
@@ -152,11 +198,6 @@ class HfTokenizer private constructor(
         /**
          * 在模型目录尝试加载 tokenizer.json；找不到时按模型文件名启发回退到 APK 内嵌分词器
          * （gpt2 / qwen2 覆盖绝大多数端侧 ONNX/LLM），仍失败返回 null（调用方字符级兜底）。
-         *
-         * 命中候选覆盖多种命名约定（已实测修复「墨云合并模型分词器找不到」问题）：
-         *  - `tokenizer.json` / `tokenizer_config.json`
-         *  - `{文件名不含扩展名}.tokenizer.json`（如 `qwen1.5-0.5b_model_int8.tokenizer.json`）
-         *  - `{完整文件名}.tokenizer.json`（如 `qwen1.5-0.5b_model_int8.onnx.tokenizer.json`，墨云合并产物）
          */
         fun tryLoad(modelDir: File, modelFile: File): HfTokenizer? {
             val baseName = modelFile.nameWithoutExtension
@@ -172,15 +213,13 @@ class HfTokenizer private constructor(
             if (jsonFile != null) {
                 return runCatching { parse(jsonFile) }.getOrNull()
             }
-            // 目录无 tokenizer：回退到内嵌资产（按模型名启发匹配 gpt2 / qwen2）
             return tryEmbedded(fullName)
         }
 
         /**
          * 按模型文件名启发匹配 APK 内嵌分词器（[assets/tokenizers/]），覆盖端侧最常见两类：
-         *  - 含 "qwen" → qwen2_tokenizer.json（Qwen2 / Qwen1.5 词表与特殊 token 完全一致，可直接复用）
-         *  - 含 "gpt2" → gpt2_tokenizer.json
-         * 解决「gpt2/qwen ONNX 模型已加载但无回复」：缺失 tokenizer.json 时不再退化为字符级兜底喂越界 id 导致 ORT 崩。
+         *  - 含 "qwen" → qwen2_tokenizer.json；含 "gpt2" → gpt2_tokenizer.json。
+         * 解决「gpt2/qwen ONNX 模型已加载但无回复」：缺失 tokenizer.json 时不再退化为字符级兜底。
          */
         private fun tryEmbedded(fullName: String): HfTokenizer? {
             val lower = fullName.lowercase()
@@ -215,9 +254,9 @@ class HfTokenizer private constructor(
 
             return when {
                 type == "Unigram" -> parseUnigram(model, eosId)
-                // BPE：标准 type=="BPE"，或 GPT2 旧格式（无 type 字段但有 vocab+merges）
                 type == "BPE" || (type.isBlank() && model.containsKey("vocab") && model.containsKey("merges")) ->
                     parseBpe(model, root, eosId)
+                type == "WordPiece" || type == "WordLevel" -> parseWordPiece(model, eosId)
                 else -> {
                     DuoLogger.w("HfTokenizer", "不支持的 tokenizer 类型：$type（退化为字符级）")
                     null
@@ -225,17 +264,35 @@ class HfTokenizer private constructor(
             }
         }
 
-        /** eos 检测优先级：model.eos_id > added_tokens 中内容含 im_end/endoftext > added_tokens 最大 id > -1 */
+        /** eos 检测优先级：model.eos_id > tokenizer_config.eos_token（去方括号）> added_tokens 含 im_end/endoftext > added_tokens 最大 id > -1 */
         private fun detectEos(root: JsonObject, model: JsonObject): Long {
             (model["eos_id"] as? JsonPrimitive)?.intOrNull?.toLong()?.let { return it }
+            // tokenizer_config.json 内嵌 / 主文件 tokenizer_config 段里的 eos_token
+            val tc = (root["tokenizer_config"] as? JsonObject) ?: root
+            (tc["eos_token"] as? JsonPrimitive)?.content?.let { raw ->
+                val cleaned = raw.trim().removeSurrounding("\"")
+                pieceToIdOrAdded(root, cleaned)?.let { return it }
+                // 形如 "<|im_end|>"
+                root["added_tokens"]?.let { at -> findAddedId(at, cleaned) }?.let { return it }
+            }
             val added = root["added_tokens"] as? JsonArray
             added?.firstOrNull { at ->
                 val c = (at as? JsonObject)?.get("content")?.jsonPrimitive?.content ?: ""
                 "im_end" in c || "endoftext" in c || "eos" in c
             }?.let { ((it as JsonObject)["id"] as? JsonPrimitive)?.intOrNull?.toLong() }?.let { return it }
-            // 兜底：取 added_tokens 中最大 id（多数模型 eos 在最后追加）
             return added?.maxByOrNull { ((it as? JsonObject)?.get("id") as? JsonPrimitive)?.intOrNull ?: -1 }
                 ?.let { ((it as JsonObject)["id"] as? JsonPrimitive)?.intOrNull?.toLong() } ?: -1L
+        }
+
+        private fun pieceToIdOrAdded(root: JsonObject, content: String): Long? {
+            val added = root["added_tokens"] as? JsonArray ?: return null
+            return findAddedId(added, content)
+        }
+
+        private fun findAddedId(added: JsonElement, content: String): Long? {
+            val arr = added as? JsonArray ?: return null
+            return arr.firstOrNull { (it as? JsonObject)?.get("content")?.jsonPrimitive?.content == content }
+                ?.let { ((it as JsonObject)["id"] as? JsonPrimitive)?.intOrNull?.toLong() }
         }
 
         private fun parseUnigram(model: JsonObject, eosId: Long): HfTokenizer? {
@@ -272,6 +329,19 @@ class HfTokenizer private constructor(
                 ?.let { it["type"]?.jsonPrimitive?.content }
                 ?.contains("ByteLevel", ignoreCase = true) == true
             return HfTokenizer("BPE", idToPiece, pieceToId, merges, addPrefix, eosId)
+        }
+
+        private fun parseWordPiece(model: JsonObject, eosId: Long): HfTokenizer? {
+            val vocab = model["vocab"] as? JsonObject ?: return null
+            val idToPiece = MutableList<String?>(vocab.size) { null }
+            val pieceToId = LinkedHashMap<String, Int>()
+            vocab.entries.forEach { (k, v) ->
+                val id = (v as? JsonPrimitive)?.intOrNull ?: return@forEach
+                idToPiece[id] = k
+                pieceToId[k] = id
+            }
+            if (pieceToId.isEmpty()) return null
+            return HfTokenizer("WordPiece", idToPiece, pieceToId, eosId = eosId)
         }
     }
 }
