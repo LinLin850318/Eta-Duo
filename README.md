@@ -9,7 +9,7 @@
 > - 🪟 **液态玻璃 UI**：全局磨砂毛玻璃弹窗与主题（Haze）；
 > - 🔐 **证书绑定与签名校验**：SHA-256 指纹固化（`CC:CD:3C:6A:FA:1D:81:D8:A4:C8:B2:1D:E5:7C:2B:A3:EC:68:3E:D6:0A:CF:75:27:06:B9:30:32:52:30:E3:3D`）；
 > - 🔄 **更新中心与公告**：对接 MoYun-UpdateService 配置更新与公告弹窗；
-> - 📦 当前版本：`0.0.1-beta`（versionCode 1）。
+> - 📦 当前版本：`0.1.23-beta`（versionCode 32）。
 >
 > 构建签名：`MOYUN.jks`（不入库，见 `.gitignore`；证书存于 MoYun-PaperVault 仓库）。应用包名 `io.github.mangi.eta.duo`，可与原版 Eta 共存安装。
 
