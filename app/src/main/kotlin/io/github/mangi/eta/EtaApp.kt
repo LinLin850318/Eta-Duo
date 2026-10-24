@@ -54,6 +54,8 @@ class EtaApp : Application(), XposedServiceHelper.OnServiceListener {
         if (!AppProcessPolicy.shouldInitializeFullRuntime(Application.getProcessName(), packageName)) {
             return
         }
+        // 实况通知（NoticeFlow）上岛：主进程启动时推送一段实况内容（宿主未安装/未放行时静默失败）
+        IslandPush.push(this, sessionId = packageName, title = "Eta Duo", text = "已接入实况通知上岛")
         TerminalRuntime.initialize(this)
         RootAccess.initialize(this)
         SettingsDataStore.init(this)

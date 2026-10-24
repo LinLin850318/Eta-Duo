@@ -28,8 +28,8 @@ android {
         applicationId = "com.eta.duo.dlam"
         minSdk = 34
         targetSdk = 36
-        versionCode = 31
-        versionName = "0.1.22-beta"
+        versionCode = 32
+        versionName = "0.1.23-beta"
         // 本地推理原生库（llama.cpp / libduogguf）仅编 arm64-v8a；ONNX Runtime 由 AAR 覆盖全架构。
         ndk { abiFilters += listOf("arm64-v8a") }
     }
@@ -39,7 +39,7 @@ android {
         create("release") {
             storeFile = project.file("../MOYUN.jks")
             storePassword = "DLAM For 2026"
-            keyAlias = "MoYun By DLAM"
+            keyAlias = "moyun by dlam" // 实际别名（keytool 验证为全小写）
             keyPassword = "DLAM For 2026"
         }
     }
@@ -145,6 +145,9 @@ dependencies {
 
     // Coroutines：显式引入，避免依赖传递版本不确定
     implementation(libs.kotlinx.coroutines.android)
+
+    // 实况通知（NoticeFlow）对外 SDK：上岛能力桥接（IslandPush）
+    implementation(project(":noticeflow-sdk"))
 
     testImplementation(libs.junit)
     testImplementation(libs.json)

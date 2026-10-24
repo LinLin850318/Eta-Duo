@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!--
+        宿主（NoticeFlow）声明的自定义权限：第三方依赖本 SDK 后自动合并此声明，
+        安装时向宿主请求「访问实况通知 SDK」权限。若宿主未安装，该声明被忽略，不产生副作用。
+    -->
+    <uses-permission android:name="com.spark.noticeflow.sdk.permission.ACCESS" />
+
+    <application />
+
+</manifest>
