@@ -545,10 +545,18 @@ object OrtBackend : LocalBackend {
         val base = pastShape
             ?: longArrayOf(1L, kvHeads.toLong().coerceAtLeast(1), 0L, headDim.toLong().coerceAtLeast(1))
         val shape = base.copyOf()
-        val dynIdx = shape.indexOfFirst { it <= 0L }   // 序列维（动态/-1 或已为 0）
+        // 序列维（动态/-1 或已为 0）置 0；其余符号维兜底为 1。
+        // 关键：刚置 0 的序列维不能被「其余兜底」循环又改回 1——旧实现因此把空 KV 错配成 [1,16,1,64]，
+        // 声明 1024 元素却只给 0 元素 buffer，ORT 直接拒收（requires 1024 elements but the buffer has 0 elements）→ 0 tokens。
+        val dynIdx = shape.indexOfFirst { it <= 0L }
         if (dynIdx >= 0) shape[dynIdx] = 0L
-        for (i in shape.indices) if (shape[i] <= 0L) shape[i] = 1L   // 其余符号维兜底为 1
-        return OnnxTensor.createTensor(env, FloatBuffer.wrap(floatArrayOf()), shape)
+        for (i in shape.indices) {
+            if (i == dynIdx) continue
+            if (shape[i] <= 0L) shape[i] = 1L
+        }
+        // ORT createTensor 要求 buffer 元素数 == 各维乘积：空 KV（seq=0）时为 0，动态头维兜底为 1，均精确匹配。
+        val count = shape.fold(1L) { acc, d -> acc * (if (d > 0L) d else 0L) }.toInt()
+        return OnnxTensor.createTensor(env, FloatBuffer.wrap(FloatArray(count)), shape)
     }
 
     /** 把 ORT 返回的张量拷贝为独立 OnnxTensor（own 数据），便于跨 run 持有。 */

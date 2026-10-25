@@ -1,5 +1,10 @@
 # Eta Duo 更新日志
 
+## v0.1.24-beta（versionCode 33）
+
+### 修复（本地模型推理 0 tokens 残留 bug 根治，基于 v0.1.23 IslandPush 上岛能力）
+- **空 KV 张量 buffer 元素数不匹配（v0.1.22 引入的回归）**：`OrtBackend.emptyPast()` 把序列维置 0 后，兜底循环又把同一维（≤0）改回 1，导致空 KV 被错配成 `[1,kvHeads,1,headDim]`（如 `[1,16,1,64]`）；同时 `FloatBuffer.wrap(floatArrayOf())` 永远是 0 元素，与声明形状所需元素数（1024）不符，ORT 抛 `requires 1024 elements but the buffer has 0 elements` → 增量式 with_past 模型（qwen1.5 等）首步即崩、0 tokens。现：① 序列维（动态/-1 或已为 0）明确置 0 且不被兜底回写；② 分配**恰好等于各维乘积**的零填充 FloatBuffer，空 KV（seq=0）时为 0 元素、动态头维兜底为 1，形状与 buffer 严丝合缝；增量式/全前缀两条路径的空 KV 注入均生效。
+
 ## v0.1.22-beta（versionCode 31）
 
 ### 修复（本地模型「已运行但 0 tokens」根治 + 极小众架构兼容）
