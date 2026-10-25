@@ -1,5 +1,12 @@
 # Eta Duo 更新日志
 
+## v0.1.25-beta（versionCode 34）
+
+### 修复（离线 ONNX 模型「全崩/0 tokens」彻底根治，聚焦 with_past 增量式约定）
+- **空 KV 序列维未归零（prefill 即广播崩溃 `390 by 391` / `378 by 379`）**：部分模型的 `past_key_values` 张量序列维在签名里是**固定正值（如 1）**而非动态 `-1/0`；旧 `emptyPast()` 只把 `≤0` 的维归零，于是空 KV 被喂成 `seq=1` 而非 `seq=0`，每步 KV 长度多 1，与 `attention_mask` 长度错位 → `Where`/`Add` 节点广播失败（`Attempting to broadcast an axis ... 390 by 391`）→ 0 tokens。现 `parseKvDims` **精确识别序列维**（非 batch / 非 kvHeads / 非 headDim 的那一维），`emptyPast()` 强制将其归 0，不论签名值是否为正。
+- **增量步 `attention_mask` 长度过短**：旧实现每步喂 `positions.size`（=1），但 with_past 模型拼接 `past+1` 后 KV 长度为 `完整序列长度`，`attention_mask` 须覆盖 `已缓存 KV 长度(curSeq) + 当前步`，现改为 `maskLen = curSeq + inputIds.size`，增量与全前缀两条路径均对齐。
+- **合并图 `use_cache_branch` 未喂（tamillama / gpt2 报 `Missing Input: use_cache_branch`）**：`use_cache_branch` 是 Optimum 合并图（`decoder_model_merged`）控制「全计算 prefill / 复用 past 增量」的必需布尔输入，此前仅在全前缀分支探测。现**无条件探测**，且在 `runStep` 每步按「是否提供 past」切换：`past 为 null → False`（prefill）、`提供 past → True`（增量），与 Optimum/onnxruntime-genai 协议一致。
+
 ## v0.1.24-beta（versionCode 33）
 
 ### 修复（本地模型推理 0 tokens 残留 bug 根治，基于 v0.1.23 IslandPush 上岛能力）

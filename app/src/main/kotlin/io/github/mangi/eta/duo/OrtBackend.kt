@@ -74,6 +74,11 @@ object OrtBackend : LocalBackend {
 
     // past 输入的真实形状（构造空 KV 时作为基底，确保头维/序列布局与模型一致；无 config 也能正确推导）
     private var pastShape: LongArray? = null
+    // past 张量中「序列维」的下标（非 batch、非 kvHeads、非 headDim 的那一维）。
+    // 关键：部分模型签名里序列维是【固定正值（如 1）】而非动态 -1/0，旧实现只把 <=0 维归零，
+    // 导致空 KV 被喂成 seq=1 而非 seq=0，每步 KV 长度多 1，与 attention_mask 长度错位 → 广播崩溃（390 by 391）。
+    // 故必须显式识别序列维并强制归 0。
+    private var seqDimIdx: Int = -1
 
     // ── 提示词与采样 ──────────────────────────────────────────
     private var systemPrompt: String = ""
@@ -190,6 +195,13 @@ object OrtBackend : LocalBackend {
             val ok = findPresent(outKv, pk) { isKeyTensor(it) }
             val ov = findPresent(outKv, pv) { isValueTensor(it) }
 
+            // use_cache_branch 是 Optimum 合并图（decoder_model_merged）的必需布尔输入：决定走「全计算（prefill）」
+            // 还是「增量（复用 past）」分支。无论增量式（含 present）还是全前缀路径都可能存在，必须无条件探测，
+            // 并在每步按「是否提供 past」切换喂入（有 past→True 增量；无 past→False prefill）。
+            useCacheBranchName = inputs.entries.firstOrNull {
+                isBool(it) && it.key.contains("use_cache_branch", ignoreCase = true)
+            }?.key
+
             // 严格判定增量式：past 输入与 present 输出都存在、数量相等且等于层数
             val hasPresent = pk.isNotEmpty() && ok.isNotEmpty() && ov.isNotEmpty()
                 && ok.size == ov.size && ok.size == pk.size && pk.size == pv.size
@@ -198,21 +210,21 @@ object OrtBackend : LocalBackend {
                 presentKeyOut = ok
                 presentValueOut = ov
                 parseKvDims(inputs)
-                DuoLogger.i("OrtBackend", "识别为增量式 with_past：layers=$numLayers kvHeads=$kvHeads headDim=$headDim")
+                DuoLogger.i(
+                    "OrtBackend",
+                    "识别为增量式 with_past：layers=$numLayers kvHeads=$kvHeads headDim=$headDim" +
+                        if (useCacheBranchName != null) "（含 use_cache_branch，每步按 past 有无切换 True/False）" else "",
+                )
             } else {
                 requiresPast = false
                 requiresEmptyPastInput = pk.isNotEmpty()
                 // 即便无 present，也必须从 past 输入形状取真实头维：否则空 KV 喂 [1,1,0,1]，
                 // 与模型真实 [1,kvHeads,seq,headDim] 不符，抛 ORT_INVALID_ARGUMENT（index 1/3 越界）→ 推理 0 tokens。
                 parseKvDims(inputs)
-                // use_cache_branch 仅全前缀路径需要（增量路径有 present 输出，不走该分支）
-                useCacheBranchName = inputs.entries.firstOrNull {
-                    isBool(it) && it.key.contains("use_cache_branch", ignoreCase = true)
-                }?.key
                 DuoLogger.i(
                     "OrtBackend",
                     "识别为全前缀重编码（past输入=${pk.size}，present输出=${ok.size}）" +
-                        if (useCacheBranchName != null) "；将每步喂 use_cache_branch=false" else "",
+                        if (useCacheBranchName != null) "；每步喂 use_cache_branch=false" else "",
                 )
             }
         }
@@ -228,10 +240,11 @@ object OrtBackend : LocalBackend {
         return floats.firstOrNull()?.key
     }
 
-    /** 从 past 输入形状读真实 KV 头维（决定空 KV 形状与注意力拼接正确性），并缓存形状供构造空 KV。 */
+    /** 从 past 输入形状读真实 KV 头维（决定空 KV 形状与注意力拼接正确性），并缓存形状、识别序列维供构造空 KV。 */
     private fun parseKvDims(inputs: Map<String, NodeInfo>) {
         numLayers = pastKeyIn.size
         pastShape = null
+        seqDimIdx = -1
         if (pastKeyIn.isNotEmpty()) {
             val dims = (inputs[pastKeyIn.first()]?.info as? TensorInfo)?.shape
             if (dims != null && dims.size == 4) {
@@ -244,6 +257,11 @@ object OrtBackend : LocalBackend {
                 }.filterNotNull()
                 kvHeads = headDims.getOrNull(0) ?: 1
                 headDim = headDims.getOrNull(1) ?: 1
+                // 精确识别序列维：非 batch(0)、且值既不等于 kvHeads 也不等于 headDim 的那一维。
+                // 兼容「签名里 seq 为固定正值（如 1）」的情况——此时 dynIdx=-1，但 seq 仍须归 0 表示空 KV。
+                seqDimIdx = (1 until dims.size).firstOrNull { i ->
+                    dims[i] != kvHeads.toLong() && dims[i] != headDim.toLong()
+                } ?: dynIdx
             }
         }
         if (kvHeads <= 0) kvHeads = 1
@@ -449,7 +467,7 @@ object OrtBackend : LocalBackend {
                 ).also { alloc += it }
             }
             if (useCacheBranchName != null) {
-                inputs[useCacheBranchName!!] = boolScalar(false)
+                inputs[useCacheBranchName!!] = boolScalar(false).also { alloc += it }
             }
             if (requiresEmptyPastInput) {
                 for (i in pastKeyIn.indices) {
@@ -489,9 +507,13 @@ object OrtBackend : LocalBackend {
                 envL, LongBuffer.wrap(inputIds), longArrayOf(1, inputIds.size.toLong()),
             ).also { alloc += it }
             if (attnMaskName != null) {
-                val mask = LongArray(positions.size) { 1L }
+                // 增量式每步 attention_mask 必须覆盖【完整序列长度】= 已缓存 KV 长度(curSeq) + 当前输入长度。
+                // 仅喂当前步长度(positions.size=1)会导致与模型拼接后的 KV 长度(kvHeads, past+1, ...)广播不匹配
+                // （典型报错 Attempting to broadcast an axis ... 390 by 391），进而 0 tokens。
+                val maskLen = (curSeq + inputIds.size).coerceAtLeast(1)
+                val mask = LongArray(maskLen) { 1L }
                 inputs[attnMaskName!!] = OnnxTensor.createTensor(
-                    envL, LongBuffer.wrap(mask), longArrayOf(1, positions.size.toLong()),
+                    envL, LongBuffer.wrap(mask), longArrayOf(1, maskLen.toLong()),
                 ).also { alloc += it }
             }
             if (posIdsName != null) {
@@ -507,6 +529,11 @@ object OrtBackend : LocalBackend {
                     inputs[pastKeyIn[i]] = (k ?: emptyPast().also { alloc += it })
                     inputs[pastValueIn[i]] = (v ?: emptyPast().also { alloc += it })
                 }
+            }
+            if (useCacheBranchName != null) {
+                // use_cache_branch=True 走增量（复用 past）；prefill(past 为 null) 时喂 False 走全计算。
+                // 对应 Optimum 合并图 If(optimum::if) 分支选择；不喂会报 Missing Input: use_cache_branch。
+                inputs[useCacheBranchName!!] = boolScalar(pastK != null && pastV != null).also { alloc += it }
             }
             val result = s.run(inputs)
             val f = result[logitsName ?: return null.also { result.close() }].orElse(null) as? OnnxTensor
@@ -545,13 +572,12 @@ object OrtBackend : LocalBackend {
         val base = pastShape
             ?: longArrayOf(1L, kvHeads.toLong().coerceAtLeast(1), 0L, headDim.toLong().coerceAtLeast(1))
         val shape = base.copyOf()
-        // 序列维（动态/-1 或已为 0）置 0；其余符号维兜底为 1。
-        // 关键：刚置 0 的序列维不能被「其余兜底」循环又改回 1——旧实现因此把空 KV 错配成 [1,16,1,64]，
-        // 声明 1024 元素却只给 0 元素 buffer，ORT 直接拒收（requires 1024 elements but the buffer has 0 elements）→ 0 tokens。
-        val dynIdx = shape.indexOfFirst { it <= 0L }
-        if (dynIdx >= 0) shape[dynIdx] = 0L
+        // 序列维强制置 0：优先用探测到的 seqDimIdx（即便签名里 seq 是固定正值如 1，也必须归 0 表示空 KV，
+        // 否则每步 KV 长度多 1，与 attention_mask 错位 → 广播崩溃 390 by 391）；否则回退首个 <=0 动态维。
+        val zeroIdx = if (seqDimIdx >= 0) seqDimIdx else shape.indexOfFirst { it <= 0L }
+        if (zeroIdx >= 0) shape[zeroIdx] = 0L
         for (i in shape.indices) {
-            if (i == dynIdx) continue
+            if (i == zeroIdx) continue
             if (shape[i] <= 0L) shape[i] = 1L
         }
         // ORT createTensor 要求 buffer 元素数 == 各维乘积：空 KV（seq=0）时为 0，动态头维兜底为 1，均精确匹配。
