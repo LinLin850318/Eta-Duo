@@ -1552,6 +1552,10 @@ internal class AgentAppState(
                 if (io.github.mangi.eta.duo.DuoLocalEngine.load(resolved.absolutePath) != 0)
                     throw RuntimeException("模型加载失败：$fileName（${io.github.mangi.eta.duo.DuoLocalEngine.lastError()}）")
                 io.github.mangi.eta.duo.DuoLocalEngine.setParams(LOCAL_CHAT_TEMPERATURE, LOCAL_CHAT_TOP_P)
+                // 回复思考上岛（应用原生支持上岛）：本地推理开始即上岛实时活动卡片 + 外部宿主实况，
+                // 让用户切走也能看到「AI 正在思考」状态。
+                io.github.mangi.eta.duo.DuoNotifications.showAiLive(appContext, "Eta Duo · 回复中", "AI 正在思考…")
+                io.github.mangi.eta.IslandPush.push(appContext, "etaduo-reply", "Eta Duo · 回复中", "AI 正在思考…")
                 if (io.github.mangi.eta.duo.DuoLocalEngine.prepare() != 0) throw RuntimeException("上下文准备失败")
                 io.github.mangi.eta.duo.DuoLocalEngine.processSystemPrompt(buildLocalChatSystemPrompt(history))
                 io.github.mangi.eta.duo.DuoLocalEngine.processUserPrompt(prompt, LOCAL_CHAT_MAX_TOKENS)
@@ -1569,6 +1573,9 @@ internal class AgentAppState(
                     if (token != null) {
                         sb.append(token)
                         count++
+                        if (count % 16 == 0) {
+                            io.github.mangi.eta.duo.DuoNotifications.showAiLive(appContext, "Eta Duo · 回复中", "已生成 $count tokens")
+                        }
                         if (count % 4 == 0) {
                             val len = sb.length
                             val delta = sb.substring(lastLen)
@@ -1591,6 +1598,8 @@ internal class AgentAppState(
                     enqueueRunEvent(runId, AgentEvent.AssistantBlockEnd(round = 0, kind = AgentEvent.AssistantBlockKind.TEXT, index = 0, contentChars = sb.length))
                     enqueueRunEvent(runId, AgentEvent.RunFinished(round = 0, contentChars = sb.length))
                 }
+                // 回复已生成：收起「思考中」上岛卡片，改发「回复已生成」焦点通知，提醒用户回来看回复
+                io.github.mangi.eta.duo.DuoNotifications.notifyReplyReady(appContext, sb.toString())
                 if (wasStopped) {
                     withContext(Dispatchers.Main) {
                         applyRunResult(runId, AgentRuntimeWire.RunResult(runId, false, sb.toString(), LEGACY_STOPPED_ERROR))
@@ -1603,6 +1612,7 @@ internal class AgentAppState(
                 io.github.mangi.eta.duo.DuoLogger.i("LocalChat", "对话页本地推理完成：$count tokens（模型=$fileName）")
             } catch (t: Throwable) {
                 runCatching { io.github.mangi.eta.duo.DuoLocalEngine.unload() }
+                io.github.mangi.eta.duo.DuoNotifications.cancelAiLive(appContext)
                 io.github.mangi.eta.duo.DuoLogger.e("LocalChat", "对话页本地推理失败：${t.message}\n${t.stackTraceToString()}")
                 withContext(Dispatchers.Main) {
                     android.widget.Toast.makeText(appContext, "本地推理失败：${t.message}，请在「本地推理」页单独测试该模型。", android.widget.Toast.LENGTH_LONG).show()

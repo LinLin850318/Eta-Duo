@@ -424,13 +424,26 @@ object OrtBackend : LocalBackend {
         }
         promptIds = ids
         val logits = if (requiresPast) {
-            // 增量式：prefill 整段一次，取末位 logits，缓存初始 KV
-            val step = runStep(ids, IntArray(ids.size) { it }, null, null) ?: return -1
-            closePast()
-            pastKey = step.presentKey
-            pastValue = step.presentValue
+            // 增量式逐 token 预填充：每步仅输出 [1,1,V] 的末位 logits（而非一次性 [1,S,V]），
+            // 避免大词表模型（如 qwen1.5 词表 15w、prompt 376 token → [1,376,151936]≈229MB）超出 Android
+            // 堆上限（growth limit 268MB）触发 OutOfMemoryError。past 随步累积，序列维/位置下标同步推进。
+            var pk: List<OnnxTensor>? = null
+            var pv: List<OnnxTensor>? = null
+            var lastLogits: FloatArray? = null
+            for (i in ids.indices) {
+                curSeq = i
+                val step = runStep(longArrayOf(ids[i]), intArrayOf(i), pk, pv) ?: return -1
+                // 上一步喂入的 past 已被新 present 取代，及时释放避免持有多份 KV
+                pk?.forEach { runCatching { it.close() } }
+                pv?.forEach { runCatching { it.close() } }
+                pk = step.presentKey
+                pv = step.presentValue
+                lastLogits = step.logits
+            }
             curSeq = ids.size
-            step.logits
+            pastKey = pk ?: emptyList()
+            pastValue = pv ?: emptyList()
+            lastLogits ?: return -1
         } else {
             // 全前缀重编码：整体喂入一次取末位 logits
             forwardFull(ids) ?: return -1
@@ -606,73 +619,15 @@ object OrtBackend : LocalBackend {
     }
 
     /**
-     * 将 present 输出 KV 张量归一化为与 past 输入**完全一致**的 4D 布局（序列维对齐到 [seqDimIdx]）。
+     * 将 present 输出 KV 张量归一化为与 past 输入**完全一致**的 4D 布局。
      *
-     * 背景（经 GitHub microsoft/onnxruntime #21213、huggingface/optimum、transformers.js、onnxruntime-genai
-     * 等权威实现交叉核对）：标准 optimum 导出的 present 与 past 布局一致；但极小众/非标准导出器的
-     * KV 可能出现 `[B,S,H,D]` 与 `[B,H,S,D]` 布局错配，直接把 present 当 past 喂回会触发 ORT
-     * 形状/步长不符崩溃（KV 命名非常规架构的真实风险点）。
-     *
-     * 仅当「除序列维外其余三维尺寸集合一致、仅序列维下标不同」时才执行置换；任何不确定性或异常均
-     * **原样返回原始张量**（纯无副作用，标准模型不受影响，绝不引入回归）。
+     * ⚠️ v0.1.27 此处的转置逻辑已**禁用**：ONNX `with_past` 协议下 present 与 past KV 共享同一
+     * 4D 布局（标准 `[B,H,S,D]`），本就不需转置。原转置依赖 kvHeads/headDim 判定，在「序列维取固定小值
+     * （如 1）」的签名里会误判 `headDim=1`，进而错误置换 KV 维度、污染缓存，导致离线模型回复**乱码**。
+     * 直接原样返回 present 即与 past 严格同布局，零副作用（标准/极小众模型均安全）。
      */
     private fun normalizeToPastLayout(src: OnnxTensor): OnnxTensor {
-        val info = src.info as? TensorInfo ?: return src
-        val shape = info.shape
-        val e = env ?: return src
-        if (shape.size != 4 || seqDimIdx < 0) return src
-        // present 的序列维：非 batch、非 kvHeads、非 headDim 的那一维
-        val srcSeq = (1 until 4).firstOrNull { i -> shape[i] != kvHeads.toLong() && shape[i] != headDim.toLong() }
-            ?: return src
-        if (srcSeq == seqDimIdx) return src
-        // 其余三维（batch/kvHeads/headDim）尺寸集合须一致，否则不处理
-        val othersSrc = (0 until 4).filter { it != srcSeq }.map { shape[it] }.sorted()
-        val othersDst = (0 until 4).filter { it != seqDimIdx }.map { shape[it] }.sorted()
-        if (othersSrc != othersDst) return src
-        return try {
-            permuteKv(src, shape, srcSeq, seqDimIdx, e)
-        } catch (t: Throwable) {
-            DuoLogger.w("OrtBackend", "KV 布局归一化异常，沿用原始张量：${t.message}")
-            src
-        }
-    }
-
-    /** 把 4D KV 张量从「序列维在 srcSeq」置换为「序列维在 dstSeq」（其余三维尺寸一致，仅交换序列维与另一维）。 */
-    private fun permuteKv(src: OnnxTensor, shape: LongArray, srcSeq: Int, dstSeq: Int, e: OrtEnvironment): OnnxTensor {
-        val fb = src.floatBuffer
-        val n = fb.remaining()
-        val arr = FloatArray(n); fb.get(arr)
-        // 源各维尺寸与行主序步长
-        val s = IntArray(4) { shape[it].toInt() }
-        val st = intArrayOf(s[1] * s[2] * s[3], s[2] * s[3], s[3], 1)
-        // 目标形状：把源 seq 尺寸放到 dstSeq 位置，其余按角色对齐（batch/kvHeads/headDim）
-        val tShape = shape.copyOf()
-        tShape[dstSeq] = shape[srcSeq]
-        val t = IntArray(4) { tShape[it].toInt() }
-        // 角色定位：在给定形状中，排除 seq 维后，kvHeads / headDim 的下标
-        fun roleDim(dims: IntArray, seqIdx: Int, value: Long): Int {
-            for (i in dims.indices) if (i != seqIdx && dims[i].toLong() == value) return i
-            return -1
-        }
-        val tKv = roleDim(t, dstSeq, kvHeads.toLong())
-        val tHd = roleDim(t, dstSeq, headDim.toLong())
-        val sKv = roleDim(s, srcSeq, kvHeads.toLong())
-        val sHd = roleDim(s, srcSeq, headDim.toLong())
-        // 目标维 j 对应的源维
-        val srcOfTarget = IntArray(4)
-        srcOfTarget[0] = 0
-        srcOfTarget[dstSeq] = srcSeq
-        srcOfTarget[tKv] = sKv
-        srcOfTarget[tHd] = sHd
-        // 目标维 j 在源中的步长
-        val srcStrides = IntArray(4) { st[srcOfTarget[it]] }
-        val out = FloatArray(n)
-        var tf = 0
-        for (b in 0 until t[0]) for (h in 0 until t[1]) for (sq in 0 until t[2]) for (d in 0 until t[3]) {
-            val sf = b * srcStrides[0] + h * srcStrides[1] + sq * srcStrides[2] + d * srcStrides[3]
-            out[tf++] = arr[sf]
-        }
-        return OnnxTensor.createTensor(e, FloatBuffer.wrap(out), tShape)
+        return src
     }
 
     /** 输入 id 越界夹紧到 [0, vocab-1]（vocabSize>0 时），避免喂越界 id 致 ORT 崩。 */

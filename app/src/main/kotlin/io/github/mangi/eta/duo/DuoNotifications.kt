@@ -354,6 +354,16 @@ object DuoNotifications {
         cancel(context, ID_AI_LIVE)
     }
 
+    /**
+     * 回复生成完成后的「等待查看」通知：收起 AI 思考上岛（ongoing）卡片，改发一条焦点通知提醒用户
+     * 回来看回复（用户离开对话页 / 切到后台时尤其有用）。复用 [ID_AI_LIVE] 同一通知槽位，不新增常驻通知。
+     */
+    fun notifyReplyReady(context: Context, preview: String) {
+        cancelAiLive(context)
+        val n = buildFocus(context, "Eta Duo · 回复已生成", preview.take(120))
+        notify(context, ID_AI_LIVE, n)
+    }
+
     fun formatBytes(bytes: Long): String {
         if (bytes < 1024) return "$bytes B"
         val kb = bytes / 1024.0
