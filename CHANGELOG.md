@@ -1,5 +1,14 @@
 # Eta Duo 更新日志
 
+## v0.1.28-beta（versionCode 37）
+
+### 修复（本地模型「依旧部分不回复 / 输出异常」——分词器张冠李戴 + 空 KV 形状误判）
+- **分词器张冠李戴（输出异常/乱码真因）**：多个本地模型共用同一 `models/` 目录，`HfTokenizer.tryLoad` 此前**无条件优先读目录级 `tokenizer.json`**。当该文件是别的模型的词表（如 128k 词表）时，gpt2(50257)/tamillama(32000) 会用错词表解码 → 全文乱码，且 EOS 取到越界值（日志实测 gpt2 `eos=128255`，远超其 50257 词表）→ 命中不了 EOS、过生成。现加载分词器时**用模型 logits 词表做量级校验（±50% 容差，兼容 qwen 的 padding 差）**，目录/内嵌分词器词表与模型量级不符即判为张冠李戴，gpt2/qwen 自动回退到 APK 内嵌分词器（gpt2 eos=50256、qwen eos=151645，均正确），从根上消除乱码与过生成。
+- **空 KV 形状误判（序列维取固定小值）**：`parseKvDims` 在 past 签名字序维为固定小值（如 1，无动态维）时，把该固定值误当 headDim、把 headDim(64) 误当序列维，构造出错误空 KV `[1,H,1,0]`（应为 `[1,H,0,64]`），且 headDim 误报 1。现按 optimum 标准 `[batch,kvHeads,seq,headDim]` 显式以 index 2 为序列维、index1=kvHeads、index3=headDim，空 KV 形状正确，消除潜在的首步注意力污染。
+
+### 继承自 v0.1.27-beta（versionCode 36）
+- 禁用 v0.1.26 误转置的 present→past KV 归一化（乱码回归修复）；预填充改逐 token 增量，根治 qwen1.5 等大词表模型 OOM 不回复；新增回复思考上岛 + 回复等待通知。
+
 ## v0.1.27-beta（versionCode 36）
 
 ### 修复（离线本地 ONNX 模型回复乱码 + 大词表 OOM + 更新中心新下载链接）

@@ -33,6 +33,10 @@ class HfTokenizer private constructor(
     override val eosId: Long = -1L,
 ) : Tokenizer {
 
+    /** 分词器词表大小（idToPiece 覆盖的最大 id + 1 近似），用于与模型 logits 词表做一致性校验。 */
+    override val vocabSize: Int
+        get() = idToPiece.size
+
     override fun encode(text: String): LongArray = when (type) {
         "Unigram" -> encodeUnigram(text)
         "BPE" -> encodeBpe(text)
@@ -212,8 +216,12 @@ class HfTokenizer private constructor(
         /**
          * 在模型目录尝试加载 tokenizer.json；找不到时按模型文件名启发回退到 APK 内嵌分词器
          * （gpt2 / qwen2 覆盖绝大多数端侧 ONNX/LLM），仍失败返回 null（调用方字符级兜底）。
+         *
+         * @param expectedVocab 模型 logits 词表大小（>0 时启用一致性校验）。多个模型常共用同一
+         *   `models/` 目录，目录级 `tokenizer.json` 可能是别的模型的词表；若其词表与 [expectedVocab]
+         *   不符，则判定为张冠李戴，弃之并回退内嵌分词器（根治「用错词表解码 → 乱码 + EOS 越界」）。
          */
-        fun tryLoad(modelDir: File, modelFile: File): HfTokenizer? {
+        fun tryLoad(modelDir: File, modelFile: File, expectedVocab: Int = 0): HfTokenizer? {
             val baseName = modelFile.nameWithoutExtension
             val fullName = modelFile.name
             val candidates = listOf(
@@ -225,9 +233,37 @@ class HfTokenizer private constructor(
             )
             val jsonFile = candidates.firstOrNull { it.exists() && it.length() > 0 }
             if (jsonFile != null) {
-                return runCatching { parse(jsonFile) }.getOrNull()
+                val tk = runCatching { parse(jsonFile) }.getOrNull()
+                // 词表一致性校验：目录分词器与模型词表量级不符 → 弃用，回退内嵌。
+                // 用容差（±50% 量级）而非精确相等：qwen 模型 logits 词表 151936 与 tokenizer.json 词表
+                // 151643 存在 padding 差，精确相等会误杀正确分词器；而 128k 词表喂给 50k 的 gpt2 属量级错误。
+                if (tk != null && vocabMismatch(tk.vocabSize, expectedVocab)) {
+                    DuoLogger.w(
+                        "HfTokenizer",
+                        "目录分词器 ${jsonFile.name} 词表=${tk.vocabSize} 与模型词表=$expectedVocab 量级不符，" +
+                            "判定为张冠李戴，回退内嵌分词器",
+                    )
+                } else if (tk != null) {
+                    return tk
+                }
             }
-            return tryEmbedded(fullName)
+            val embedded = tryEmbedded(fullName)
+            // 内嵌分词器同样校验词表，避免用错内嵌资产
+            if (embedded != null && vocabMismatch(embedded.vocabSize, expectedVocab)) {
+                DuoLogger.w(
+                    "HfTokenizer",
+                    "内嵌分词器词表=${embedded.vocabSize} 与模型词表=$expectedVocab 量级不符，弃用（退化为字符级）",
+                )
+                return null
+            }
+            return embedded
+        }
+
+        /** 词表量级是否不符（expectedVocab<=0 表示未知，永真即放行由调用方决定）。相差超过 ±50% 视为张冠李戴。 */
+        private fun vocabMismatch(tokenizerVocab: Int, expectedVocab: Int): Boolean {
+            if (expectedVocab <= 0 || tokenizerVocab <= 0) return false
+            val ratio = tokenizerVocab.toDouble() / expectedVocab.toDouble()
+            return ratio < 0.66 || ratio > 1.5
         }
 
         /**
@@ -363,6 +399,7 @@ class HfTokenizer private constructor(
 /** 分词器对外最小契约（便于后续替换/扩展实现） */
 interface Tokenizer {
     val eosId: Long
+    val vocabSize: Int
     fun encode(text: String): LongArray
     fun decode(tokenId: Long): String
 }

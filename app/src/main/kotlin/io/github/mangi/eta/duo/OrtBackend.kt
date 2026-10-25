@@ -120,7 +120,7 @@ object OrtBackend : LocalBackend {
             so.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)
             session = env!!.createSession(modelPath, so)
             classifyIo()
-            tokenizer = HfTokenizer.tryLoad(File(modelPath).parentFile ?: File("."), File(modelPath))
+            tokenizer = HfTokenizer.tryLoad(File(modelPath).parentFile ?: File("."), File(modelPath), vocabSize)
             val detail = when {
                 mode == Mode.TEXT_IO -> "text_io（端到端文本→文本）"
                 mode == Mode.DECODER && requiresPast ->
@@ -249,19 +249,17 @@ object OrtBackend : LocalBackend {
             val dims = (inputs[pastKeyIn.first()]?.info as? TensorInfo)?.shape
             if (dims != null && dims.size == 4) {
                 pastShape = dims.copyOf()
-                // 序列维为动态/空维（通常为 -1 或 0），其余两维为 num_kv_heads 与 head_dim。
-                // 兼容两种 4D 布局：[batch, kvHeads, seq, headDim]（optimum 标准）与 [batch, seq, kvHeads, headDim]。
+                // 序列维识别：优先动态维（-1/0）；否则按 optimum 标准布局 [batch, kvHeads, seq, headDim]
+                // 取 index 2 为序列维。关键：部分导出器把 seq 在签名里固定为小值（如 1），此时无动态维，
+                // 旧实现把该固定值误当 headDim、把 headDim(64) 误当 seq，导致空 KV 形状 [1,H,1,0] 错误、
+                // headDim 误报 1。现显式以 index 2 为序列维，kvHeads=index1、headDim=index3。
                 val dynIdx = dims.indexOfFirst { it <= 0L }
-                val headDims = dims.mapIndexed { i, d ->
-                    if (i != 0 && i != dynIdx) d.toInt().coerceAtLeast(1) else null
-                }.filterNotNull()
-                kvHeads = headDims.getOrNull(0) ?: 1
-                headDim = headDims.getOrNull(1) ?: 1
-                // 精确识别序列维：非 batch(0)、且值既不等于 kvHeads 也不等于 headDim 的那一维。
-                // 兼容「签名里 seq 为固定正值（如 1）」的情况——此时 dynIdx=-1，但 seq 仍须归 0 表示空 KV。
-                seqDimIdx = (1 until dims.size).firstOrNull { i ->
-                    dims[i] != kvHeads.toLong() && dims[i] != headDim.toLong()
-                } ?: dynIdx
+                seqDimIdx = if (dynIdx > 0) dynIdx else 2
+                kvHeads = dims[1].toInt().coerceAtLeast(1)
+                headDim = dims[3].toInt().coerceAtLeast(1)
+                // 若 kvHeads/headDim 位置被污染（<=0），兜底为 1，避免空 KV 维度非法
+                if (kvHeads <= 0) kvHeads = 1
+                if (headDim <= 0) headDim = 1
             }
         }
         if (kvHeads <= 0) kvHeads = 1
