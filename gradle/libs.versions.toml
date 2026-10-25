@@ -25,10 +25,15 @@ json = "20260522"
 robolectric = "4.16.1"
 commonsCompress = "1.28.0"
 xz = "1.12"
+shizuku = "13.0.0"
 
 [libraries]
 commons-compress = { group = "org.apache.commons", name = "commons-compress", version.ref = "commonsCompress" }
 xz = { group = "org.tukaani", name = "xz", version.ref = "xz" }
+# Shizuku：无 Root 时的 shell(adb) 级降级提权（设备控制/一次性命令）。
+# 注意：13.1.5 起 newProcess 转为私有，停留在 13.0.0。
+shizuku-api = { group = "dev.rikka.shizuku", name = "api", version.ref = "shizuku" }
+shizuku-provider = { group = "dev.rikka.shizuku", name = "provider", version.ref = "shizuku" }
 libxposed-api = { group = "io.github.libxposed", name = "api", version.ref = "libxposedApi" }
 libxposed-service = { group = "io.github.libxposed", name = "service", version.ref = "libxposedService" }
 dexkit = { group = "org.luckypray", name = "dexkit", version.ref = "dexkit" }

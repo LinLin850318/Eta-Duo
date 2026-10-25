@@ -11,6 +11,8 @@ import io.github.mangi.eta.agent.device.DeviceControlUnavailableException
 import io.github.mangi.eta.agent.device.RootAccess
 import io.github.mangi.eta.agent.device.RootShellDeviceController
 import io.github.mangi.eta.agent.device.BoundedRootCommandExecutor
+import io.github.mangi.eta.agent.device.ShellElevation
+import io.github.mangi.eta.agent.device.ShizukuAccess
 import io.github.mangi.eta.agent.model.AgentModelClient
 import io.github.mangi.eta.agent.model.AgentScreenObservationContract
 import io.github.mangi.eta.agent.model.AgentSensitiveToolPolicy
@@ -90,12 +92,18 @@ internal class AgentLocalTools(
     private val skillPackageInstaller: SkillPackageInstaller? = null,
     runAvailableSkillIds: Set<String> = emptySet(),
     pendingSkillConflict: PendingSkillConflictCapability? = null,
-    private val rootAvailable: () -> Boolean = { RootAccess.isGranted },
+    // v0.1.29：语义为「提权通道可用」——Root 或 Shizuku 任一授权即为 true。
+    // 终端/Linux 环境仍要求真实 Root（su），在下方显式传严格通道。
+    private val rootAvailable: () -> Boolean = { ShellElevation.elevated },
 ) : AgentModelClient.ToolExecutor, AutoCloseable {
 
     private val closed = AtomicBoolean(false)
     private val deviceController = RootShellDeviceController(logger, screenshotExcludedPackages, rootAvailable)
-    private val rootCommandExecutor = BoundedRootCommandExecutor(logger, rootAvailable = rootAvailable)
+    private val rootCommandExecutor = BoundedRootCommandExecutor(
+        logger,
+        rootAvailable = { RootAccess.isGranted },
+        shizukuAvailable = { ShizukuAccess.isGranted },
+    )
     private val structuredDeviceTools = AgentStructuredDeviceTools(
         context = context,
         logger = logger,
@@ -105,7 +113,7 @@ internal class AgentLocalTools(
     private val imageTools = AgentImageTools(context, rootCommandExecutor, rootAvailable)
     private val terminalController = RootShellTerminalController(
         logger = logger,
-        rootAvailable = rootAvailable,
+        rootAvailable = { RootAccess.isGranted },
         linuxRootfsPath = AlpineEnvironmentPaths.rootfsDir(context).absolutePath,
         linuxRootfsPathProvider = { environment ->
             environment.linuxDistribution?.let { distribution ->
@@ -151,7 +159,12 @@ internal class AgentLocalTools(
         runCatching {
             val args = JSONObject(toolCall.argumentsJson.ifBlank { "{}" })
             if (AgentToolRequirements.find(toolCall.name) != null &&
-                AgentToolRequirements.rootDenied(toolCall.name, args, rootAvailable())
+                AgentToolRequirements.rootDenied(
+                    toolCall.name,
+                    args,
+                    rootAvailable(),
+                    shellAvailable = ShizukuAccess.isGranted,
+                )
             ) {
                 return@runCatching textResult(errorResult("ROOT_REQUIRED", "此操作需要 Root 授权，本次未执行"))
             }

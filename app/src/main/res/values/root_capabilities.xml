@@ -33,6 +33,8 @@
     <string name="capability_hook_accessibility">无障碍保护</string>
     <string name="capability_hook_accessibility_summary">通过 system_server 维护服务启用状态，需要 LSPosed 的系统作用域。普通模式仍可手动开启无障碍。</string>
     <string name="capability_optional_root">可选增强权限</string>
+    <string name="capability_shizuku">Shizuku 提权</string>
+    <string name="capability_optional_shizuku">无 Root 时的降级提权：经 Shizuku 以 shell 身份执行系统级操作，授权后即可使用大部分增强能力</string>
     <string name="capability_import_denied">没有权限读取该路径，请选择文件导入或授权共享目录</string>
     <string name="capability_import_failed">文件导入失败，请重试</string>
     <string name="capability_import_too_large">文件超过 32 MiB，无法导入</string>

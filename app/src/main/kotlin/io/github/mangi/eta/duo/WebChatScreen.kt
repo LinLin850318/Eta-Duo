@@ -55,16 +55,19 @@ import androidx.compose.ui.viewinterop.AndroidView
  */
 @Composable
 fun WebChatScreen() {
-    var selected by rememberSaveable { mutableStateOf<WebChatModel?>(null) }
-    val current = selected
+    // 只保存可序列化的模型 id：WebChatModel 含 ImageVector 等不可保存字段，
+    // 直接 rememberSaveable 整个对象会让 Miuix NavDisplay 条目在离组时
+    // performSave() 抛异常，导致列表页与对话页反复重建闪屏（v0.1.29 修复）。
+    var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
+    val current = selectedId?.let { WebChatCatalog.byId(it) }
     if (current == null) {
         WebChatPicker(
-            onPick = { selected = it },
+            onPick = { selectedId = it.id },
         )
     } else {
         WebChatConversation(
             model = current,
-            onBack = { selected = null },
+            onBack = { selectedId = null },
         )
     }
 }
@@ -168,7 +171,6 @@ private fun WebChatConversation(model: WebChatModel, onBack: () -> Unit) {
     val context = LocalContext.current
     var loading by remember { mutableStateOf(true) }
     val webViewRef = remember { mutableStateOf<WebView?>(null) }
-
     BackHandler(enabled = true) {
         val wv = webViewRef.value
         if (wv != null && wv.canGoBack()) {
@@ -213,7 +215,7 @@ private fun WebChatConversation(model: WebChatModel, onBack: () -> Unit) {
             Box(modifier = Modifier.weight(1f).fillMaxSize()) {
                 AndroidView(
                     factory = { ctx ->
-                        createWebView(ctx, model).also {
+                        createWebView(ctx, model, onLoadingChange = { loading = it }).also {
                             webViewRef.value = it
                             it.loadUrl(model.url)
                         }
@@ -233,7 +235,11 @@ private fun WebChatConversation(model: WebChatModel, onBack: () -> Unit) {
 }
 
 @SuppressLint("SetJavaScriptEnabled")
-private fun createWebView(context: Context, model: WebChatModel): WebView {
+private fun createWebView(
+    context: Context,
+    model: WebChatModel,
+    onLoadingChange: (Boolean) -> Unit = {},
+): WebView {
     val webView = WebView(context)
     webView.layoutParams = ViewGroup.LayoutParams(
         ViewGroup.LayoutParams.MATCH_PARENT,
@@ -264,8 +270,15 @@ private fun createWebView(context: Context, model: WebChatModel): WebView {
             return false
         }
 
+        override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
+            super.onPageStarted(view, url, favicon)
+            onLoadingChange(true)
+        }
+
         override fun onPageFinished(view: WebView?, url: String?) {
             super.onPageFinished(view, url)
+            // v0.1.29：加载完成必须收起加载圈；此前永置 true 导致进度弧常驻遮挡页面
+            onLoadingChange(false)
         }
     }
     webView.webChromeClient = WebChromeClient()

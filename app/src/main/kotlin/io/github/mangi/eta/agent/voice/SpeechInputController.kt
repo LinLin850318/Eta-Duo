@@ -76,8 +76,11 @@ internal class SpeechInputController(
                             )
                             runCloudRecognition(session, fallback.first, fallback.second)
                         } else {
+                            // v0.1.29：无系统识别且无云端密钥时，除提示外直接给出「去配置」出口，
+                            // 避免用户看到红色错误却不知道下一步做什么。
                             mutableState.value = SpeechInputState(
                                 error = context.getString(R.string.voice_no_system_speech_fallback),
+                                configureAvailable = true,
                             )
                         }
                     }

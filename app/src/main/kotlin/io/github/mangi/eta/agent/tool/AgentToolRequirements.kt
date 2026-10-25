@@ -88,8 +88,22 @@ internal object AgentToolRequirements {
 
     fun requiresAccessibility(name: String): Boolean = find(name)?.accessibility == true
 
-    fun rootDenied(name: String, arguments: JSONObject, rootAvailable: Boolean): Boolean {
+    /**
+     * v0.1.29：[shellAvailable] 为 Shizuku（shell/uid 2000）授权态。
+     * Shizuku 可覆盖大部分提权命令（settings/logcat/input 等），
+     * 仅「终端 root 身份」仍必须真实 Root（su）。
+     */
+    fun rootDenied(
+        name: String,
+        arguments: JSONObject,
+        rootAvailable: Boolean,
+        shellAvailable: Boolean = false,
+    ): Boolean {
         if (rootAvailable) return false
+        if (shellAvailable) {
+            return name == "terminal" &&
+                arguments.optString("identity").equals("root", ignoreCase = true)
+        }
         if (rootRequirement(name) == RootRequirement.REQUIRED) return true
         return when (name) {
             "terminal" -> arguments.optString("identity").equals("root", ignoreCase = true)

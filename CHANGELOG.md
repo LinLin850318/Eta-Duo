@@ -1,5 +1,15 @@
 # Eta Duo 更新日志
 
+## v0.1.29-beta（versionCode 38）
+
+### 修复
+- **网页直聊反复闪屏（约 3 秒）**：`WebChatScreen` 用 `rememberSaveable` 持有了不可保存的 `WebChatModel`（内含 `ImageVector`），Miuix `NavDisplay` 导航条目离组时 `SaveableStateProvider.onDispose → performSave()` 对其抛 `IllegalStateException`，导致从 DeepSeek 等网页直聊返回后列表页/对话页以约 100–250ms 间隔反复重建。现改为只保存模型 id 字符串、渲染时经 `WebChatCatalog.byId()` 还原，闪屏根除。
+- **网页加载圈常驻**：`createWebView` 的 loading 状态此前恒置 true，32dp 圆形进度圈永不消失。现由 `WebViewClient.onPageStarted/onPageFinished` 驱动，加载完成即收起。
+- **语音提示"无服务"后没有出路**：国产无 GMS ROM 上系统识别不可用时，错误态没有任何操作出口。现错误态提供「去配置」按钮直达语音识别设置；同时放宽外部识别服务发现条件——未声明 `BIND_SPEECH_RECOGNITION_SERVICE` 权限但 exported 的系统应用识别服务（部分国产 ROM 自带）也可入选，提高识别可用率。
+
+### 优化
+- **无 Root 时的降级提权（接入 Shizuku）**：部分功能在 Root 不可用时自动降级经 Shizuku 以 shell 身份执行（input 按键、截屏、uiautomator dump、dumpsys、settings put 等系统级操作）；权限健康页新增「Shizuku 提权」条目，一键发起授权（未安装管理器时引导安装），授权状态实时刷新；工具门禁按「Root 或 Shizuku 任一可用」判定。终端与 Linux 环境因依赖真实 Root 进程语义，仍要求 Root 授权。
+
 ## v0.1.28-beta（versionCode 37）
 
 ### 修复（本地模型「依旧部分不回复 / 输出异常」——分词器张冠李戴 + 空 KV 形状误判）

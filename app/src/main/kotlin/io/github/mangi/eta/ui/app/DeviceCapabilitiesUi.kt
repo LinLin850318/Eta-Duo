@@ -3,6 +3,7 @@ package io.github.mangi.eta.ui.app
 import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -18,6 +19,8 @@ import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.device.RootAccess
 import io.github.mangi.eta.agent.device.RootAccessState
 import io.github.mangi.eta.agent.device.RootAccessStatus
+import io.github.mangi.eta.agent.device.ShellElevation
+import io.github.mangi.eta.agent.device.ShizukuAccess
 import io.github.mangi.eta.agent.tool.AgentToolCapabilities
 
 internal data class DeviceCapabilitiesUi(
@@ -34,8 +37,13 @@ internal data class DeviceCapabilitiesUi(
 internal fun rememberDeviceCapabilities(): DeviceCapabilitiesUi {
     val context = LocalContext.current.applicationContext
     val root by RootAccess.state.collectAsState()
+    val shizuku by ShizukuAccess.state.collectAsState()
     var xposedConnected by remember { mutableStateOf(EtaApp.serviceInstance != null) }
     var tools by remember { mutableStateOf(AgentToolCapabilities.capture(context)) }
+    // Shizuku 授权状态变化时立即重新冻结工具能力，无需等待 ON_RESUME。
+    LaunchedEffect(shizuku.status) {
+        tools = AgentToolCapabilities.capture(context)
+    }
     val owner = LocalLifecycleOwner.current
     DisposableEffect(owner, context) {
         val listener = object : EtaApp.ServiceStateListener {
@@ -46,6 +54,7 @@ internal fun rememberDeviceCapabilities(): DeviceCapabilitiesUi {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 RootAccess.refresh(context)
+                ShizukuAccess.refresh()
                 tools = AgentToolCapabilities.capture(context)
             }
         }
@@ -56,7 +65,8 @@ internal fun rememberDeviceCapabilities(): DeviceCapabilitiesUi {
             owner.lifecycle.removeObserver(observer)
         }
     }
-    return DeviceCapabilitiesUi(root, xposedConnected, tools.copy(rootAvailable = root.isGranted))
+    // 提权能力语义为「Root 或 Shizuku 任一可用」；root 状态卡片仍单独反映真实 Root。
+    return DeviceCapabilitiesUi(root, xposedConnected, tools.copy(rootAvailable = ShellElevation.elevated))
 }
 
 internal fun RootAccessState.description(context: Context): String = context.getString(

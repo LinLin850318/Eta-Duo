@@ -47,6 +47,7 @@ import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.device.BoundedRootCommandExecutor
 import io.github.mangi.eta.agent.device.DeviceLocationProvider
 import io.github.mangi.eta.agent.device.RootAccess
+import io.github.mangi.eta.agent.device.ShizukuAccess
 import io.github.mangi.eta.core.AndroidAgentLogger
 import io.github.mangi.eta.data.repository.RuntimeConfigRepository
 import io.github.mangi.eta.duo.AboutScreen
@@ -649,6 +650,7 @@ fun AgentAppRoot(
                                             .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
                                     }
                                     "root" -> pushRoute(AppRoute.SystemEnhance)
+                                    "shizuku" -> { ShizukuAccess.request(context) }
                                 }
                             }
                         }

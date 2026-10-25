@@ -88,7 +88,11 @@ internal object RootAccess {
                     return@launch
                 }
                 val result = runInterruptible {
-                    BoundedRootCommandExecutor(AndroidAgentLogger, rootAvailable = { true }).use {
+                    BoundedRootCommandExecutor(
+                        AndroidAgentLogger,
+                        rootAvailable = { true },
+                        shizukuAvailable = { false },
+                    ).use {
                         it.execute("id -u", timeoutMillis = 30_000L, maxOutputBytes = 256)
                     }
                 }

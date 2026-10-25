@@ -93,6 +93,10 @@ internal object SystemSpeechRecognizer {
                 when {
                     hasBindPermission -> true
                     component == configured -> it.exported
+                    // v0.1.29：部分国产 ROM 的私有识别服务未声明 BIND 权限、但 exported=true
+                    // 且随 ROM 预置（系统应用或更新的系统应用）。此前这类服务被整体滤掉，
+                    // 表现为「设备有语音识别却提示无服务」；这里按系统应用放行。
+                    it.exported && it.applicationInfo.isSystemApp() -> true
                     else -> false
                 }
             }
@@ -107,4 +111,12 @@ internal object SystemSpeechRecognizer {
             .firstOrNull()
 
     private const val VOICE_RECOGNITION_SERVICE = "voice_recognition_service"
+
+    /** 系统预置应用（含被 OTA 更新过的系统应用）。 */
+    private fun ApplicationInfo?.isSystemApp(): Boolean {
+        if (this == null) return false
+        val flags = flags
+        return flags and ApplicationInfo.FLAG_SYSTEM != 0 ||
+            flags and ApplicationInfo.FLAG_UPDATED_SYSTEM_APP != 0
+    }
 }

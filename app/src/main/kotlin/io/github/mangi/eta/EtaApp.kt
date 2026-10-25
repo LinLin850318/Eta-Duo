@@ -6,6 +6,7 @@ import android.os.Handler
 import android.os.Looper
 import io.github.mangi.eta.agent.skill.SkillRuntime
 import io.github.mangi.eta.agent.device.RootAccess
+import io.github.mangi.eta.agent.device.ShizukuAccess
 import io.github.mangi.eta.agent.terminal.TerminalRuntime
 import io.github.mangi.eta.config.Prefs
 import io.github.mangi.eta.core.AndroidAgentLogger
@@ -58,6 +59,8 @@ class EtaApp : Application(), XposedServiceHelper.OnServiceListener {
         IslandPush.push(this, sessionId = packageName, title = "Eta Duo", text = "已接入实况通知上岛")
         TerminalRuntime.initialize(this)
         RootAccess.initialize(this)
+        // Shizuku 降级提权：仅注册监听与状态刷新，不弹授权框
+        ShizukuAccess.initialize()
         SettingsDataStore.init(this)
         // Eta Duo：初始化日志系统（含 Activity 生命周期日志，对齐 MoYun Weather）
         io.github.mangi.eta.duo.DuoLogger.init(this)

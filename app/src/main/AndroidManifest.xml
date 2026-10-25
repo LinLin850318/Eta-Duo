@@ -185,6 +185,19 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths" />
         </provider>
+
+        <!--
+            Shizuku 降级提权（无 Root 时以 shell/adb 身份执行设备控制命令）：
+            Shizuku App 通过该 provider 下发 binder；权限由 Shizuku 管理器持有。
+            13.x 起 provider 声明不再随 AAR 自动合并，需应用侧显式声明。
+        -->
+        <provider
+            android:name="rikka.shizuku.ShizukuProvider"
+            android:authorities="${applicationId}.shizuku"
+            android:multiprocess="false"
+            android:enabled="true"
+            android:exported="true"
+            android:permission="moe.shizuku.manager.permission.API_V23" />
     </application>
 
 </manifest>

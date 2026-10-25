@@ -10,13 +10,17 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * 只执行 Eta 内部构造的固定 Root 命令。调用方不得把模型参数直接拼成脚本。
+ * 只执行 Eta 内部构造的固定命令。调用方不得把模型参数直接拼成脚本。
  *
  * 输出在读取时即截断，但仍持续排空管道，避免子进程因缓冲区写满而挂起。
+ *
+ * v0.1.29：双通道——Root 优先走 `su`；无 Root 但已授权 Shizuku 时降级为
+ * shell（adb，uid 2000）身份执行同一命令。
  */
 internal class BoundedRootCommandExecutor(
     private val logger: AgentLogger,
     private val rootAvailable: () -> Boolean = { RootAccess.isGranted },
+    private val shizukuAvailable: () -> Boolean = { ShizukuAccess.isGranted },
 ) : AutoCloseable {
     private val activeProcesses = ConcurrentHashMap.newKeySet<Process>()
     private val closed = AtomicBoolean(false)
@@ -27,7 +31,27 @@ internal class BoundedRootCommandExecutor(
         maxOutputBytes: Int = DEFAULT_MAX_OUTPUT_BYTES,
     ): Result {
         if (closed.get()) return Result.failed("ROOT_EXECUTOR_CLOSED")
-        if (!rootAvailable()) return Result.failed("ROOT_REQUIRED")
+        if (!rootAvailable() && !shizukuAvailable()) return Result.failed("ROOT_REQUIRED")
+        if (!rootAvailable()) {
+            // Shizuku 降级通道：无需 envelope 的 su 拒绝探测（授权在绑定时已完成）
+            val shizukuResult = ShizukuCommandExecutor.execute(
+                command = command,
+                timeoutSeconds = timeoutMillis / 1000,
+            ) ?: return Result.failed("ROOT_REQUIRED")
+            return Result(
+                exitCode = shizukuResult.exitCode,
+                stdout = shizukuResult.stdout,
+                stderr = shizukuResult.stderr,
+                timedOut = shizukuResult.timedOut,
+                truncated = shizukuResult.truncated,
+            ).also { result ->
+                logger.debug {
+                    "Agent shizuku command outcome=${if (result.ok) "completed" else "failed"} " +
+                        "exit=${result.exitCode} timeout=${result.timedOut} " +
+                        "output_chars=${result.stdout.length + result.stderr.length}"
+                }
+            }
+        }
         val envelope = RootCommandEnvelope(command)
         val process = runCatching {
             ProcessBuilder("su", "-c", envelope.script)

@@ -28,8 +28,8 @@ android {
         applicationId = "com.eta.duo.dlam"
         minSdk = 34
         targetSdk = 36
-        versionCode = 37
-        versionName = "0.1.28-beta"
+        versionCode = 38
+        versionName = "0.1.29-beta"
         // 本地推理原生库（llama.cpp / libduogguf）仅编 arm64-v8a；ONNX Runtime 由 AAR 覆盖全架构。
         ndk { abiFilters += listOf("arm64-v8a") }
     }
@@ -104,6 +104,9 @@ android {
 dependencies {
     implementation(libs.commons.compress)
     implementation(libs.xz)
+    // Shizuku：无 Root 时的 shell(adb) 级降级提权（provider 负责接收 Shizuku App 下发的 binder）
+    implementation(libs.shizuku.api)
+    implementation(libs.shizuku.provider)
     compileOnly(libs.libxposed.api)
     // UI 侧 RemotePreferences 写入桥：通过 XposedService 将配置提交到 LSPosed 数据库；
     // Hook 侧用 XposedInterface.getRemotePreferences 读取当前进程持有的配置缓存。

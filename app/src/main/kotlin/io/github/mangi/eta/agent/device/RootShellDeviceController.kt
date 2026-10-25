@@ -20,10 +20,18 @@ import org.json.JSONObject
 import org.xmlpull.v1.XmlPullParser
 import org.xmlpull.v1.XmlPullParserFactory
 
+/**
+ * 设备控制执行器：无障碍优先，Root/Shizuku 兜底。
+ *
+ * v0.1.29：[rootAvailable] 语义为「提权通道可用」（Root 或 Shizuku 任一）。
+ * 通道选择在内部完成：Root 优先走 `su`；无 Root 但已授权 Shizuku 时，
+ * 同一命令降级为 shell（adb，uid 2000）身份执行——input/screencap/uiautomator/
+ * dumpsys/wm/cmd statusbar 等命令在 shell 身份下均可用。
+ */
 internal class RootShellDeviceController(
     private val logger: AgentLogger,
     private val screenshotExcludedPackages: () -> Set<String> = { emptySet() },
-    private val rootAvailable: () -> Boolean = { RootAccess.isGranted },
+    private val rootAvailable: () -> Boolean = { ShellElevation.elevated },
 ) {
     data class Observation(
         val content: String,
@@ -1150,17 +1158,34 @@ internal class RootShellDeviceController(
         return ShellBytesResult(result.exitCode, result.output, result.stderr.decodeToString())
     }
 
+    /**
+     * 提权命令执行：Root 优先（su + 拒绝探测）；无 Root 但 Shizuku 已授权时
+     * 降级为 shell 身份；都不可用返回 ROOT_REQUIRED 语义。
+     */
     private fun runRootProcess(command: String, timeoutSeconds: Long): ProcessBytesResult {
-        val envelope = RootCommandEnvelope(command)
-        val result = runProcess(timeoutSeconds, "su", "-c", envelope.script)
-        val rootOutput = envelope.inspect(result.stderr.decodeToString())
-        val completed = result.exitCode >= 0 && result.stderrComplete
-        if (rootOutput.denied(completed)) {
-            RootAccess.markDenied()
-            logger.warn("Agent root access outcome=denied code=ROOT_REQUIRED")
-            return ProcessBytesResult(-1, ByteArray(0), "ROOT_REQUIRED".toByteArray())
+        if (RootAccess.isGranted) {
+            val envelope = RootCommandEnvelope(command)
+            val result = runProcess(timeoutSeconds, "su", "-c", envelope.script)
+            val rootOutput = envelope.inspect(result.stderr.decodeToString())
+            val completed = result.exitCode >= 0 && result.stderrComplete
+            if (rootOutput.denied(completed)) {
+                RootAccess.markDenied()
+                logger.warn("Agent root access outcome=denied code=ROOT_REQUIRED")
+                return ProcessBytesResult(-1, ByteArray(0), "ROOT_REQUIRED".toByteArray())
+            }
+            return result.copy(stderr = rootOutput.stderr.toByteArray())
         }
-        return result.copy(stderr = rootOutput.stderr.toByteArray())
+        if (ShizukuAccess.isGranted) {
+            val shizukuResult = ShizukuCommandExecutor.execute(command, timeoutSeconds)
+                ?: return ProcessBytesResult(-1, ByteArray(0), "ROOT_REQUIRED".toByteArray())
+            return ProcessBytesResult(
+                exitCode = shizukuResult.exitCode,
+                output = shizukuResult.stdout.toByteArray(),
+                stderr = shizukuResult.stderr.toByteArray(),
+                stderrComplete = true,
+            )
+        }
+        return ProcessBytesResult(-1, ByteArray(0), "ROOT_REQUIRED".toByteArray())
     }
 
     private fun runProcess(
@@ -1210,10 +1235,10 @@ internal class RootShellDeviceController(
 
     private fun accessibilityUnavailable(): String = errorJson(
         "ACCESSIBILITY_UNAVAILABLE",
-        "Eta 无障碍服务未连接；请开启服务后重新观察屏幕",
+        "Eta 无障碍服务未连接；请开启服务，或授予 Root/Shizuku 提权后重新观察屏幕",
     )
 
-    private fun rootRequired(): String = errorJson("ROOT_REQUIRED", "此操作需要设备 Root 权限")
+    private fun rootRequired(): String = errorJson("ROOT_REQUIRED", "此操作需要 Root 或 Shizuku 提权（当前均不可用）")
 
     private fun scrollErrorJson(
         tool: String,

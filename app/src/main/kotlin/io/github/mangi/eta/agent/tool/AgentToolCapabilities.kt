@@ -8,7 +8,7 @@ import io.github.mangi.eta.EtaApp
 import io.github.mangi.eta.agent.accessibility.AgentAccessibilityService
 import io.github.mangi.eta.agent.accessibility.AccessibilityProtectionClient
 import io.github.mangi.eta.agent.device.AgentNotificationHistoryService
-import io.github.mangi.eta.agent.device.RootAccess
+import io.github.mangi.eta.agent.device.ShellElevation
 import java.util.Locale
 import org.json.JSONArray
 
@@ -58,7 +58,8 @@ internal data class AgentToolCapabilities(
             setOf("oppo", "oneplus", "realme")
 
         fun capture(context: Context): AgentToolCapabilities = AgentToolCapabilities(
-            rootAvailable = RootAccess.isGranted,
+            // v0.1.29：Root 或 Shizuku 任一授权即开放提权工具面；执行时按通道降级
+            rootAvailable = ShellElevation.elevated,
             lsposedAvailable = EtaApp.serviceInstance != null,
             accessibilityAvailable = AgentAccessibilityService.isAvailable(),
             accessibilityRecoveryAvailable = EtaApp.serviceInstance != null &&
