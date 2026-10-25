@@ -1,5 +1,11 @@
 # Eta Duo 更新日志
 
+## v0.1.26-beta（versionCode 35）
+
+### 修复（离线 ONNX 模型 KV 缓存布局健壮性 + 跨平台参考实现对齐）
+- **KV 缓存 present→past 布局归一化（极小众/非标准导出器兼容）**：经 GitHub(microsoft/onnxruntime #21213、huggingface/optimum)、GitLab 镜像、HuggingFace optimum/transformers.js、onnxruntime-genai 等权威实现交叉核对——标准 optimum 导出的 `present` 与 `past` 布局一致，但极小众/非常规导出的 KV 可能出现 `[B,S,H,D]` 与 `[B,H,S,D]` 布局错配，直接把 `present` 当 `past` 喂回会触发 ORT 形状/步长不符崩溃。现新增 `normalizeToPastLayout`：每步缓存 `present` 时，若其序列维下标与 `past` 输入（`seqDimIdx`）不一致、且其余三维尺寸集合相同，则置换（转置中间两维）为与 `past` 完全一致的布局；任何不确定性或异常均原样回退（不引入回归）。标准模型为纯无副作用。
+- **空 KV 协议二次确认（与参考实现对齐）**：确认空 KV 必须用 `seq=0`（transformers.js / NeuralBase / ORT #21213 一致结论；`seq=1` 会把零向量当真实历史毒化首 token），`attention_mask` 每步覆盖完整序列长度、`position_ids` 增量步仅末位、`use_cache_branch` 每步切换——v0.1.25 实现均正确，本轮仅加固。
+
 ## v0.1.25-beta（versionCode 34）
 
 ### 修复（离线 ONNX 模型「全崩/0 tokens」彻底根治，聚焦 with_past 增量式约定）
