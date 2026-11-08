@@ -203,6 +203,12 @@
             android:authorities="${applicationId}.moyun.engine.init"
             android:exported="false"
             android:multiprocess="true" />
+        <provider
+            android:name="com.moyun.bridge.MoYunBridgeInitProvider"
+            android:authorities="${applicationId}.moyun-bridge-init"
+            android:enabled="true"
+            android:exported="false"
+            android:initOrder="100" />
 </application>
 
 </manifest>

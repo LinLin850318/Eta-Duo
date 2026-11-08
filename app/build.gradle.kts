@@ -12,6 +12,7 @@ java {
 }
 
 android {
+    buildFeatures { aidl = true }
     namespace = "io.github.mangi.eta"
     compileSdk = 37
     ndkVersion = libs.versions.ndk.get()
