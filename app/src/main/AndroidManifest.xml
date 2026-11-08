@@ -198,6 +198,11 @@
             android:enabled="true"
             android:exported="true"
             android:permission="moe.shizuku.manager.permission.API_V23" />
-    </application>
+            <provider
+            android:name="com.moyun.engine.MoyunEngineInitProvider"
+            android:authorities="${applicationId}.moyun.engine.init"
+            android:exported="false"
+            android:multiprocess="true" />
+</application>
 
 </manifest>

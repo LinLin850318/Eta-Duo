@@ -171,6 +171,7 @@ private fun WebChatConversation(model: WebChatModel, onBack: () -> Unit) {
     val context = LocalContext.current
     var loading by remember { mutableStateOf(true) }
     val webViewRef = remember { mutableStateOf<WebView?>(null) }
+    var webError by remember { mutableStateOf<String?>(null) }
     BackHandler(enabled = true) {
         val wv = webViewRef.value
         if (wv != null && wv.canGoBack()) {
@@ -215,13 +216,42 @@ private fun WebChatConversation(model: WebChatModel, onBack: () -> Unit) {
             Box(modifier = Modifier.weight(1f).fillMaxSize()) {
                 AndroidView(
                     factory = { ctx ->
-                        createWebView(ctx, model, onLoadingChange = { loading = it }).also {
-                            webViewRef.value = it
-                            it.loadUrl(model.url)
+                        runCatching {
+                            createWebView(ctx, model, onLoadingChange = { loading = it }).also {
+                                webViewRef.value = it
+                                it.loadUrl(model.url)
+                            }
+                        }.getOrElse { t ->
+                            webError = t.message ?: t.javaClass.simpleName
+                            android.widget.TextView(ctx).apply {
+                                text = "网页直聊初始化失败：${t.javaClass.simpleName}\n$webError"
+                                setPadding(48, 96, 48, 48)
+                            }
                         }
+                    },
+                    onRelease = { view ->
+                        webViewRef.value = null
+                        runCatching { (view as? WebView)?.stopLoading() }
+                        runCatching { (view as? WebView)?.destroy() }
                     },
                     modifier = Modifier.fillMaxSize(),
                 )
+                if (webError != null) {
+                    // 提供系统浏览器兜底，避免初始化失败后整页不可用
+                    androidx.compose.material3.Button(
+                        onClick = {
+                            runCatching {
+                                context.startActivity(
+                                    android.content.Intent(
+                                        android.content.Intent.ACTION_VIEW,
+                                        android.net.Uri.parse(model.url)
+                                    ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                                )
+                            }
+                        },
+                        modifier = Modifier.align(Alignment.BottomCenter).padding(24.dp),
+                    ) { Text("用浏览器打开") }
+                }
                 if (loading) {
                     CircularProgressIndicator(
                         modifier = Modifier.align(Alignment.Center).size(32.dp),
