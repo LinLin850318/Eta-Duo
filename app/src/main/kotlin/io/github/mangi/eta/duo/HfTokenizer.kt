@@ -44,14 +44,61 @@ class HfTokenizer private constructor(
         else -> longArrayOf()
     }
 
+    /** 字节级 token 可能把一个 UTF-8 汉字拆到多个 token，必须跨 token 累积后再解码。 */
+    private val pendingBytes = java.io.ByteArrayOutputStream()
+
+    @Synchronized
     override fun decode(tokenId: Long): String {
         val piece = idToPiece.getOrNull(tokenId.toInt()) ?: return ""
         return when (type) {
-            "Unigram" -> unescapeUnigram(piece)
-            "BPE" -> unescapeBpe(piece)
+            "Unigram" -> {
+                if (piece.startsWith("<0x")) {
+                    val b = runCatching { piece.substring(3, 5).toInt(16).toByte() }.getOrNull()
+                    if (b != null) appendUtf8Bytes(byteArrayOf(b)) else piece
+                } else {
+                    val head = drainPendingUtf8()
+                    head + piece.replace('▁', ' ')
+                }
+            }
+            "BPE" -> appendUtf8Bytes(bpeBytes(piece))
             "WordPiece" -> piece.replace("##", "")
             else -> piece
         }
+    }
+
+    /** BPE 词表里的 byte-level 字符还原成原始字节。 */
+    private fun bpeBytes(piece: String): ByteArray {
+        val out = java.io.ByteArrayOutputStream()
+        for (ch in piece) {
+            val b = byteToUnicode.entries.firstOrNull { it.value == ch }?.key
+            if (b != null) out.write(b) else out.write(ch.toString().toByteArray(Charsets.UTF_8))
+        }
+        return out.toByteArray()
+    }
+
+    /** 追加字节并只吐出完整的 UTF-8 前缀，残缺尾字节留到下一个 token。 */
+    private fun appendUtf8Bytes(bytes: ByteArray): String {
+        if (bytes.isEmpty()) return ""
+        pendingBytes.write(bytes)
+        val all = pendingBytes.toByteArray()
+        var cut = all.size
+        while (cut > 0) {
+            val s = String(all, 0, cut, Charsets.UTF_8)
+            if (!s.contains('\uFFFD')) {
+                pendingBytes.reset()
+                if (cut < all.size) pendingBytes.write(all, cut, all.size - cut)
+                return s
+            }
+            cut--
+        }
+        return ""
+    }
+
+    private fun drainPendingUtf8(): String {
+        if (pendingBytes.size() == 0) return ""
+        val all = pendingBytes.toByteArray()
+        pendingBytes.reset()
+        return appendUtf8Bytes(all)
     }
 
     // ── Unigram ─────────────────────────────────────────────────

@@ -2,6 +2,7 @@ package io.github.mangi.eta.duo
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.graphics.Color
 import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.WebChromeClient
@@ -294,7 +295,15 @@ private fun createWebView(
             }
         }
     }
+    // 与 Compose 容器同色，消除 WebView 首帧白底与页面深色之间反复切换造成的整屏闪白。
+    webView.setBackgroundColor(Color.TRANSPARENT)
+    webView.setLayerType(View.LAYER_TYPE_HARDWARE, null)
+    webView.overScrollMode = View.OVER_SCROLL_NEVER
+    webView.isVerticalScrollBarEnabled = false
+
     webView.webViewClient = object : WebViewClient() {
+        private var loadSeq = 0
+
         override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
             // 不跳系统浏览器，全部在 WebView 内承载
             return false
@@ -302,12 +311,34 @@ private fun createWebView(
 
         override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
             super.onPageStarted(view, url, favicon)
-            onLoadingChange(true)
+            // 重定向/登录跳转会连续触发 onPageStarted；延迟 350ms 再显示进度圈，
+            // 避免每次跳转都闪一下，页面稳定时不再出现整屏明暗跳变。
+            val seq = ++loadSeq
+            view?.postDelayed({
+                if (seq == loadSeq) onLoadingChange(true)
+            }, 350)
+        }
+
+        override fun onPageCommitVisible(view: WebView?, url: String?) {
+            super.onPageCommitVisible(view, url)
+            loadSeq++
+            onLoadingChange(false)
         }
 
         override fun onPageFinished(view: WebView?, url: String?) {
             super.onPageFinished(view, url)
-            // v0.1.29：加载完成必须收起加载圈；此前永置 true 导致进度弧常驻遮挡页面
+            // 加载完成必须收起加载圈；此前永置 true 导致进度弧常驻遮挡页面
+            loadSeq++
+            onLoadingChange(false)
+        }
+
+        override fun onReceivedError(
+            view: WebView?,
+            request: WebResourceRequest?,
+            error: android.webkit.WebResourceError?,
+        ) {
+            super.onReceivedError(view, request, error)
+            loadSeq++
             onLoadingChange(false)
         }
     }
