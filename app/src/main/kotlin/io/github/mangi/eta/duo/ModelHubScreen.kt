@@ -286,6 +286,14 @@ fun ModelHubScreen() {
                     Icon(Icons.Rounded.Search, "搜索", tint = MaterialTheme.colorScheme.primary)
                 }
             }
+            // v0.1.30：本地模型库只收录四大系列，采样与对话模板按这四家深度调优
+            Text(
+                text = "本地模型库已收敛为 DeepSeek / GPT / Qwen / Kimi 四大系列，" +
+                    "推理引擎按各系列官方口径自动调优采样与对话模板。",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 2.dp),
+            )
             if (loading) {
                 LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
             }

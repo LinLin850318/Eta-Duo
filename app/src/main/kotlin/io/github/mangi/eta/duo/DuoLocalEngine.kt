@@ -189,6 +189,16 @@ object DuoLocalEngine {
 
     fun generateNextToken(): String? = currentBackend?.generateNextToken()
 
+    /** v0.1.30：多轮对话入口（按家族模板整体渲染）；不支持的后端自动回退单轮路径 */
+    fun processConversation(historyBlob: String, userPrompt: String, predictLength: Int): Int =
+        currentBackend?.processConversation(historyBlob, userPrompt, predictLength) ?: -1
+
+    /** 清空对话历史 */
+    fun resetConversation(): Int = currentBackend?.resetConversation() ?: 0
+
+    /** 当前模型家族标识（deepseek/qwen/kimi/gpt/generic），未加载为空串 */
+    fun familyInfo(): String = currentBackend?.familyInfo() ?: ""
+
     fun unload(): Int {
         val rc = currentBackend?.unload() ?: 0
         currentBackend = null

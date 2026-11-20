@@ -68,6 +68,7 @@ import kotlinx.coroutines.withContext
 @Composable
 fun AboutScreen(
     onOpenSettings: () -> Unit,
+    onOpenDshRemote: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -112,6 +113,7 @@ fun AboutScreen(
             AboutDivider()
             AboutActionRow(title = "赞助作者", subtitle = "支付宝付款码 · 可保存到相册") { showSponsor = true }
             AboutDivider()
+            AboutActionRow(title = "远程主机（SSH）", subtitle = "连接电脑 / 服务器上的 DSH 引擎", onClick = onOpenDshRemote)
             AboutActionRow(title = "设置", subtitle = "模型 · 外观 · 语音 · 数据备份", onClick = onOpenSettings)
         }
 

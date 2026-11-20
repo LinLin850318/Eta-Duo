@@ -25,6 +25,10 @@ object LlamaBackend : LocalBackend {
         LlamaJni.processUserPrompt(userPrompt, predictLength)
 
     override fun generateNextToken(): String? = LlamaJni.generateNextToken()
+    override fun processConversation(historyBlob: String, userPrompt: String, predictLength: Int): Int =
+        LlamaJni.processConversation(historyBlob, userPrompt, predictLength)
+    override fun resetConversation(): Int = LlamaJni.resetConversation()
+    override fun familyInfo(): String = runCatching { LlamaJni.familyInfo() }.getOrDefault("")
     override fun unload(): Int = LlamaJni.unload()
     override fun shutdown(): Int = LlamaJni.shutdown()
 }

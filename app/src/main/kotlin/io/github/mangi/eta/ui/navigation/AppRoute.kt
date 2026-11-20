@@ -58,6 +58,10 @@ sealed interface AppRoute : NavKey {
     @Serializable
     data object LocalModels : AppRoute
 
+    // Eta Duo：远程主机（SSH，dsh-Go 远程连接能力移植）
+    @Serializable
+    data object DshRemote : AppRoute
+
     // Eta Duo：运行日志（一级页面）
     @Serializable
     data object Logs : AppRoute

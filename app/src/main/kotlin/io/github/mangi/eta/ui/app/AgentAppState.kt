@@ -1555,14 +1555,23 @@ internal class AgentAppState(
                     ?: throw RuntimeException("模型文件不可读：$fileName")
                 if (io.github.mangi.eta.duo.DuoLocalEngine.load(resolved.absolutePath) != 0)
                     throw RuntimeException("模型加载失败：$fileName（${io.github.mangi.eta.duo.DuoLocalEngine.lastError()}）")
-                io.github.mangi.eta.duo.DuoLocalEngine.setParams(LOCAL_CHAT_TEMPERATURE, LOCAL_CHAT_TOP_P)
+                // v0.1.30 深度优化：不再用固定采样覆盖模型——温度/top-p 交给 native 按
+                // 模型家族推荐值（DeepSeek-R1 0.6/0.95、Qwen2.5 0.7/0.8、Qwen3 0.6/0.95、
+                // Kimi 0.6/0.95、GPT-oss 1.0/1.0），这是乱码/胡言的重要诱因之一。
                 // 回复思考上岛（应用原生支持上岛）：本地推理开始即上岛实时活动卡片 + 外部宿主实况，
                 // 让用户切走也能看到「AI 正在思考」状态。
                 io.github.mangi.eta.duo.DuoNotifications.showAiLive(appContext, "Eta Duo · 回复中", "AI 正在思考…")
                 io.github.mangi.eta.IslandPush.push(appContext, "etaduo-reply", "Eta Duo · 回复中", "AI 正在思考…")
                 if (io.github.mangi.eta.duo.DuoLocalEngine.prepare() != 0) throw RuntimeException("上下文准备失败")
-                io.github.mangi.eta.duo.DuoLocalEngine.processSystemPrompt(buildLocalChatSystemPrompt(history))
-                io.github.mangi.eta.duo.DuoLocalEngine.processUserPrompt(prompt, LOCAL_CHAT_MAX_TOKENS)
+                // v0.1.30 深度优化：系统提示词与多轮历史分离注入——历史经对话模板按真实
+                // user/assistant 角色渲染（native 侧 apply_template），不再折叠进 system 文本；
+                // 采样参数交给 native 按模型家族推荐值（DeepSeek/Qwen/Kimi/GPT 各自口径）。
+                io.github.mangi.eta.duo.DuoLocalEngine.processSystemPrompt(LOCAL_CHAT_SYSTEM_PROMPT)
+                io.github.mangi.eta.duo.DuoLocalEngine.processConversation(
+                    localHistoryBlob(history),
+                    prompt,
+                    LOCAL_CHAT_MAX_TOKENS,
+                )
                 withContext(Dispatchers.Main) {
                     enqueueRunEvent(runId, AgentEvent.RunStarted(initialImages = 0, initialImageBytes = 0, toolCount = 0, terminalTools = false))
                     enqueueRunEvent(runId, AgentEvent.AssistantBlockStart(round = 0, kind = AgentEvent.AssistantBlockKind.TEXT, index = 0))
@@ -1629,15 +1638,16 @@ internal class AgentAppState(
         }
     }
 
-    private fun buildLocalChatSystemPrompt(history: List<AgentModelClient.ConversationMessage>): String {
-        if (history.isEmpty()) return LOCAL_CHAT_SYSTEM_PROMPT
-        val recent = history.takeLast(8)
-        val transcript = recent.joinToString("\n") { msg ->
-            val who = if (msg.role == "user") "用户" else "助手"
-            "$who：${msg.content.trim()}"
-        }
-        return "$LOCAL_CHAT_SYSTEM_PROMPT\n\n以下是本次对话之前的部分记录，供你参考上下文：\n$transcript"
-    }
+    /**
+     * v0.1.30 深度优化：把历史消息序列化为 native 对话渲染所需的紧凑格式
+     * "role\u0001content\u0002role\u0001content\u0002…"。只保留 user/assistant 文本轮，
+     * 工具调用与图片轮不进本地模板（本地小模型无法消费）。
+     */
+    private fun localHistoryBlob(history: List<AgentModelClient.ConversationMessage>): String =
+        history
+            .filter { (it.role == "user" || it.role == "assistant") && it.content.isNotBlank() }
+            .takeLast(12)
+            .joinToString("\u0002") { "${it.role}\u0001${it.content.trim()}" }
 
     private fun List<PendingImageUi>.toHistoryImages(): List<AgentModelClient.ModelImage> =
         map { image ->
@@ -2821,7 +2831,9 @@ internal class AgentAppState(
         const val STREAM_UI_UPDATE_INTERVAL_MS = 80L
 
         // v0.1.7：对话页本地离线推理参数（本地 GGUF 引擎 DuoLocalEngine）
-        const val LOCAL_CHAT_MAX_TOKENS = 512
+        // v0.1.30：思考系模型（DeepSeek-R1/Qwen3）先输出推理再给答案，512 截断会把
+        // 回复切在推理中途——提升到 1024 并由模板保证答案结构完整。
+        const val LOCAL_CHAT_MAX_TOKENS = 1024
         const val LOCAL_CHAT_TEMPERATURE = 0.7f
         const val LOCAL_CHAT_TOP_P = 0.9f
         const val LOCAL_CHAT_SYSTEM_PROMPT =

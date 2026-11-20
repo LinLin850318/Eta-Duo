@@ -26,6 +26,7 @@ robolectric = "4.16.1"
 commonsCompress = "1.28.0"
 xz = "1.12"
 shizuku = "13.0.0"
+jsch = "0.2.21"
 
 [libraries]
 commons-compress = { group = "org.apache.commons", name = "commons-compress", version.ref = "commonsCompress" }
@@ -34,6 +35,8 @@ xz = { group = "org.tukaani", name = "xz", version.ref = "xz" }
 # 注意：13.1.5 起 newProcess 转为私有，停留在 13.0.0。
 shizuku-api = { group = "dev.rikka.shizuku", name = "api", version.ref = "shizuku" }
 shizuku-provider = { group = "dev.rikka.shizuku", name = "provider", version.ref = "shizuku" }
+# JSch（mwiede 维护分支）：远程主机 SSH 连接（对应 dsh-Go 远程连接能力）。
+jsch = { group = "com.github.mwiede", name = "jsch", version.ref = "jsch" }
 libxposed-api = { group = "io.github.libxposed", name = "api", version.ref = "libxposedApi" }
 libxposed-service = { group = "io.github.libxposed", name = "service", version.ref = "libxposedService" }
 dexkit = { group = "org.luckypray", name = "dexkit", version.ref = "dexkit" }

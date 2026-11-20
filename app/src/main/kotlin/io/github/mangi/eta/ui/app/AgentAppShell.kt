@@ -261,6 +261,7 @@ private val DuoFullScreenHeaderRoutes: Set<AppRoute> = setOf(
     AppRoute.WebChat,
     AppRoute.ModelHub,
     AppRoute.LocalModels,
+    AppRoute.DshRemote,
     AppRoute.Logs,
     AppRoute.About,
 )
@@ -493,6 +494,7 @@ private fun titleForRoute(route: AppRoute?): String = when (route) {
     is AppRoute.WebChat -> "网页直聊"
     is AppRoute.ModelHub -> "模型下载"
     is AppRoute.LocalModels -> "本地推理"
+    is AppRoute.DshRemote -> "远程主机"
     is AppRoute.Logs -> "运行日志"
     is AppRoute.About -> "关于"
     null -> stringResource(R.string.app_name)

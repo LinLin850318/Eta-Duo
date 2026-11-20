@@ -57,6 +57,7 @@ import io.github.mangi.eta.duo.DuoNotifications
 import io.github.mangi.eta.duo.DuoPrefs
 import io.github.mangi.eta.duo.DuoSigningPin
 import io.github.mangi.eta.duo.DuoUpdateCenter
+import io.github.mangi.eta.duo.DshRemoteScreen
 import io.github.mangi.eta.duo.DuoUpdateCenterOverlay
 import io.github.mangi.eta.duo.ModelHubRepository
 import io.github.mangi.eta.duo.ModelHubScreen
@@ -802,6 +803,10 @@ fun AgentAppRoot(
             entry<AppRoute.LocalModels>(swipeDismiss = swipeDismiss) {
                 RoutedShell(route = AppRoute.LocalModels) { LocalModelsScreen() }
             }
+            // Eta Duo：远程主机 SSH（dsh-Go 远程连接能力移植，一级页面）
+            entry<AppRoute.DshRemote>(swipeDismiss = swipeDismiss) {
+                RoutedShell(route = AppRoute.DshRemote) { DshRemoteScreen() }
+            }
             // Eta Duo：运行日志（一级页面）
             entry<AppRoute.Logs>(swipeDismiss = swipeDismiss) {
                 RoutedShell(route = AppRoute.Logs) { DuoLogScreen() }
@@ -809,7 +814,10 @@ fun AgentAppRoot(
             // Eta Duo：关于（一级页面，替代底栏原「设置」入口；设置改为从关于页进入）
             entry<AppRoute.About>(swipeDismiss = swipeDismiss) {
                 RoutedShell(route = AppRoute.About) {
-                    AboutScreen(onOpenSettings = { pushRoute(AppRoute.Settings) })
+                    AboutScreen(
+                        onOpenSettings = { pushRoute(AppRoute.Settings) },
+                        onOpenDshRemote = { pushRoute(AppRoute.DshRemote) },
+                    )
                 }
             }
         }

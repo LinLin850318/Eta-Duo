@@ -167,10 +167,27 @@ object DuoApkInstaller {
      *   「安装未知应用」授权，[PackageManager.canRequestPackageInstalls] 会返回 false，
      *   此时直接 `ACTION_VIEW` 会被系统拦截而无法拉起安装器。这里先跳转设置页让用户授权，
      *   授权后再次点击安装即可正常拉起。
+     * - v0.1.30：持有 Shizuku 授权时优先走 `pm install` 静默安装（dsh-Go 同款特权安装
+     *   能力），未授权或静默失败回退系统安装器，不阻断更新。
      */
     fun install(context: Context): Boolean {
         val f = outFile(context)
         if (!f.exists()) return false
+        // 优先：Shizuku 静默安装（shell 身份 pm install，免授权弹窗免跳设置）
+        if (io.github.mangi.eta.agent.device.ShizukuAccess.isGranted) {
+            val silent = runCatching {
+                io.github.mangi.eta.agent.device.ShizukuCommandExecutor.execute(
+                    "pm install -r -d '${f.absolutePath}'",
+                    timeoutSeconds = 90,
+                )
+            }.getOrNull()
+            if (silent != null && silent.ok && silent.stdout.contains("Success", ignoreCase = true)) {
+                Log.i(TAG, "Shizuku 静默安装成功")
+                _state.value = State.DONE
+                return true
+            }
+            Log.w(TAG, "Shizuku 静默安装未成功（exit=${silent?.exitCode}, err=${silent?.stderr?.take(120)}），回退系统安装器")
+        }
         // Android 8+：缺少「安装未知应用」授权时，跳转设置页让用户在授予后重试
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
             !context.packageManager.canRequestPackageInstalls()

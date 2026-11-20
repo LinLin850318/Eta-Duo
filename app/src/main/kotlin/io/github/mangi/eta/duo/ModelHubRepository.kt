@@ -66,14 +66,17 @@ class ModelHubRepository(
     // ── 检索 ────────────────────────────────────────────────────────────────
 
     suspend fun search(source: ModelSource, query: String, limit: Int = 40): List<ModelItem> = withIO {
-        val q = query.trim().ifBlank { "llama" }
-        when (source) {
+        val q = query.trim().ifBlank { "qwen" }
+        val out = when (source) {
             ModelSource.HUGGINGFACE -> searchHf(q, limit)
             ModelSource.MODELSCOPE -> searchModelScope(q, limit)
             ModelSource.OLLAMA -> searchOllama(q, limit)
             ModelSource.GITEE_AI -> listGiteeAi(q)
             ModelSource.MOYUN -> searchMoyun(q)
         }
+        // v0.1.30：本地模型库收敛到四大系列（DeepSeek / GPT / Qwen / Kimi），
+        // 其余家族一律不再收录——端侧引擎与采样口径按这四家深度调优。
+        out.filter { isAllowedFamily(it.repoId) || isAllowedFamily(it.name) }
     }
 
     // ── Hugging Face（镜像 → 主站自动回退）───────────────────────────────────
@@ -479,46 +482,36 @@ class ModelHubRepository(
         )
 
         /**
-         * Ollama Library 精选目录（主流模型家族）。
-         * ollama.com/library 已客户端渲染，无法抓 HTML；registry manifest 仍能解析真实权重直链。
+         * 本地模型库 v0.1.30 起只收录四大系列（DeepSeek / GPT / Qwen / Kimi），
+         * Ollama 目录按此裁剪：Kimi 在 Ollama Registry 无官方条目，经 HF/ModelScope 检索获取。
          */
         val OLLAMA_CATALOG = listOf(
-            "llama3.2", "llama3.2-vision", "llama3.1", "llama3.1-text", "llama3", "llama2",
-            "llama3.2:1b", "llama3.2:3b", "llama3.1:8b", "llama3.1:70b", "llama3:8b", "llama3:70b",
+            // DeepSeek 系列
+            "deepseek-r1", "deepseek-r1:1.5b", "deepseek-r1:7b", "deepseek-r1:8b", "deepseek-r1:14b",
+            "deepseek-r1:32b", "deepseek-r1:70b", "deepseek-v2", "deepseek-v2:16b",
+            "deepseek-coder", "deepseek-coder:1.3b", "deepseek-coder:6.7b",
+            "deepseek-llm", "deepseek-llm:7b", "deepseek-coder-v2",
+            // Qwen 系列（阿里系）
             "qwen2.5", "qwen2.5:0.5b", "qwen2.5:1.5b", "qwen2.5:3b", "qwen2.5:7b", "qwen2.5:14b",
             "qwen2.5:32b", "qwen2.5:72b", "qwen2.5-coder", "qwen2.5-coder:0.5b", "qwen2.5-coder:1.5b",
             "qwen2.5-coder:3b", "qwen2.5-coder:7b", "qwen2.5-coder:14b", "qwen2.5-coder:32b",
-            "qwen2.5-math", "qwen2.5-vl", "qwen2", "qwen2:0.5b", "qwen2:1.5b", "qwen2:7b", "qwen2:72b",
+            "qwen2.5-math", "qwen2", "qwen2:0.5b", "qwen2:1.5b", "qwen2:7b", "qwen2:72b",
             "qwen3", "qwen3:0.6b", "qwen3:1.7b", "qwen3:4b", "qwen3:8b", "qwen3:14b", "qwen3:32b",
-            "qwen3:30b-a3b", "qwen3:235b-a22b", "qwen3-coder", "qwen2.5vl", "qwq", "qwq:32b",
-            "gemma2", "gemma2:2b", "gemma2:9b", "gemma2:27b", "gemma", "gemma:2b", "gemma:7b",
-            "gemma3", "gemma3:1b", "gemma3:4b", "gemma3:12b", "gemma3:27b",
-            "mistral", "mistral:7b", "mistral-small", "mistral-nemo", "mixtral", "mixtral:8x7b",
-            "mixtral:8x22b", "open-mixtral-8x7b", "open-mistral-7b",
-            "deepseek-r1", "deepseek-r1:1.5b", "deepseek-r1:7b", "deepseek-r1:8b", "deepseek-r1:14b",
-            "deepseek-r1:32b", "deepseek-r1:70b", "deepseek-r1:671b", "deepseek-v2", "deepseek-v2:16b",
-            "deepseek-v2:236b", "deepseek-coder", "deepseek-coder:1.3b", "deepseek-coder:6.7b",
-            "deepseek-llm", "deepseek-llm:7b",
-            "phi3", "phi3:mini", "phi3:medium", "phi3.5", "phi4", "phi4:14b", "phi",
-            "codellama", "codellama:7b", "codellama:13b", "codellama:34b", "codegemma", "codegeex4",
-            "dolphin-mistral", "dolphin-llama3", "dolphin-mixtral", "dolphin-phi",
-            "llava", "llava:7b", "llava:13b", "bakllava", "moondream", "moondream2",
-            "neural-chat", "neural-chat:7b", "starling-lm", "openchat", "openchat:7b",
-            "zephyr", "zephyr:7b", "wizard-vicuna-uncensored", "wizard-math", "wizard-coder",
-            "smollm", "smollm:135m", "smollm:360m", "smollm:1.7b", "smollm2", "smollm2:135m",
-            "smollm2:360m", "smollm2:1.7b",
-            "tinyllama", "tinyllama:1.1b", "stablelm2", "stablelm-zephyr", "orca-mini", "orca2",
-            "wizardlm2", "wizardlm2:7b", "wizardlm2:8x22b", "dolphin", "dolphin3", "llama3-groq-tool-use",
-            "command-r", "command-r:35b", "command-r-plus", "aya", "aya:8b", "aya:23b",
-            "falcon", "falcon:7b", "falcon:40b", "falcon2", "falcon3",
-            "solar", "solar:10.7b", "solar-pro", "exaone", "exaone:8b", "exaone-deep",
-            "yi", "yi:6b", "yi:34b", "yi1.5", "glm4", "glm4:9b", "glm4:32b", "glmate",
-            "vicuna", "vicuna:7b", "vicuna:13b", "wizard-vicuna", "nous-hermes2", "nous-hermes3",
-            "wizardcoder", "sqlcoder", "defog-sqlcoder", "deepseek-coder-v2", "deepcoder",
-            "reflection", "reflection:70b", "mamba-codestral", "codestral", "codestral:22b",
-            "bge-m3", "nomic-embed-text", "mxbai-embed-large", "snowflake-arctic-embed",
-            "reader-lm", "olmo", "olmo2", "granite", "granite3", "granite-code",
+            "qwen3:30b-a3b", "qwen3-coder", "qwq", "qwq:32b",
+            // GPT 系列（OpenAI 开源权重）
+            "gpt-oss", "gpt-oss:20b", "gpt-oss:120b", "gpt2",
         )
+
+        /**
+         * 四大系列判定（DeepSeek / GPT / Qwen / Kimi-月之暗面）。
+         * qwq/qwq 是 Qwen 系思考模型，moonshot/kimi 归 Kimi 系列；gpt 前缀覆盖 gpt-oss/gpt2 等。
+         */
+        val FAMILY_PATTERN = Regex(
+            "deepseek|qwen|qwq|kimi|moonshot|gpt",
+            RegexOption.IGNORE_CASE,
+        )
+
+        fun isAllowedFamily(name: String): Boolean = FAMILY_PATTERN.containsMatchIn(name)
 
         /** 启动时探测镜像可达性（IO 线程调用一次即可） */
         @Volatile
