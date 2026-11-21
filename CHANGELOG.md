@@ -1,5 +1,10 @@
 # Eta Duo 更新日志
 
+## v0.1.31-beta（versionCode 40）
+
+### 修复
+- **启动即闪退（`ClassNotFoundException: com.moyun.bridge.MoYunBridgeInitProvider`）**：MoYun 桥接层 7 个 Java 类（InitProvider / Client / Registry / AppIntegration / InboxRuntime / Outbox / BridgeContract）此前误置于 `src/main/kotlin/` 目录，未被 Java 编译源集纳入，打包 dex 中缺失这些类；而 Manifest 在应用启动阶段注册并实例化 `MoYunBridgeInitProvider`，类找不到直接抛 `RuntimeException` 终止进程。现移至标准 `src/main/java/com/moyun/bridge/` 源集，7 个类及内部类全部编入 dex，启动 Provider 可正常加载。
+
 ## v0.1.29-beta（versionCode 38）
 
 ### 修复
