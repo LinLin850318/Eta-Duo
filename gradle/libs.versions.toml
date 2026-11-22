@@ -27,6 +27,9 @@ commonsCompress = "1.28.0"
 xz = "1.12"
 shizuku = "13.0.0"
 jsch = "0.2.21"
+rxjava = "3.1.10"
+rxandroid = "3.0.0"
+sharedview = "1.0.0.5"
 
 [libraries]
 commons-compress = { group = "org.apache.commons", name = "commons-compress", version.ref = "commonsCompress" }
@@ -37,6 +40,10 @@ shizuku-api = { group = "dev.rikka.shizuku", name = "api", version.ref = "shizuk
 shizuku-provider = { group = "dev.rikka.shizuku", name = "provider", version.ref = "shizuku" }
 # JSch（mwiede 维护分支）：远程主机 SSH 连接（对应 dsh-Go 远程连接能力）。
 jsch = { group = "com.github.mwiede", name = "jsch", version.ref = "jsch" }
+rxjava = { group = "io.reactivex.rxjava3", name = "rxjava", version.ref = "rxjava" }
+rxandroid = { group = "io.reactivex.rxjava3", name = "rxandroid", version.ref = "rxandroid" }
+# 金标联盟 SharedView Kit：一镜到底/无缝动画（公开 Nexus，免鉴权，运行时按设备能力回退）。
+sharedview-kit = { group = "gsai.sdk", name = "sharedview-kit", version.ref = "sharedview" }
 libxposed-api = { group = "io.github.libxposed", name = "api", version.ref = "libxposedApi" }
 libxposed-service = { group = "io.github.libxposed", name = "service", version.ref = "libxposedService" }
 dexkit = { group = "org.luckypray", name = "dexkit", version.ref = "dexkit" }
@@ -62,6 +69,7 @@ room-testing = { group = "androidx.room", name = "room-testing", version.ref = "
 okhttp = { group = "com.squareup.okhttp3", name = "okhttp", version.ref = "okhttp" }
 okhttp-sse = { group = "com.squareup.okhttp3", name = "okhttp-sse", version.ref = "okhttp" }
 kotlinx-coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-android", version.ref = "kotlinx-coroutines" }
+kotlinx-coroutines-rx3 = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-rx3", version.ref = "kotlinx-coroutines" }
 kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-json", version.ref = "kotlinx-serialization" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 json = { group = "org.json", name = "json", version.ref = "json" }

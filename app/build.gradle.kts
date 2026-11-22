@@ -27,8 +27,8 @@ android {
     defaultConfig {
         // Eta Duo：独立包名，可与原版 Eta 共存安装
         applicationId = "com.eta.duo.dlam"
-        minSdk = 34
-        targetSdk = 36
+        minSdk = 24
+        targetSdk = 37
         versionCode = 40
         versionName = "0.1.31-beta"
         // 本地推理原生库（llama.cpp / libduogguf）仅编 arm64-v8a；ONNX Runtime 由 AAR 覆盖全架构。
@@ -78,8 +78,9 @@ android {
     }
 
     packaging {
+        // 【16KB 页大小支持】不压缩/不解压 .so，使 AGP 按 16KB 页对齐 native 库。
         jniLibs {
-            useLegacyPackaging = true
+            useLegacyPackaging = false
             keepDebugSymbols += setOf("**/libproot_exec.so", "**/libproot_loader.so", "**/libeta_pty.so")
         }
         resources {
@@ -151,6 +152,13 @@ dependencies {
 
     // Coroutines：显式引入，避免依赖传递版本不确定
     implementation(libs.kotlinx.coroutines.android)
+    implementation(libs.kotlinx.coroutines.rx3)
+
+    // ReactiveX(RxJava3)：异步链路响应式化，与协程共存
+    implementation(libs.rxjava)
+    implementation(libs.rxandroid)
+    // 金标联盟 SharedView Kit：一镜到底/无缝动画（免鉴权，运行时按设备能力回退）
+    implementation(libs.sharedview.kit)
 
     // 实况通知（NoticeFlow）对外 SDK：上岛能力桥接（IslandPush）
     implementation(project(":noticeflow-sdk"))

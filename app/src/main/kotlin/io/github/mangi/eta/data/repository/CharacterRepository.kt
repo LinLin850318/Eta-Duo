@@ -18,6 +18,10 @@ import io.github.mangi.eta.agent.roleplay.UserPersona
 import io.github.mangi.eta.data.db.CharacterEntity
 import io.github.mangi.eta.data.db.EtaDatabase
 import io.github.mangi.eta.data.db.UserPersonaEntity
+import io.github.mangi.eta.core.rxMaybeIo
+import io.github.mangi.eta.core.rxSingleIo
+import io.reactivex.rxjava3.core.Maybe
+import io.reactivex.rxjava3.core.Single
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
@@ -42,7 +46,13 @@ internal object CharacterRepository {
         dao().characters().map { it.toProfile() }
     }
 
+    /** 角色列表响应式入口（RxJava3，IO 执行 / 主线程回调）。 */
+    fun listRx(): Single<List<CharacterProfile>> = rxSingleIo { list() }
+
     suspend fun get(id: String): CharacterProfile? = withContext(Dispatchers.IO) { dao().character(id)?.toProfile() }
+
+    /** 单个角色响应式入口（Maybe；不存在时 onComplete）。 */
+    fun getRx(id: String): Maybe<CharacterProfile> = rxMaybeIo { get(id) }
 
     suspend fun create(card: CharacterCard, avatarBytes: ByteArray? = null): CharacterProfile = withContext(Dispatchers.IO) {
         val validated = validated(card)
