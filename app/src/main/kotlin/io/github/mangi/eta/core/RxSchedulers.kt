@@ -17,8 +17,8 @@ import kotlinx.coroutines.rx3.rxSingle
 /**
  * ReactiveX(RxJava3) 统一调度入口。
  *
- * 约定：订阅在 [io] 上执行（CPU/IO 密集的音源聚合、队列、磁盘与网络回调），
- * 观察在 [main] 上回调 UI；与既有 Kotlin 协程链路共存，不做强制迁移。
+ * 约定：订阅在 [RxSchedulers.io] 上执行（CPU/IO 密集的音源聚合、队列、磁盘与网络回调），
+ * 观察在 [RxSchedulers.main] 上回调 UI；与既有 Kotlin 协程链路共存，不做强制迁移。
  */
 object RxSchedulers {
     /** 后台 IO/计算调度。 */
@@ -37,53 +37,53 @@ class RxScope {
     fun dispose() = disposables.dispose()
 }
 
-fun <T> Observable<T>.subscribeOnIo(scope: RxScope): Observable<T> =
-    subscribeOn(RxSchedulers.io()).observeOn(RxSchedulers.mainThread())
+fun <T : Any> Observable<T>.subscribeOnIo(scope: RxScope): Observable<T> =
+    subscribeOn(RxSchedulers.io).observeOn(RxSchedulers.main)
         .also { scope.disposables.add(it.subscribe({}, { it.printStackTrace() })) }
 
-fun <T> Flowable<T>.subscribeOnIo(scope: RxScope): Flowable<T> =
-    subscribeOn(RxSchedulers.io()).observeOn(RxSchedulers.mainThread())
+fun <T : Any> Flowable<T>.subscribeOnIo(scope: RxScope): Flowable<T> =
+    subscribeOn(RxSchedulers.io).observeOn(RxSchedulers.main)
         .also { scope.disposables.add(it.subscribe({}, { it.printStackTrace() })) }
 
-fun <T> Single<T>.subscribeOnIo(scope: RxScope): Single<T> =
-    subscribeOn(RxSchedulers.io()).observeOn(RxSchedulers.mainThread())
+fun <T : Any> Single<T>.subscribeOnIo(scope: RxScope): Single<T> =
+    subscribeOn(RxSchedulers.io).observeOn(RxSchedulers.main)
         .also { scope.disposables.add(it.subscribe({}, { it.printStackTrace() })) }
 
-fun <T> Maybe<T>.subscribeOnIo(scope: RxScope): Maybe<T> =
-    subscribeOn(RxSchedulers.io()).observeOn(RxSchedulers.mainThread())
+fun <T : Any> Maybe<T>.subscribeOnIo(scope: RxScope): Maybe<T> =
+    subscribeOn(RxSchedulers.io).observeOn(RxSchedulers.main)
         .also { scope.disposables.add(it.subscribe({}, {}, { })) }
 
 fun Completable.subscribeOnIo(scope: RxScope): Completable =
-    subscribeOn(RxSchedulers.io()).observeOn(RxSchedulers.mainThread())
+    subscribeOn(RxSchedulers.io).observeOn(RxSchedulers.main)
         .also { scope.disposables.add(it.subscribe({}, { it.printStackTrace() })) }
 
 /**
  * 把挂起函数包装成 [Single]：协程体在 [Dispatchers.IO] 执行，结果回到主线程观察。
  * 供仓库层把既有 suspend 数据链路暴露为响应式入口，不改动原 suspend 签名。
  */
-fun <T> rxSingleIo(block: suspend () -> T): Single<T> =
+fun <T : Any> rxSingleIo(block: suspend () -> T): Single<T> =
     rxSingle(Dispatchers.IO) { block() }
-        .observeOn(RxSchedulers.mainThread())
+        .observeOn(RxSchedulers.main)
 
 /** 把无返回值挂起函数包装成 [Completable]：IO 执行，主线程回调完成/异常。 */
 fun rxCompletableIo(block: suspend () -> Unit): Completable =
     rxCompletable(Dispatchers.IO) { block() }
-        .observeOn(RxSchedulers.mainThread())
+        .observeOn(RxSchedulers.main)
 
 /** 把可空返回的挂起函数包装成 [Maybe]：IO 执行，主线程回调；结果为 null 时走 onComplete。 */
-fun <T> rxMaybeIo(block: suspend () -> T?): Maybe<T> =
+fun <T : Any> rxMaybeIo(block: suspend () -> T?): Maybe<T> =
     rxMaybe(Dispatchers.IO) { block() }
-        .observeOn(RxSchedulers.mainThread())
+        .observeOn(RxSchedulers.main)
 
 /** 带成功/失败回调的 [Single] 订阅，并挂到 [scope] 统一回收。 */
-fun <T> Single<T>.subscribeIo(
+fun <T : Any> Single<T>.subscribeIo(
     scope: RxScope,
     onSuccess: (T) -> Unit,
     onError: (Throwable) -> Unit = { it.printStackTrace() }
 ) {
     scope.disposables.add(
-        subscribeOn(RxSchedulers.io())
-            .observeOn(RxSchedulers.mainThread())
+        subscribeOn(RxSchedulers.io)
+            .observeOn(RxSchedulers.main)
             .subscribe(onSuccess, onError)
     )
 }

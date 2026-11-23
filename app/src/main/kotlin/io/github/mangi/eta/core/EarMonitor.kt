@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioFormat
+import android.media.AudioManager
 import android.media.AudioRecord
 import android.media.AudioTrack
 import android.media.MediaRecorder
@@ -98,7 +99,7 @@ class EarMonitor(private val context: Context) {
         return runCatching {
             @Suppress("DEPRECATION")
             AudioTrack(
-                AudioTrack.STREAM_MUSIC, SAMPLE_RATE, CHANNEL_OUT, ENCODING,
+                AudioManager.STREAM_MUSIC, SAMPLE_RATE, CHANNEL_OUT, ENCODING,
                 bufferSize, AudioTrack.MODE_STREAM
             )
         }.getOrNull()
