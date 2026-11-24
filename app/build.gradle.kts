@@ -29,8 +29,8 @@ android {
         applicationId = "com.eta.duo.dlam"
         minSdk = 24
         targetSdk = 37
-        versionCode = 40
-        versionName = "0.1.31-beta"
+        versionCode = 41
+        versionName = "0.1.32-beta"
         // 本地推理原生库（llama.cpp / libduogguf）仅编 arm64-v8a；ONNX Runtime 由 AAR 覆盖全架构。
         ndk { abiFilters += listOf("arm64-v8a") }
     }
@@ -128,6 +128,8 @@ dependencies {
     implementation(libs.markdown.renderer)
     implementation(libs.markdown.renderer.m3)
     // markdown-renderer-m3 将 material3 作为 compileOnly，需显式引入以满足运行时依赖
+    // 墨云工具箱并入模块（原 MoYun-Workbox 应用）
+    implementation(project(":toolbox"))
     implementation(libs.material3)
     implementation(libs.hidden.api.bypass)
 

@@ -1,0 +1,214 @@
+{
+  "updatedAt": "2026-11-01",
+  "source": "Speak v1.0.0 assets",
+  "items": [
+    {
+      "package": "cn.dreamn.qianji_auto",
+      "label": "自动记账",
+      "version": "涅槃 3.3.4",
+      "feature": "自动记账 · 通知记账",
+      "status": "已接入",
+      "impl": "AutoLedger（通知解析+本地账本）"
+    },
+    {
+      "package": "com.aistra.hail",
+      "label": "Hail",
+      "version": "1.9.0",
+      "feature": "Hail · 应用冻结/待机",
+      "status": "已接入",
+      "impl": "AppFreezer + 一键待机"
+    },
+    {
+      "package": "com.bizhilanhe.cjd",
+      "label": "壁纸蓝盒",
+      "version": "1.3",
+      "feature": "壁纸蓝盒 · 壁纸设置",
+      "status": "已接入",
+      "impl": "SAF + WallpaperManager"
+    },
+    {
+      "package": "com.bluestudiocjd.app",
+      "label": "蓝河工具箱",
+      "version": "7.2",
+      "feature": "蓝河工具箱 · 调试面板",
+      "status": "已接入",
+      "impl": "实验室·调度信息 + 工具页监测"
+    },
+    {
+      "package": "com.example.kbattery",
+      "label": "Kbattery",
+      "version": "1.3.0",
+      "feature": "Kbattery · 电池健康",
+      "status": "已接入",
+      "impl": "BatteryHealth（BatteryManager+sysfs）"
+    },
+    {
+      "package": "com.kit.islandpush",
+      "label": "上岛助手",
+      "version": "16.0",
+      "feature": "上岛助手 · 实况通知桥",
+      "status": "已接入",
+      "impl": "LiveActivityBridge（SDK+本地）"
+    },
+    {
+      "package": "com.lingdonglanhe.cjd",
+      "label": "灵动蓝盒",
+      "version": "1.6.1",
+      "feature": "灵动弹窗样式",
+      "status": "已接入",
+      "impl": "实验室·岛样式（圆角/偏移参数）"
+    },
+    {
+      "package": "com.monet.liquidglassphoto",
+      "label": "液态玻璃水印",
+      "version": "26.08.26",
+      "feature": "液态玻璃水印",
+      "status": "已接入",
+      "impl": "WatermarkOverlayService（真实机型水印）"
+    },
+    {
+      "package": "com.omarea.vtools",
+      "label": "Scene",
+      "version": "7.0.16",
+      "feature": "Scene · 调度信息",
+      "status": "已接入",
+      "impl": "实验室·调度信息（governor/频率/温区只读）"
+    },
+    {
+      "package": "com.rosan.accounts",
+      "label": "Accounts",
+      "version": "1.5",
+      "feature": "Accounts · 账户查看",
+      "status": "已接入",
+      "impl": "AccountsHelper"
+    },
+    {
+      "package": "com.rosan.dhizuku",
+      "label": "Dhizuku",
+      "version": "2.8",
+      "feature": "Dhizuku · 设备所有者通道",
+      "status": "已接入",
+      "impl": "Dhizuku 检测与引导"
+    },
+    {
+      "package": "com.spark.net",
+      "label": "净广",
+      "version": "0.1.1",
+      "feature": "净广 · DNS 广告拦截",
+      "status": "已接入",
+      "impl": "MoyunDnsVpnService（VpnService+DNS 黑名单）"
+    },
+    {
+      "package": "com.spark.supercodescanner",
+      "label": "侧键",
+      "version": "1.0.1",
+      "feature": "侧键 · 实体键快捷",
+      "status": "已接入",
+      "impl": "SideKeyManager"
+    },
+    {
+      "package": "com.superislandpro.cook",
+      "label": "超级岛Pro",
+      "version": "6.8.2",
+      "feature": "超级岛Pro · 岛样式引擎",
+      "status": "已接入",
+      "impl": "实验室·岛样式 + 自有灵动岛/实况双通道"
+    },
+    {
+      "package": "com.vivo.vivoconsole",
+      "label": "Console",
+      "version": "1.1.2.1",
+      "feature": "vivo 控制台 · OEM 信息",
+      "status": "已接入",
+      "impl": "实验室·OEM 信息（通用字段）"
+    },
+    {
+      "package": "com.xianbei.app",
+      "label": "欢太工具箱",
+      "version": "16.9",
+      "feature": "欢太工具箱 · OEM 信息",
+      "status": "已接入",
+      "impl": "实验室·OEM 信息"
+    },
+    {
+      "package": "com.xuanjiecjd.app",
+      "label": "玄戒工具箱",
+      "version": "4.3",
+      "feature": "玄戒工具箱 · OEM 信息",
+      "status": "已接入",
+      "impl": "实验室·OEM 信息"
+    },
+    {
+      "package": "com.youxilanhe.cjd",
+      "label": "游戏蓝盒",
+      "version": "1.1.4",
+      "feature": "游戏空间",
+      "status": "已接入",
+      "impl": "实验室·游戏空间（通知净化/待机/性能读数）"
+    },
+    {
+      "package": "com.yxer.packageinstalles",
+      "label": "R-Installation components",
+      "version": "2.6.9-beta",
+      "feature": "R 安装组件",
+      "status": "已接入",
+      "impl": "实验室·安装包分析 + 内置更新器"
+    },
+    {
+      "package": "me.piebridge.brevent",
+      "label": "Brevent",
+      "version": "4.2.26",
+      "feature": "黑阈 · 后台压制",
+      "status": "已接入",
+      "impl": "一键待机（权限桥 force-stop）"
+    },
+    {
+      "package": "mcsq.nxa.secluded",
+      "label": "Secluded",
+      "version": "20260819",
+      "feature": "参考安装包",
+      "status": "待移植",
+      "impl": "按能力映射逐步移植"
+    },
+    {
+      "package": "com.astraflow.fluidcloud",
+      "label": "流体云事件接入",
+      "version": "1.0.14",
+      "feature": "流体云事件接入",
+      "status": "参考",
+      "impl": "需宿主应用接入"
+    },
+    {
+      "package": "com.binge.misuperisland",
+      "label": "小米超级岛",
+      "version": "0.4.1",
+      "feature": "小米超级岛",
+      "status": "参考",
+      "impl": "厂商私有接口，未移植"
+    },
+    {
+      "package": "com.bloom.fusionupdater",
+      "label": "FusionUpdater",
+      "version": "2.3.5",
+      "feature": "FusionUpdater · 系统更新器",
+      "status": "参考",
+      "impl": "依赖 ColorOS 系统接口"
+    },
+    {
+      "package": "com.bloom.fusionx",
+      "label": "FusionX",
+      "version": "0.1.0-preview",
+      "feature": "FusionX · 系统控制",
+      "status": "参考",
+      "impl": "依赖 ColorOS 系统接口"
+    },
+    {
+      "package": "com.islandfix.module",
+      "label": "原子岛媒体会话解锁",
+      "version": "1.0",
+      "feature": "原子岛媒体会话解锁",
+      "status": "参考",
+      "impl": "需系统媒体会话权限，未单独移植"
+    }
+  ]
+}

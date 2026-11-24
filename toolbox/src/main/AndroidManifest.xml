@@ -1,0 +1,161 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS"
+        tools:ignore="ProtectedPermissions" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES"
+        tools:ignore="QueryAllPackagesPermission" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <uses-permission android:name="android.permission.SET_WALLPAPER" />
+
+        <queries>
+        <package android:name="com.moyun.bridge" />
+    </queries>
+<application
+                android:allowBackup="true"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:roundIcon="@mipmap/ic_launcher"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.MoYunWorkbox"
+        tools:targetApi="36">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:theme="@style/Theme.MoYunWorkbox">
+        </activity>
+
+        <!-- Shizuku 提供器：本 App 作为 Shizuku 客户端 -->
+        <provider
+            android:name="rikka.shizuku.ShizukuProvider"
+            android:authorities="${applicationId}.shizuku"
+            android:enabled="true"
+            android:exported="true"
+            android:multiprocess="false"
+            android:permission="android.permission.INTERACT_ACROSS_USERS_FULL"
+            tools:ignore="ExportedProvider" />
+
+        <!-- 灵动岛 / 状态栏悬浮窗前台服务 -->
+        <service
+            android:name=".service.IslandOverlayService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="墨云工具箱灵动岛悬浮窗" />
+        </service>
+
+        <!-- 帧率监测浮窗 -->
+        <service
+            android:name=".service.FpsOverlayService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="墨云工具箱帧率浮窗" />
+        </service>
+
+        <!-- 液态水印浮窗 -->
+        <service
+            android:name=".service.WatermarkOverlayService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="墨云工具箱水印浮窗" />
+        </service>
+
+        <!-- 净广：DNS 广告拦截 VpnService -->
+        <service
+            android:name=".service.MoyunDnsVpnService"
+            android:exported="false"
+            android:permission="android.permission.BIND_VPN_SERVICE"
+            android:foregroundServiceType="specialUse">
+            <intent-filter>
+                <action android:name="android.net.VpnService" />
+            </intent-filter>
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="墨云工具箱 DNS 广告拦截" />
+        </service>
+        <!-- 无障碍服务 -->
+        <service
+            android:name=".accessibility.WorkboxAccessibilityService"
+            android:exported="false"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/accessibility_service_config" />
+        </service>
+
+        <!-- 通知监听服务（实况通知 / MyLog 数据源） -->
+        <service
+            android:name=".service.WorkboxNotificationListener"
+            android:exported="false"
+            android:label="墨云工具箱通知监听"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+
+        <!-- 应用内更新：下载 APK 后拉起安装器 -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
+
+        <!-- 快捷设置磁贴：通知栏一键开关帧率监测浮窗 -->
+        <service
+            android:name=".service.QuickToggleTile"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_foreground"
+            android:label="帧率浮窗"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <!-- 实时活动通知前台服务：独立通知权限（POST_NOTIFICATIONS），与灵动岛悬浮窗解耦 -->
+        <service
+            android:name=".service.LiveActivityService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="墨云实时活动通知" />
+        </service>
+
+            <provider
+            android:name="com.moyun.engine.MoyunEngineInitProvider"
+            android:authorities="${applicationId}.moyun.engine.init"
+            android:exported="false"
+            android:multiprocess="true" />
+        <provider
+            android:name="com.moyun.bridge.MoYunBridgeInitProvider"
+            android:authorities="${applicationId}.moyun-bridge-init"
+            android:enabled="true"
+            android:exported="false"
+            android:initOrder="100" />
+</application>
+
+</manifest>

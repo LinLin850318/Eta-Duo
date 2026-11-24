@@ -1,0 +1,4221 @@
+{
+  "source": "https://gitee.com/Xie-2010/Speak/releases/tag/v1.0.0",
+  "analyzedAt": "2026-10-29",
+  "totalApks": 35,
+  "fonts": [
+    {
+      "name": "01浪漫雅园-保时捷-HTC数字修改0和O(2).ttf",
+      "size": 9314680
+    },
+    {
+      "name": "01浪漫雅园-保时捷-宽方数字冒号居中(2).ttf",
+      "size": 9313996
+    },
+    {
+      "name": "01浪漫雅园-保时捷-扁扁数字(2).ttf",
+      "size": 11300452
+    },
+    {
+      "name": "01浪漫雅园-保时捷-扁方数字优化(2).ttf",
+      "size": 9314276
+    },
+    {
+      "name": "01浪漫雅园-保时捷-扁方数字优化.ttf",
+      "size": 9314276
+    },
+    {
+      "name": "iOS字体(2).ttf",
+      "size": 16164788
+    },
+    {
+      "name": "iOS字体（粗）(2).ttf",
+      "size": 18430328
+    }
+  ],
+  "packages": [
+    {
+      "file": "Dhizuku_v2.8.apk",
+      "label": "Dhizuku_v2.8",
+      "pkg": "com.rosan.dhizuku",
+      "versionName": "2.8",
+      "versionCode": "11",
+      "minSdk": "21",
+      "targetSdk": "33",
+      "size": 2217613,
+      "categories": [
+        "权限/提权"
+      ],
+      "mapsTo": [
+        "PermissionBridge（Root / 无线调试 / Dhizuku / Shizuku 提权通道）"
+      ],
+      "feature": "提权",
+      "permCount": 10,
+      "activities": 2,
+      "services": 2,
+      "receivers": 3,
+      "providers": 3,
+      "dex": 1,
+      "libSo": 0,
+      "magisk": false,
+      "xposed": false,
+      "kotlin": true,
+      "embedded": [],
+      "permissions": [
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.RECEIVE_BOOT_COMPLETED",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.MANAGE_EXTERNAL_STORAGE",
+        "android.permission.RECEIVE_BOOT_COMPLETED",
+        "android.permission.QUERY_ALL_PACKAGES",
+        "com.rosan.dhizuku.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION",
+        "moe.shizuku.manager.permission.API_V23"
+      ],
+      "activityList": [
+        "com.rosan.dhizuku.ui.activity.SettingsActivity",
+        "com.rosan.dhizuku.ui.activity.RequestPermissionActivity"
+      ],
+      "serviceList": [
+        "com.rosan.dhizuku.server.DhizukuService",
+        "androidx.room.MultiInstanceInvalidationService"
+      ],
+      "receiverList": [
+        "com.rosan.dhizuku.server.DhizukuDAReceiver",
+        "com.rosan.dhizuku.server.BootCompleteReceiver",
+        "androidx.profileinstaller.ProfileInstallReceiver"
+      ],
+      "providerList": [
+        "com.rosan.dhizuku.server.DhizukuProvider",
+        "rikka.shizuku.ShizukuProvider",
+        "androidx.startup.InitializationProvider"
+      ],
+      "actions": {
+        "com.rosan.dhizuku.ui.activity.SettingsActivity": [
+          "android.intent.action.MAIN"
+        ],
+        "com.rosan.dhizuku.ui.activity.RequestPermissionActivity": [
+          "com.rosan.dhizuku.action.request.permission"
+        ],
+        "com.rosan.dhizuku.server.DhizukuDAReceiver": [
+          "android.app.action.DEVICE_ADMIN_ENABLED",
+          "android.app.action.DEVICE_ADMIN_DISABLE_REQUESTED",
+          "android.app.action.DEVICE_ADMIN_DISABLED"
+        ],
+        "com.rosan.dhizuku.server.BootCompleteReceiver": [
+          "android.intent.action.LOCKED_BOOT_COMPLETED",
+          "android.intent.action.BOOT_COMPLETED"
+        ],
+        "com.rosan.dhizuku.server.DhizukuService": [
+          "android.intent.action.BOOT_COMPLETED"
+        ],
+        "androidx.profileinstaller.ProfileInstallReceiver": [
+          "androidx.profileinstaller.action.INSTALL_PROFILE",
+          "androidx.profileinstaller.action.SKIP_FILE",
+          "androidx.profileinstaller.action.SAVE_PROFILE",
+          "androidx.profileinstaller.action.BENCHMARK_OPERATION"
+        ]
+      }
+    },
+    {
+      "file": "FusionUpdater.apk",
+      "label": "FusionUpdater",
+      "pkg": "com.bloom.fusionupdater",
+      "versionName": "2.3.5",
+      "versionCode": "261017",
+      "minSdk": "30",
+      "targetSdk": "37",
+      "size": 6847312,
+      "categories": [
+        "应用管理/安装"
+      ],
+      "mapsTo": [
+        "InstallerHelper（安装 / 卸载 / 启动组件）"
+      ],
+      "feature": "安装/卸载/启动、内嵌资源(1)",
+      "permCount": 11,
+      "activities": 1,
+      "services": 4,
+      "receivers": 5,
+      "providers": 2,
+      "dex": 1,
+      "libSo": 4,
+      "magisk": false,
+      "xposed": false,
+      "kotlin": true,
+      "embedded": [
+        "assets/main.jar"
+      ],
+      "permissions": [
+        "android.permission.INTERNET",
+        "android.permission.RUN_USER_INITIATED_JOBS",
+        "android.permission.RECEIVE_BOOT_COMPLETED",
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.POST_PROMOTED_NOTIFICATIONS",
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.FOREGROUND_SERVICE_DATA_SYNC",
+        "android.permission.WAKE_LOCK",
+        "android.permission.ACCESS_NETWORK_STATE",
+        "android.permission.REQUEST_INSTALL_PACKAGES",
+        "com.bloom.fusionupdater.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+      ],
+      "activityList": [
+        "com.bloom.fusionupdater.MainActivity"
+      ],
+      "serviceList": [
+        "com.bloom.fusionupdater.feature.download.DownloadJobService",
+        "androidx.work.impl.foreground.SystemForegroundService",
+        "androidx.work.impl.background.systemjob.SystemJobService",
+        "androidx.room.MultiInstanceInvalidationService"
+      ],
+      "receiverList": [
+        "com.bloom.fusionupdater.feature.download.DownloadActionReceiver",
+        "androidx.work.impl.utils.ForceStopRunnable$BroadcastReceiver",
+        "androidx.work.impl.background.systemalarm.RescheduleReceiver",
+        "androidx.work.impl.diagnostics.DiagnosticsReceiver",
+        "androidx.profileinstaller.ProfileInstallReceiver"
+      ],
+      "providerList": [
+        "androidx.startup.InitializationProvider",
+        "androidx.core.content.FileProvider"
+      ],
+      "actions": {
+        "com.bloom.fusionupdater.feature.download.DownloadActionReceiver": [
+          "com.bloom.fusionupdater.ACTION_PAUSE",
+          "com.bloom.fusionupdater.ACTION_RESUME",
+          "com.bloom.fusionupdater.ACTION_CANCEL"
+        ],
+        "com.bloom.fusionupdater.MainActivity": [
+          "android.intent.action.MAIN"
+        ],
+        "androidx.work.impl.background.systemalarm.RescheduleReceiver": [
+          "android.intent.action.BOOT_COMPLETED"
+        ],
+        "androidx.work.impl.diagnostics.DiagnosticsReceiver": [
+          "androidx.work.diagnostics.REQUEST_DIAGNOSTICS"
+        ],
+        "androidx.profileinstaller.ProfileInstallReceiver": [
+          "androidx.profileinstaller.action.INSTALL_PROFILE",
+          "androidx.profileinstaller.action.SKIP_FILE",
+          "androidx.profileinstaller.action.SAVE_PROFILE",
+          "androidx.profileinstaller.action.BENCHMARK_OPERATION"
+        ]
+      }
+    },
+    {
+      "file": "FusionX.apk",
+      "label": "FusionX",
+      "pkg": "com.bloom.fusionx",
+      "versionName": "0.1.0-preview",
+      "versionCode": "261021",
+      "minSdk": "30",
+      "targetSdk": "37",
+      "size": 4495139,
+      "categories": [],
+      "mapsTo": [],
+      "feature": "（功能面见组件/权限明细）",
+      "permCount": 2,
+      "activities": 1,
+      "services": 0,
+      "receivers": 1,
+      "providers": 2,
+      "dex": 1,
+      "libSo": 8,
+      "magisk": false,
+      "xposed": false,
+      "kotlin": true,
+      "embedded": [],
+      "permissions": [
+        "com.bloom.fusionx.permission.SIM_PIN_KEY",
+        "com.bloom.fusionx.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+      ],
+      "activityList": [
+        "com.bloom.fusionx.MainActivity"
+      ],
+      "serviceList": [],
+      "receiverList": [
+        "androidx.profileinstaller.ProfileInstallReceiver"
+      ],
+      "providerList": [
+        "androidx.startup.InitializationProvider",
+        "io.github.libxposed.service.XposedProvider"
+      ],
+      "actions": {
+        "com.bloom.fusionx.MainActivity": [
+          "android.intent.action.MAIN"
+        ],
+        "androidx.profileinstaller.ProfileInstallReceiver": [
+          "androidx.profileinstaller.action.INSTALL_PROFILE",
+          "androidx.profileinstaller.action.SKIP_FILE",
+          "androidx.profileinstaller.action.SAVE_PROFILE",
+          "androidx.profileinstaller.action.BENCHMARK_OPERATION"
+        ]
+      }
+    },
+    {
+      "file": "Hail-v1.9.0.apk",
+      "label": "Hail-v1.9.0",
+      "pkg": "com.aistra.hail",
+      "versionName": "1.9.0",
+      "versionCode": "33",
+      "minSdk": "23",
+      "targetSdk": "35",
+      "size": 4143569,
+      "categories": [
+        "权限/提权",
+        "应用管理/安装",
+        "应用冻结"
+      ],
+      "mapsTo": [
+        "PermissionBridge（Root / 无线调试 / Dhizuku / Shizuku 提权通道）",
+        "InstallerHelper（安装 / 卸载 / 启动组件）",
+        "TweakManager（应用冻结 / 停用）"
+      ],
+      "feature": "提权、安装/卸载/启动、应用冻结",
+      "permCount": 20,
+      "activities": 2,
+      "services": 6,
+      "receivers": 12,
+      "providers": 2,
+      "dex": 1,
+      "libSo": 0,
+      "magisk": false,
+      "xposed": false,
+      "kotlin": true,
+      "embedded": [],
+      "permissions": [
+        "com.android.launcher.permission.INSTALL_SHORTCUT",
+        "android.permission.QUERY_ALL_PACKAGES",
+        "android.permission.REQUEST_DELETE_PACKAGES",
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.FOREGROUND_SERVICE_SPECIAL_USE",
+        "android.permission.PACKAGE_USAGE_STATS",
+        "android.permission.FORCE_STOP_PACKAGES",
+        "android.permission.CHANGE_COMPONENT_ENABLED_STATE",
+        "android.permission.MANAGE_APP_OPS_MODES",
+        "android.permission.POST_NOTIFICATIONS",
+        "com.oasisfeng.island.permission.FREEZE_PACKAGE",
+        "com.oasisfeng.island.permission.SUSPEND_PACKAGE",
+        "android.permission.USE_BIOMETRIC",
+        "android.permission.USE_FINGERPRINT",
+        "android.permission.WAKE_LOCK",
+        "android.permission.ACCESS_NETWORK_STATE",
+        "android.permission.RECEIVE_BOOT_COMPLETED",
+        "com.aistra.hail.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION",
+        "moe.shizuku.manager.permission.API_V23",
+        "com.rosan.dhizuku.permission.API"
+      ],
+      "activityList": [
+        "com.aistra.hail.ui.main.MainActivity",
+        "com.aistra.hail.ui.api.ApiActivity"
+      ],
+      "serviceList": [
+        "com.aistra.hail.services.QSTileService",
+        "com.aistra.hail.services.AutoFreezeService",
+        "androidx.work.impl.background.systemalarm.SystemAlarmService",
+        "androidx.work.impl.background.systemjob.SystemJobService",
+        "androidx.work.impl.foreground.SystemForegroundService",
+        "androidx.room.MultiInstanceInvalidationService"
+      ],
+      "receiverList": [
+        "com.aistra.hail.receiver.DeviceAdminReceiver",
+        "com.aistra.hail.receiver.ScreenOffReceiver",
+        "com.aistra.hail.receiver.UnsuspendedReceiver",
+        "androidx.work.impl.utils.ForceStopRunnable$BroadcastReceiver",
+        "androidx.work.impl.background.systemalarm.ConstraintProxy$BatteryChargingProxy",
+        "androidx.work.impl.background.systemalarm.ConstraintProxy$BatteryNotLowProxy",
+        "androidx.work.impl.background.systemalarm.ConstraintProxy$StorageNotLowProxy",
+        "androidx.work.impl.background.systemalarm.ConstraintProxy$NetworkStateProxy",
+        "androidx.work.impl.background.systemalarm.RescheduleReceiver",
+        "androidx.work.impl.background.systemalarm.ConstraintProxyUpdateReceiver",
+        "androidx.work.impl.diagnostics.DiagnosticsReceiver",
+        "androidx.profileinstaller.ProfileInstallReceiver"
+      ],
+      "providerList": [
+        "rikka.shizuku.ShizukuProvider",
+        "androidx.startup.InitializationProvider"
+      ],
+      "actions": {
+        "com.aistra.hail.ui.main.MainActivity": [
+          "android.intent.action.MAIN",
+          "android.service.quicksettings.action.QS_TILE_PREFERENCES"
+        ],
+        "com.aistra.hail.ui.api.ApiActivity": [
+          "android.intent.action.SHOW_APP_INFO",
+          "com.aistra.hail.action.LAUNCH",
+          "com.aistra.hail.action.FREEZE",
+          "com.aistra.hail.action.UNFREEZE",
+          "com.aistra.hail.action.FREEZE_TAG",
+          "com.aistra.hail.action.UNFREEZE_TAG",
+          "com.aistra.hail.action.FREEZE_ALL",
+          "com.aistra.hail.action.UNFREEZE_ALL",
+          "com.aistra.hail.action.FREEZE_NON_WHITELISTED",
+          "com.aistra.hail.action.FREEZE_AUTO",
+          "com.aistra.hail.action.LOCK",
+          "com.aistra.hail.action.LOCK_FREEZE"
+        ],
+        "com.aistra.hail.receiver.DeviceAdminReceiver": [
+          "android.app.action.DEVICE_ADMIN_ENABLED"
+        ],
+        "com.aistra.hail.receiver.UnsuspendedReceiver": [
+          "android.intent.action.PACKAGE_UNSUSPENDED_MANUALLY"
+        ],
+        "com.aistra.hail.services.QSTileService": [
+          "android.service.quicksettings.action.QS_TILE"
+        ],
+        "com.aistra.hail.services.AutoFreezeService": [
+          "android.service.notification.NotificationListenerService"
+        ],
+        "androidx.work.impl.background.systemalarm.ConstraintProxy$BatteryChargingProxy": [
+          "android.intent.action.ACTION_POWER_CONNECTED",
+          "android.intent.action.ACTION_POWER_DISCONNECTED"
+        ],
+        "androidx.work.impl.background.systemalarm.ConstraintProxy$BatteryNotLowProxy": [
+          "android.intent.action.BATTERY_OKAY",
+          "android.intent.action.BATTERY_LOW"
+        ],
+        "androidx.work.impl.background.systemalarm.ConstraintProxy$StorageNotLowProxy": [
+          "android.intent.action.DEVICE_STORAGE_LOW",
+          "android.intent.action.DEVICE_STORAGE_OK"
+        ],
+        "androidx.work.impl.background.systemalarm.ConstraintProxy$NetworkStateProxy": [
+          "android.net.conn.CONNECTIVITY_CHANGE"
+        ],
+        "androidx.work.impl.background.systemalarm.RescheduleReceiver": [
+          "android.intent.action.BOOT_COMPLETED",
+          "android.intent.action.TIME_SET",
+          "android.intent.action.TIMEZONE_CHANGED"
+        ],
+        "androidx.work.impl.background.systemalarm.ConstraintProxyUpdateReceiver": [
+          "androidx.work.impl.background.systemalarm.UpdateProxies"
+        ],
+        "androidx.work.impl.diagnostics.DiagnosticsReceiver": [
+          "androidx.work.diagnostics.REQUEST_DIAGNOSTICS"
+        ],
+        "androidx.profileinstaller.ProfileInstallReceiver": [
+          "androidx.profileinstaller.action.INSTALL_PROFILE",
+          "androidx.profileinstaller.action.SKIP_FILE",
+          "androidx.profileinstaller.action.SAVE_PROFILE",
+          "androidx.profileinstaller.action.BENCHMARK_OPERATION"
+        ]
+      }
+    },
+    {
+      "file": "Hail雹-v1.7.0.apk",
+      "label": "Hail雹-v1.7.0",
+      "pkg": "com.aistra.hail",
+      "versionName": "1.7.0",
+      "versionCode": "30",
+      "minSdk": "23",
+      "targetSdk": "34",
+      "size": 3209541,
+      "categories": [
+        "权限/提权",
+        "应用管理/安装",
+        "应用冻结"
+      ],
+      "mapsTo": [
+        "PermissionBridge（Root / 无线调试 / Dhizuku / Shizuku 提权通道）",
+        "InstallerHelper（安装 / 卸载 / 启动组件）",
+        "TweakManager（应用冻结 / 停用）"
+      ],
+      "feature": "提权、安装/卸载/启动、应用冻结",
+      "permCount": 17,
+      "activities": 2,
+      "services": 6,
+      "receivers": 12,
+      "providers": 2,
+      "dex": 1,
+      "libSo": 0,
+      "magisk": false,
+      "xposed": false,
+      "kotlin": true,
+      "embedded": [],
+      "permissions": [
+        "com.android.launcher.permission.INSTALL_SHORTCUT",
+        "android.permission.QUERY_ALL_PACKAGES",
+        "android.permission.REQUEST_DELETE_PACKAGES",
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.FOREGROUND_SERVICE_SPECIAL_USE",
+        "android.permission.PACKAGE_USAGE_STATS",
+        "android.permission.POST_NOTIFICATIONS",
+        "com.oasisfeng.island.permission.FREEZE_PACKAGE",
+        "com.oasisfeng.island.permission.SUSPEND_PACKAGE",
+        "android.permission.USE_BIOMETRIC",
+        "android.permission.USE_FINGERPRINT",
+        "android.permission.WAKE_LOCK",
+        "android.permission.ACCESS_NETWORK_STATE",
+        "android.permission.RECEIVE_BOOT_COMPLETED",
+        "com.aistra.hail.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION",
+        "moe.shizuku.manager.permission.API_V23",
+        "com.rosan.dhizuku.permission.API"
+      ],
+      "activityList": [
+        "com.aistra.hail.ui.main.MainActivity",
+        "com.aistra.hail.ui.api.ApiActivity"
+      ],
+      "serviceList": [
+        "com.aistra.hail.services.QSTileService",
+        "com.aistra.hail.services.AutoFreezeService",
+        "androidx.work.impl.background.systemalarm.SystemAlarmService",
+        "androidx.work.impl.background.systemjob.SystemJobService",
+        "androidx.work.impl.foreground.SystemForegroundService",
+        "androidx.room.MultiInstanceInvalidationService"
+      ],
+      "receiverList": [
+        "com.aistra.hail.receiver.DeviceAdminReceiver",
+        "com.aistra.hail.receiver.ScreenOffReceiver",
+        "com.aistra.hail.receiver.UnsuspendedReceiver",
+        "androidx.work.impl.utils.ForceStopRunnable$BroadcastReceiver",
+        "androidx.work.impl.background.systemalarm.ConstraintProxy$BatteryChargingProxy",
+        "androidx.work.impl.background.systemalarm.ConstraintProxy$BatteryNotLowProxy",
+        "androidx.work.impl.background.systemalarm.ConstraintProxy$StorageNotLowProxy",
+        "androidx.work.impl.background.systemalarm.ConstraintProxy$NetworkStateProxy",
+        "androidx.work.impl.background.systemalarm.RescheduleReceiver",
+        "androidx.work.impl.background.systemalarm.ConstraintProxyUpdateReceiver",
+        "androidx.work.impl.diagnostics.DiagnosticsReceiver",
+        "androidx.profileinstaller.ProfileInstallReceiver"
+      ],
+      "providerList": [
+        "rikka.shizuku.ShizukuProvider",
+        "androidx.startup.InitializationProvider"
+      ],
+      "actions": {
+        "com.aistra.hail.ui.main.MainActivity": [
+          "android.intent.action.MAIN"
+        ],
+        "com.aistra.hail.ui.api.ApiActivity": [
+          "android.intent.action.SHOW_APP_INFO",
+          "com.aistra.hail.action.LAUNCH",
+          "com.aistra.hail.action.FREEZE",
+          "com.aistra.hail.action.UNFREEZE",
+          "com.aistra.hail.action.FREEZE_TAG",
+          "com.aistra.hail.action.UNFREEZE_TAG",
+          "com.aistra.hail.action.FREEZE_ALL",
+          "com.aistra.hail.action.UNFREEZE_ALL",
+          "com.aistra.hail.action.FREEZE_NON_WHITELISTED",
+          "com.aistra.hail.action.FREEZE_AUTO",
+          "com.aistra.hail.action.LOCK",
+          "com.aistra.hail.action.LOCK_FREEZE"
+        ],
+        "com.aistra.hail.receiver.DeviceAdminReceiver": [
+          "android.app.action.DEVICE_ADMIN_ENABLED"
+        ],
+        "com.aistra.hail.receiver.UnsuspendedReceiver": [
+          "android.intent.action.PACKAGE_UNSUSPENDED_MANUALLY"
+        ],
+        "com.aistra.hail.services.QSTileService": [
+          "android.service.quicksettings.action.QS_TILE"
+        ],
+        "com.aistra.hail.services.AutoFreezeService": [
+          "android.service.notification.NotificationListenerService"
+        ],
+        "androidx.work.impl.background.systemalarm.ConstraintProxy$BatteryChargingProxy": [
+          "android.intent.action.ACTION_POWER_CONNECTED",
+          "android.intent.action.ACTION_POWER_DISCONNECTED"
+        ],
+        "androidx.work.impl.background.systemalarm.ConstraintProxy$BatteryNotLowProxy": [
+          "android.intent.action.BATTERY_OKAY",
+          "android.intent.action.BATTERY_LOW"
+        ],
+        "androidx.work.impl.background.systemalarm.ConstraintProxy$StorageNotLowProxy": [
+          "android.intent.action.DEVICE_STORAGE_LOW",
+          "android.intent.action.DEVICE_STORAGE_OK"
+        ],
+        "androidx.work.impl.background.systemalarm.ConstraintProxy$NetworkStateProxy": [
+          "android.net.conn.CONNECTIVITY_CHANGE"
+        ],
+        "androidx.work.impl.background.systemalarm.RescheduleReceiver": [
+          "android.intent.action.BOOT_COMPLETED",
+          "android.intent.action.TIME_SET",
+          "android.intent.action.TIMEZONE_CHANGED"
+        ],
+        "androidx.work.impl.background.systemalarm.ConstraintProxyUpdateReceiver": [
+          "androidx.work.impl.background.systemalarm.UpdateProxies"
+        ],
+        "androidx.work.impl.diagnostics.DiagnosticsReceiver": [
+          "androidx.work.diagnostics.REQUEST_DIAGNOSTICS"
+        ],
+        "androidx.profileinstaller.ProfileInstallReceiver": [
+          "androidx.profileinstaller.action.INSTALL_PROFILE",
+          "androidx.profileinstaller.action.SKIP_FILE",
+          "androidx.profileinstaller.action.SAVE_PROFILE",
+          "androidx.profileinstaller.action.BENCHMARK_OPERATION"
+        ]
+      }
+    },
+    {
+      "file": "Kbattery蓝厂小护士1.3.apk",
+      "label": "Kbattery蓝厂小护士1.3",
+      "pkg": "com.example.kbattery",
+      "versionName": "1.3.0",
+      "versionCode": "5",
+      "minSdk": "31",
+      "targetSdk": "36",
+      "size": 5791161,
+      "categories": [
+        "权限/提权",
+        "蓝厂/OEM工具"
+      ],
+      "mapsTo": [
+        "PermissionBridge（Root / 无线调试 / Dhizuku / Shizuku 提权通道）",
+        "OEM 蓝厂工具集（蓝盒 / 小护士）"
+      ],
+      "feature": "提权",
+      "permCount": 16,
+      "activities": 1,
+      "services": 8,
+      "receivers": 2,
+      "providers": 4,
+      "dex": 1,
+      "libSo": 7,
+      "magisk": false,
+      "xposed": false,
+      "kotlin": true,
+      "embedded": [],
+      "permissions": [
+        "android.permission.INTERNET",
+        "android.permission.ACCESS_NETWORK_STATE",
+        "android.permission.QUERY_ALL_PACKAGES",
+        "android.permission.READ_MEDIA_IMAGES",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.FOREGROUND_SERVICE_DATA_SYNC",
+        "android.permission.FOREGROUND_SERVICE_SPECIAL_USE",
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS",
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.WRITE_SETTINGS",
+        "android.permission.WRITE_SECURE_SETTINGS",
+        "android.permission.PACKAGE_USAGE_STATS",
+        "com.example.kbattery.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION",
+        "moe.shizuku.manager.permission.API_V23"
+      ],
+      "activityList": [
+        "com.example.kbattery.MainActivity"
+      ],
+      "serviceList": [
+        "com.example.kbattery.perf.PerfForegroundService",
+        "com.example.kbattery.perf.DexCompileForegroundService",
+        "com.example.kbattery.perf.LockFrameForegroundService",
+        "com.example.kbattery.qboost.QboostForegroundService",
+        "com.example.kbattery.qboost.MtkCpuFreqForegroundService",
+        "com.example.kbattery.quick.MonsterPlusForegroundService",
+        "com.example.kbattery.tile.ExtremeBoostTileService",
+        "com.example.kbattery.perf.FrameInterpolationForegroundService"
+      ],
+      "receiverList": [
+        "com.example.kbattery.DailyQuoteWidget",
+        "androidx.profileinstaller.ProfileInstallReceiver"
+      ],
+      "providerList": [
+        "rikka.shizuku.ShizukuProvider",
+        "androidx.core.content.FileProvider",
+        "com.example.kbattery.perf.ipc.MetricBinderProvider",
+        "androidx.startup.InitializationProvider"
+      ],
+      "actions": {
+        "com.example.kbattery.MainActivity": [
+          "android.intent.action.MAIN"
+        ],
+        "com.example.kbattery.DailyQuoteWidget": [
+          "android.appwidget.action.APPWIDGET_UPDATE"
+        ],
+        "com.example.kbattery.tile.ExtremeBoostTileService": [
+          "android.service.quicksettings.action.QS_TILE"
+        ],
+        "androidx.profileinstaller.ProfileInstallReceiver": [
+          "androidx.profileinstaller.action.INSTALL_PROFILE",
+          "androidx.profileinstaller.action.SKIP_FILE",
+          "androidx.profileinstaller.action.SAVE_PROFILE",
+          "androidx.profileinstaller.action.BENCHMARK_OPERATION"
+        ]
+      }
+    },
+    {
+      "file": "R安装组件.apk",
+      "label": "R安装组件",
+      "pkg": "com.yxer.packageinstalles",
+      "versionName": "2.6.9-beta",
+      "versionCode": "330",
+      "minSdk": "28",
+      "targetSdk": "30",
+      "size": 2931517,
+      "categories": [
+        "权限/提权",
+        "应用管理/安装"
+      ],
+      "mapsTo": [
+        "PermissionBridge（Root / 无线调试 / Dhizuku / Shizuku 提权通道）",
+        "InstallerHelper（安装 / 卸载 / 启动组件）"
+      ],
+      "feature": "提权、安装/卸载/启动、内嵌资源(1)",
+      "permCount": 27,
+      "activities": 13,
+      "services": 3,
+      "receivers": 3,
+      "providers": 2,
+      "dex": 1,
+      "libSo": 4,
+      "magisk": false,
+      "xposed": false,
+      "kotlin": false,
+      "embedded": [
+        "assets/main.jar"
+      ],
+      "permissions": [
+        "android.permission.MANAGE_EXTERNAL_STORAGE",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.READ_USER_DICTIONARY",
+        "android.permission.WRITE_USER_DICTIONARY",
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.RECEIVE_BOOT_COMPLETED",
+        "android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS",
+        "android.permission.WAKE_LOCK",
+        "android.permission.ACCESS_ALL_DOWNLOADS",
+        "android.permission.INTERNET",
+        "android.permission.ACCESS_WIFI_STATE",
+        "android.permission.CHANGE_WIFI_STATE",
+        "android.permission.CHANGE_NETWORK_STATE",
+        "android.permission.ACCESS_NETWORK_STATE",
+        "android.permission.INSTALL_PACKAGES",
+        "android.permission.DELETE_PACKAGES",
+        "android.permission.REQUEST_DELETE_PACKAGES",
+        "android.permission.REQUEST_INSTALL_PACKAGES",
+        "android.permission.READ_INSTALL_SESSIONS",
+        "android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION",
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.GRANT_RUNTIME_PERMISSIONS",
+        "packageinstaller.permission.MANAGER",
+        "android.permission.QUERY_ALL_PACKAGES",
+        "moe.shizuku.manager.permission.API_V23",
+        "com.rosan.dhizuku.permission.API"
+      ],
+      "activityList": [
+        "com.yxer.packageinstalles.vision.MainActivity",
+        "com.yxer.packageinstalles.TransparentUiActivity",
+        "com.yxer.packageinstalles.MainUiActivity",
+        "com.yxer.packageinstalles.ui.settings.SettingsActivity",
+        "com.yxer.packageinstalles.ui.management.ApplicationManagementActivity",
+        "com.yxer.packageinstalles.ui.modApks.ModApksActivity",
+        "com.yxer.packageinstalles.ui.modApks.Config.ModConfigActivity",
+        "com.yxer.packageinstalles.InstallActivity",
+        "com.yxer.packageinstalles.UninstallerActivity",
+        "com.yxer.packageinstalles.ui.LaunchAppActivity",
+        "com.yxer.packageinstalles.ui.modApks.ModConfigPromptActivity",
+        "com.yxer.packageinstalles.ui.starter.StarterActivity",
+        "com.yxer.packageinstalles.core.installer.apks.InstallMagiskModuleA"
+      ],
+      "serviceList": [
+        "com.yxer.packageinstalles.cccService",
+        "com.yxer.packageinstalles.core.installer.apks.aTest.SessionApks.InstallerService",
+        "com.yxer.packageinstalles.install.InstallApksIntentService"
+      ],
+      "receiverList": [
+        "com.yxer.packageinstalles.vision.receiver.SecretCodeReceiver",
+        "com.yxer.packageinstalles.core.installer.apks.aTest.devicePolicyApks.DpmReceiver",
+        "com.yxer.packageinstalles.ui.starter.BootCompleteReceiver"
+      ],
+      "providerList": [
+        "rikka.shizuku.ShizukuProvider",
+        "com.yxer.packageinstalles.vision.provider.ROProviderFD"
+      ],
+      "actions": {
+        "com.yxer.packageinstalles.vision.MainActivity": [
+          "android.intent.action.MAIN"
+        ],
+        "com.yxer.packageinstalles.TransparentUiActivity": [
+          "android.intent.action.MAIN"
+        ],
+        "com.yxer.packageinstalles.MainUiActivity": [
+          "android.intent.action.MAIN"
+        ],
+        "com.yxer.packageinstalles.ui.settings.SettingsActivity": [
+          "android.intent.action.APPLICATION_PREFERENCES"
+        ],
+        "com.yxer.packageinstalles.InstallActivity": [
+          "android.intent.action.VIEW",
+          "android.intent.action.INSTALL_PACKAGE",
+          "android.intent.action.INSTALL_PACKAGE",
+          "android.intent.action.VIEW",
+          "android.intent.action.SEND",
+          "android.intent.action.SEND_MULTIPLE"
+        ],
+        "com.yxer.packageinstalles.UninstallerActivity": [
+          "android.intent.action.DELETE",
+          "android.intent.action.UNINSTALL_PACKAGE"
+        ],
+        "com.yxer.packageinstalles.ui.LaunchAppActivity": [
+          "android.intent.action.SHOW_APP_INFO"
+        ],
+        "com.yxer.packageinstalles.ui.modApks.ModConfigPromptActivity": [
+          "com.yxer.packageinstalles.ModConfig"
+        ],
+        "com.yxer.packageinstalles.vision.receiver.SecretCodeReceiver": [
+          "android.provider.Telephony.SECRET_CODE",
+          "android.telephony.action.SECRET_CODE",
+          "android.intent.action.MY_PACKAGE_REPLACED"
+        ],
+        "com.yxer.packageinstalles.core.installer.apks.aTest.devicePolicyApks.DpmReceiver": [
+          "com.yxer.core.intent.action.REQUEST_FD"
+        ],
+        "com.yxer.packageinstalles.ui.starter.BootCompleteReceiver": [
+          "android.intent.action.LOCKED_BOOT_COMPLETED",
+          "android.intent.action.BOOT_COMPLETED"
+        ]
+      }
+    },
+    {
+      "file": "Scene_7.0.16.apk",
+      "label": "Scene_7.0.16",
+      "pkg": "com.omarea.vtools",
+      "versionName": "7.0.16",
+      "versionCode": "720240122",
+      "minSdk": "23",
+      "targetSdk": "30",
+      "size": 7955029,
+      "categories": [
+        "性能/帧率"
+      ],
+      "mapsTo": [
+        "PerfMonitor + PerfProfileManager（帧率 / 性能剖析）"
+      ],
+      "feature": "性能与帧率监测、Xposed 模块、内嵌资源(1)",
+      "permCount": 26,
+      "activities": 47,
+      "services": 6,
+      "receivers": 4,
+      "providers": 2,
+      "dex": 1,
+      "libSo": 1,
+      "magisk": false,
+      "xposed": true,
+      "kotlin": true,
+      "embedded": [
+        "assets/kr-script/developer/notch/sdk31/DisplayCutoutEmulationHole/DisplayCutoutEmulationHoleOverlay.apk"
+      ],
+      "permissions": [
+        "android.permission.READ_PRIVILEGED_PHONE_STATE",
+        "android.permission.RECEIVE_USER_PRESENT",
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.ACCESS_SUPERUSER",
+        "android.permission.RECEIVE_BOOT_COMPLETED",
+        "android.permission.QUERY_ALL_PACKAGES",
+        "android.permission.INTERNET",
+        "android.permission.ACCESS_NETWORK_STATE",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permiactivty_module_detailssion.WRITE_EXTERNAL_STORAGE",
+        "android.permission.MANAGE_EXTERNAL_STORAGE",
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS",
+        "android.permission.REQUEST_COMPANION_RUN_IN_BACKGROUND",
+        "android.permission.WAKE_LOCK",
+        "android.permission.VIBRATE",
+        "android.permission.BIND_NOTIFICATION_LISTENER_SERVICE",
+        "android.permission.WRITE_SECURE_SETTINGS",
+        "android.permission.WRITE_SETTINGS",
+        "android.permission.CHANGE_CONFIGURATION",
+        "android.permission.BIND_ACCESSIBILITY_SERVICE",
+        "android.permission.GET_APP_OPS_STATS",
+        "android.permission.INTERACT_ACROSS_USERS",
+        "com.android.launcher.permission.INSTALL_SHORTCUT",
+        "com.android.launcher.permission.UNINSTALL_SHORTCUT"
+      ],
+      "activityList": [
+        "com.omarea.vtools.activities.ActivityPowerModeTile",
+        "com.omarea.vtools.activities.ActivityAppXposedDetails",
+        "com.omarea.vtools.activities.ActivityStartSplash",
+        "com.omarea.vtools.activities.ActivityMain",
+        "com.omarea.vtools.activities.ActivityOtherSettings",
+        "com.omarea.vtools.activities.ActivityAppRetrieve",
+        "com.omarea.vtools.activities.ActivityAddinOnline",
+        "com.omarea.vtools.activities.ActivityAppDetails",
+        "com.omarea.vtools.activities.ActivityFileSelector",
+        "com.omarea.vtools.activities.ActivityQuickStart",
+        "com.omarea.vtools.activities.ActivityFreezeApps",
+        "com.omarea.vtools.activities.ActivityFreezeApps2",
+        "com.omarea.vtools.activities.ActionPage",
+        "com.omarea.vtools.activities.ActionPageOnline",
+        "com.omarea.vtools.activities.ActivityAddin",
+        "com.omarea.vtools.activities.ActivityPowerBench",
+        "com.omarea.vtools.activities.ActivityApplications",
+        "com.omarea.vtools.activities.ActivityAppContents",
+        "com.omarea.vtools.activities.ActivityAppActivity",
+        "com.omarea.vtools.activities.ActivityAppActivities",
+        "com.omarea.vtools.activities.ActivityAppComponents",
+        "com.omarea.vtools.activities.ActivitySwap",
+        "com.omarea.vtools.activities.ActivityImg",
+        "com.omarea.vtools.activities.ActivityChargeController",
+        "com.omarea.vtools.activities.ActivityCharge",
+        "com.omarea.vtools.activities.ActivityPowerUtilization",
+        "com.omarea.vtools.activities.ActivityProcess",
+        "com.omarea.vtools.activities.ActivityModules",
+        "com.omarea.vtools.activities.ActivityModuleUpload",
+        "com.omarea.vtools.activities.ActivityModuleDetail",
+        "com.omarea.vtools.activities.ActivityMagisk",
+        "com.omarea.vtools.activities.ActivityCpuControl",
+        "com.omarea.vtools.activities.ActivityPerfOptions",
+        "com.omarea.vtools.activities.ActivityAppConfig2",
+        "com.omarea.vtools.activities.ActivityAppXposedConfig",
+        "com.omarea.vtools.activities.ActivityTasks",
+        "com.omarea.vtools.activities.ActivityCommandList",
+        "com.omarea.vtools.activities.ActivityCustomCommand",
+        "com.omarea.vtools.activities.ActivityAutoClick",
+        "com.omarea.vtools.activities.ActivityMiuiThermal",
+        "com.omarea.vtools.activities.ActivityOplusORMS",
+        "com.omarea.vtools.activities.ActivityMiuiCloudProfile",
+        "com.omarea.vtools.activities.ActivityEditor",
+        "com.omarea.vtools.activities.ActivityFpsSessions",
+        "com.omarea.vtools.activities.ActivityThreadsStat",
+        "com.omarea.vtools.activities.ActivityFpsSession",
+        "com.omarea.vtools.activities.ActivityScreenTest"
+      ],
+      "serviceList": [
+        "com.omarea.vtools.services.KeepAliveService",
+        "com.omarea.vtools.AccessibilitySceneMode",
+        "com.omarea.scene_mode.NotificationListenerService",
+        "com.omarea.vtools.services.BootService",
+        "com.omarea.vtools.services.CompileService",
+        "com.omarea.scene_mode.SceneTileService"
+      ],
+      "receiverList": [
+        "com.omarea.scene_mode.ReceiverSceneMode",
+        "com.omarea.vtools.ReceiverCompileState",
+        "com.omarea.vtools.ReceiverBoot",
+        "com.omarea.scene_mode.ReceiverShortcut"
+      ],
+      "providerList": [
+        "com.omarea.vtools.SceneUnfreezeProvider",
+        "com.omarea.vtools.SceneFreezeProvider"
+      ],
+      "actions": {
+        "com.omarea.vtools.activities.ActivityPowerModeTile": [
+          "android.intent.action.MAIN"
+        ],
+        "com.omarea.vtools.activities.ActivityAppXposedDetails": [
+          "android.intent.action.MAIN"
+        ],
+        "com.omarea.scene_mode.ReceiverSceneMode": [
+          "com.omarea.scene_mode.ReceiverSceneMode"
+        ],
+        "com.omarea.vtools.ReceiverCompileState": [
+          "com.omarea.vtools.ReceiverCompileState"
+        ],
+        "com.omarea.vtools.activities.ActivityStartSplash": [
+          "android.intent.action.MAIN"
+        ],
+        "com.omarea.vtools.activities.ActivityMain": [
+          "android.service.quicksettings.action.QS_TILE_PREFERENCES",
+          "android.intent.action.MAIN"
+        ],
+        "com.omarea.vtools.activities.ActivityAppDetails": [
+          "android.intent.action.MAIN"
+        ],
+        "com.omarea.vtools.activities.ActivityFileSelector": [
+          "android.intent.action.MAIN"
+        ],
+        "com.omarea.vtools.activities.ActivityQuickStart": [
+          "android.intent.action.MAIN"
+        ],
+        "com.omarea.vtools.activities.ActivityFreezeApps": [
+          "android.intent.action.MAIN"
+        ],
+        "com.omarea.vtools.activities.ActionPage": [
+          "android.intent.action.MAIN"
+        ],
+        "com.omarea.vtools.activities.ActionPageOnline": [
+          "android.intent.action.MAIN"
+        ],
+        "com.omarea.vtools.ReceiverBoot": [
+          "android.intent.action.BOOT_COMPLETED",
+          "android.intent.action.LOCKED_BOOT_COMPLETED"
+        ],
+        "com.omarea.scene_mode.ReceiverShortcut": [
+          "\\@string/"
+        ],
+        "com.omarea.vtools.AccessibilitySceneMode": [
+          "android.intent.action.BOOT_COMPLETED",
+          "android.accessibilityservice.AccessibilityService"
+        ],
+        "com.omarea.scene_mode.NotificationListenerService": [
+          "android.service.notification.NotificationListenerService"
+        ],
+        "com.omarea.scene_mode.SceneTileService": [
+          "android.service.quicksettings.action.QS_TILE"
+        ]
+      }
+    },
+    {
+      "file": "Secluded.apk.1",
+      "label": "Secluded",
+      "pkg": "mcsq.nxa.secluded",
+      "versionName": "20260819",
+      "versionCode": "20190329",
+      "minSdk": "23",
+      "targetSdk": "36",
+      "size": 1312745,
+      "categories": [
+        "应用管理/安装",
+        "性能/帧率",
+        "灵动岛辅助"
+      ],
+      "mapsTo": [
+        "InstallerHelper（安装 / 卸载 / 启动组件）",
+        "PerfMonitor + PerfProfileManager（帧率 / 性能剖析）",
+        "IslandPush + NotificationListenerHelper"
+      ],
+      "feature": "安装/卸载/启动、性能与帧率监测、灵动岛/悬浮窗",
+      "permCount": 21,
+      "activities": 3,
+      "services": 4,
+      "receivers": 2,
+      "providers": 2,
+      "dex": 1,
+      "libSo": 2,
+      "magisk": false,
+      "xposed": false,
+      "kotlin": true,
+      "embedded": [],
+      "permissions": [
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.INTERNET",
+        "android.permission.ACCESS_NETWORK_STATE",
+        "android.permission.RECEIVE_BOOT_COMPLETED",
+        "android.permission.KILL_BACKGROUND_PROCESSES",
+        "android.permission.BROADCAST_STICKY",
+        "android.permission.REQUEST_INSTALL_PACKAGES",
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.WAKE_LOCK",
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.MANAGE_EXTERNAL_STORAGE",
+        "android.permission.MOUNT_UNMOUNT_FILESYSTEMS",
+        "android.permission.QUERY_ALL_PACKAGES",
+        "android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS",
+        "android.permission.READ_PHONE_STATE",
+        "android.permission.RECEIVE_USER_PRESENT",
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.BATTERY_STATS",
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.FOREGROUND_SERVICE_REMOTE_MESSAGING",
+        "mcsq.nxa.secluded.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+      ],
+      "activityList": [
+        "mcsq.nxa.secluded.activity.SplashActivity",
+        "mcsq.nxa.secluded.activity.MainActivity",
+        "mcsq.nxa.secluded.activity.CaptchaActivity"
+      ],
+      "serviceList": [
+        "mcsq.nxa.secluded.Backend",
+        "mcsq.nxa.secluded.engine.Daemon",
+        "mcsq.nxa.secluded.engine.Engine",
+        "mcsq.nxa.secluded.engine.FloatingWindow"
+      ],
+      "receiverList": [
+        "mcsq.nxa.secluded.engine.Broadcast",
+        "androidx.profileinstaller.ProfileInstallReceiver"
+      ],
+      "providerList": [
+        "androidx.core.content.FileProvider",
+        "androidx.startup.InitializationProvider"
+      ],
+      "actions": {
+        "mcsq.nxa.secluded.activity.SplashActivity": [
+          "android.intent.action.MAIN"
+        ],
+        "mcsq.nxa.secluded.engine.Daemon": [
+          "mcsq.nxa.secluded.daemon"
+        ],
+        "mcsq.nxa.secluded.engine.Broadcast": [
+          "android.intent.action.PACKAGE_ADDED",
+          "android.intent.action.PACKAGE_REPLACED",
+          "android.intent.action.PACKAGE_REMOVED",
+          "android.intent.action.BOOT_COMPLETED",
+          "android.intent.action.SCREEN_OFF",
+          "android.intent.action.SCREEN_ON",
+          "android.intent.action.USER_PRESENT",
+          "android.net.conn.CONNECTIVITY_CHANGE",
+          "android.Net.wifi.WIFI_STATE_CHANGED",
+          "android.net.wifi.STATE_CHANGE"
+        ],
+        "androidx.profileinstaller.ProfileInstallReceiver": [
+          "androidx.profileinstaller.action.INSTALL_PROFILE",
+          "androidx.profileinstaller.action.SKIP_FILE",
+          "androidx.profileinstaller.action.SAVE_PROFILE",
+          "androidx.profileinstaller.action.BENCHMARK_OPERATION"
+        ]
+      }
+    },
+    {
+      "file": "【帧率测试内嵌】scene_8.2.2.apk",
+      "label": "【帧率测试内嵌】scene_8.2.2",
+      "pkg": "com.omarea.vtools",
+      "versionName": "8.2.2",
+      "versionCode": "820250522",
+      "minSdk": "23",
+      "targetSdk": "30",
+      "size": 7811118,
+      "categories": [
+        "性能/帧率"
+      ],
+      "mapsTo": [
+        "PerfMonitor + PerfProfileManager（帧率 / 性能剖析）"
+      ],
+      "feature": "性能与帧率监测、Xposed 模块、内嵌资源(2)",
+      "permCount": 26,
+      "activities": 46,
+      "services": 6,
+      "receivers": 5,
+      "providers": 2,
+      "dex": 1,
+      "libSo": 1,
+      "magisk": false,
+      "xposed": true,
+      "kotlin": true,
+      "embedded": [
+        "assets/kr-script/developer/notch/sdk31/DisplayCutoutEmulationHole/DisplayCutoutEmulationHoleOverlay.apk",
+        "assets/ksu.zip"
+      ],
+      "permissions": [
+        "android.permission.READ_PRIVILEGED_PHONE_STATE",
+        "android.permission.RECEIVE_USER_PRESENT",
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.RECEIVE_BOOT_COMPLETED",
+        "android.permission.QUERY_ALL_PACKAGES",
+        "android.permission.INTERNET",
+        "android.permission.ACCESS_NETWORK_STATE",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permiactivty_module_detailssion.WRITE_EXTERNAL_STORAGE",
+        "android.permission.MANAGE_EXTERNAL_STORAGE",
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS",
+        "android.permission.REQUEST_COMPANION_RUN_IN_BACKGROUND",
+        "android.permission.WAKE_LOCK",
+        "android.permission.VIBRATE",
+        "android.permission.BIND_NOTIFICATION_LISTENER_SERVICE",
+        "android.permission.WRITE_SECURE_SETTINGS",
+        "android.permission.WRITE_SETTINGS",
+        "android.permission.CHANGE_CONFIGURATION",
+        "android.permission.BIND_ACCESSIBILITY_SERVICE",
+        "android.permission.GET_APP_OPS_STATS",
+        "android.permission.INTERACT_ACROSS_USERS",
+        "com.android.launcher.permission.INSTALL_SHORTCUT",
+        "com.android.launcher.permission.UNINSTALL_SHORTCUT",
+        "android.permission.PACKAGE_USAGE_STATS"
+      ],
+      "activityList": [
+        "com.omarea.vtools.activities.ActivityPowerModeTile",
+        "com.omarea.vtools.activities.ActivityAppXposedDetails",
+        "com.omarea.vtools.activities.ActivityStartSplash",
+        "com.omarea.vtools.activities.ActivityMain",
+        "com.omarea.vtools.activities.ActivityOtherSettings",
+        "com.omarea.vtools.activities.ActivityAppRetrieve",
+        "com.omarea.vtools.activities.ActivityAddinOnline",
+        "com.omarea.vtools.activities.ActivityAppDetails",
+        "com.omarea.vtools.activities.ActivityFileSelector",
+        "com.omarea.vtools.activities.ActivityQuickStart",
+        "com.omarea.vtools.activities.ActivityFreezeApps",
+        "com.omarea.vtools.activities.ActivityFreezeApps2",
+        "com.omarea.vtools.activities.ActivityActionPage",
+        "com.omarea.vtools.activities.ActionPageOnline",
+        "com.omarea.vtools.activities.ActivityAddin",
+        "com.omarea.vtools.activities.ActivityApplications",
+        "com.omarea.vtools.activities.ActivityAppContents",
+        "com.omarea.vtools.activities.ActivityAppActivity",
+        "com.omarea.vtools.activities.ActivityAppActivities",
+        "com.omarea.vtools.activities.ActivityAppComponents",
+        "com.omarea.vtools.activities.ActivitySwap",
+        "com.omarea.vtools.activities.ActivityImg",
+        "com.omarea.vtools.activities.ActivityChargeControl",
+        "com.omarea.vtools.activities.ActivityChargeStat",
+        "com.omarea.vtools.activities.ActivityPowerStat",
+        "com.omarea.vtools.activities.ActivityProcess",
+        "com.omarea.vtools.activities.ActivityModules",
+        "com.omarea.vtools.activities.ActivityModuleUpload",
+        "com.omarea.vtools.activities.ActivityModuleDetail",
+        "com.omarea.vtools.activities.ActivityMagisk",
+        "com.omarea.vtools.activities.ActivityCpuControl",
+        "com.omarea.vtools.activities.ActivityPerfOptions",
+        "com.omarea.vtools.activities.ActivityAppConfig2",
+        "com.omarea.vtools.activities.ActivityAppXposedConfig",
+        "com.omarea.vtools.activities.ActivityCommandList",
+        "com.omarea.vtools.activities.ActivityCustomCommand",
+        "com.omarea.vtools.activities.ActivityAutoClick",
+        "com.omarea.vtools.activities.ActivityMiuiThermal",
+        "com.omarea.vtools.activities.ActivityOplusORMS",
+        "com.omarea.vtools.activities.ActivityMiuiCloudProfile",
+        "com.omarea.vtools.activities.ActivityEditor",
+        "com.omarea.vtools.activities.ActivityFpsSessions",
+        "com.omarea.vtools.activities.ActivityThreadsStat",
+        "com.omarea.vtools.activities.ActivityFpsSession",
+        "com.omarea.vtools.activities.ActivityScreenTest",
+        "com.omarea.vtools.activities.ActivityFiles"
+      ],
+      "serviceList": [
+        "com.omarea.vtools.services.KeepAliveService",
+        "com.omarea.vtools.AccessibilitySceneMode",
+        "com.omarea.scene_mode.NotificationListenerService",
+        "com.omarea.vtools.services.BootService",
+        "com.omarea.vtools.services.CompileService",
+        "com.omarea.scene_mode.SceneTileService"
+      ],
+      "receiverList": [
+        "com.omarea.vtools.SceneAppWidgetProvider",
+        "com.omarea.scene_mode.ReceiverSceneMode",
+        "com.omarea.vtools.ReceiverCompileState",
+        "com.omarea.vtools.ReceiverBoot",
+        "com.omarea.scene_mode.ReceiverShortcut"
+      ],
+      "providerList": [
+        "com.omarea.vtools.SceneUnfreezeProvider",
+        "com.omarea.vtools.SceneFreezeProvider"
+      ],
+      "actions": {
+        "com.omarea.vtools.SceneAppWidgetProvider": [
+          "android.appwidget.action.APPWIDGET_UPDATE"
+        ],
+        "com.omarea.vtools.activities.ActivityPowerModeTile": [
+          "android.intent.action.MAIN"
+        ],
+        "com.omarea.vtools.activities.ActivityAppXposedDetails": [
+          "android.intent.action.MAIN"
+        ],
+        "com.omarea.scene_mode.ReceiverSceneMode": [
+          "com.omarea.scene_mode.ReceiverSceneMode"
+        ],
+        "com.omarea.vtools.ReceiverCompileState": [
+          "com.omarea.vtools.ReceiverCompileState"
+        ],
+        "com.omarea.vtools.activities.ActivityStartSplash": [
+          "android.intent.action.MAIN"
+        ],
+        "com.omarea.vtools.activities.ActivityMain": [
+          "android.service.quicksettings.action.QS_TILE_PREFERENCES",
+          "android.intent.action.MAIN"
+        ],
+        "com.omarea.vtools.activities.ActivityAppDetails": [
+          "android.intent.action.MAIN"
+        ],
+        "com.omarea.vtools.activities.ActivityFileSelector": [
+          "android.intent.action.MAIN"
+        ],
+        "com.omarea.vtools.activities.ActivityQuickStart": [
+          "android.intent.action.MAIN"
+        ],
+        "com.omarea.vtools.activities.ActivityFreezeApps": [
+          "android.intent.action.MAIN"
+        ],
+        "com.omarea.vtools.activities.ActivityActionPage": [
+          "android.intent.action.MAIN"
+        ],
+        "com.omarea.vtools.activities.ActionPageOnline": [
+          "android.intent.action.MAIN"
+        ],
+        "com.omarea.vtools.ReceiverBoot": [
+          "android.intent.action.BOOT_COMPLETED",
+          "android.intent.action.LOCKED_BOOT_COMPLETED"
+        ],
+        "com.omarea.scene_mode.ReceiverShortcut": [
+          "\\@string/"
+        ],
+        "com.omarea.vtools.AccessibilitySceneMode": [
+          "android.intent.action.BOOT_COMPLETED",
+          "android.accessibilityservice.AccessibilityService"
+        ],
+        "com.omarea.scene_mode.NotificationListenerService": [
+          "android.service.notification.NotificationListenerService"
+        ],
+        "com.omarea.scene_mode.SceneTileService": [
+          "android.service.quicksettings.action.QS_TILE"
+        ]
+      }
+    },
+    {
+      "file": "【帧率测试内嵌】shizuku-v13.6.0.apk",
+      "label": "【帧率测试内嵌】shizuku-v13.6.0",
+      "pkg": "moe.shizuku.privileged.api",
+      "versionName": "13.6.0.r1086.2650830c",
+      "versionCode": "1086",
+      "minSdk": "24",
+      "targetSdk": "36",
+      "size": 2571773,
+      "categories": [
+        "权限/提权",
+        "性能/帧率"
+      ],
+      "mapsTo": [
+        "PermissionBridge（Root / 无线调试 / Dhizuku / Shizuku 提权通道）",
+        "PerfMonitor + PerfProfileManager（帧率 / 性能剖析）"
+      ],
+      "feature": "提权、性能与帧率监测",
+      "permCount": 6,
+      "activities": 9,
+      "services": 1,
+      "receivers": 2,
+      "providers": 2,
+      "dex": 1,
+      "libSo": 12,
+      "magisk": false,
+      "xposed": false,
+      "kotlin": false,
+      "embedded": [],
+      "permissions": [
+        "android.permission.RECEIVE_BOOT_COMPLETED",
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.INTERNET",
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.WRITE_SECURE_SETTINGS",
+        "moe.shizuku.manager.permission.MANAGER"
+      ],
+      "activityList": [
+        "moe.shizuku.manager.MainActivity",
+        "moe.shizuku.manager.management.ApplicationManagementActivity",
+        "moe.shizuku.manager.adb.AdbPairingTutorialActivity",
+        "moe.shizuku.manager.shell.ShellTutorialActivity",
+        "moe.shizuku.manager.settings.SettingsActivity",
+        "moe.shizuku.manager.starter.StarterActivity",
+        "moe.shizuku.manager.authorization.RequestPermissionActivity",
+        "moe.shizuku.manager.legacy.ShellRequestHandlerActivity",
+        "moe.shizuku.manager.legacy.LegacyIsNotSupportedActivity"
+      ],
+      "serviceList": [
+        "moe.shizuku.manager.adb.AdbPairingService"
+      ],
+      "receiverList": [
+        "moe.shizuku.manager.receiver.BootCompleteReceiver",
+        "moe.shizuku.manager.receiver.ShizukuReceiver"
+      ],
+      "providerList": [
+        "moe.shizuku.manager.ShizukuManagerProvider",
+        "androidx.startup.InitializationProvider"
+      ],
+      "actions": {
+        "moe.shizuku.manager.MainActivity": [
+          "android.intent.action.MAIN"
+        ],
+        "moe.shizuku.manager.settings.SettingsActivity": [
+          "android.intent.action.APPLICATION_PREFERENCES"
+        ],
+        "moe.shizuku.manager.authorization.RequestPermissionActivity": [
+          "moe.shizuku.privileged.api.intent.action.REQUEST_PERMISSION"
+        ],
+        "moe.shizuku.manager.legacy.ShellRequestHandlerActivity": [
+          "rikka.shizuku.intent.action.REQUEST_BINDER"
+        ],
+        "moe.shizuku.manager.legacy.LegacyIsNotSupportedActivity": [
+          "moe.shizuku.privileged.api.intent.action.REQUEST_AUTHORIZATION"
+        ],
+        "moe.shizuku.manager.receiver.BootCompleteReceiver": [
+          "android.intent.action.LOCKED_BOOT_COMPLETED",
+          "android.intent.action.BOOT_COMPLETED"
+        ],
+        "moe.shizuku.manager.receiver.ShizukuReceiver": [
+          "rikka.shizuku.intent.action.REQUEST_BINDER"
+        ]
+      }
+    },
+    {
+      "file": "上岛助手.apk.1",
+      "label": "上岛助手",
+      "pkg": "com.kit.islandpush",
+      "versionName": "16.0",
+      "versionCode": "16",
+      "minSdk": "26",
+      "targetSdk": "36",
+      "size": 37291,
+      "categories": [
+        "灵动岛/悬浮",
+        "灵动岛辅助"
+      ],
+      "mapsTo": [
+        "IslandPush（灵动岛 / 悬浮窗 / 实时活动）",
+        "IslandPush + NotificationListenerHelper"
+      ],
+      "feature": "灵动岛/悬浮窗",
+      "permCount": 8,
+      "activities": 2,
+      "services": 2,
+      "receivers": 1,
+      "providers": 0,
+      "dex": 1,
+      "libSo": 0,
+      "magisk": false,
+      "xposed": false,
+      "kotlin": false,
+      "embedded": [],
+      "permissions": [
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.READ_CALENDAR",
+        "android.permission.POST_PROMOTED_NOTIFICATIONS",
+        "android.permission.QUERY_ALL_PACKAGES",
+        "android.permission.RECEIVE_BOOT_COMPLETED",
+        "android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS",
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"
+      ],
+      "activityList": [
+        ".MainActivity",
+        ".AppPickerActivity"
+      ],
+      "serviceList": [
+        ".KeepAliveService",
+        ".IslandListenerService"
+      ],
+      "receiverList": [
+        ".BootReceiver"
+      ],
+      "providerList": [],
+      "actions": {
+        ".MainActivity": [
+          "android.intent.action.MAIN"
+        ],
+        ".IslandListenerService": [
+          "android.service.notification.NotificationListenerService"
+        ],
+        ".BootReceiver": [
+          "android.intent.action.BOOT_COMPLETED"
+        ]
+      }
+    },
+    {
+      "file": "侧键.apk",
+      "label": "侧键",
+      "pkg": "com.spark.supercodescanner",
+      "versionName": "1.0.1",
+      "versionCode": "5",
+      "minSdk": "30",
+      "targetSdk": "36",
+      "size": 28017099,
+      "categories": [
+        "权限/提权",
+        "按键映射"
+      ],
+      "mapsTo": [
+        "PermissionBridge（Root / 无线调试 / Dhizuku / Shizuku 提权通道）",
+        "SideKeyManager（侧键 / 按键映射）"
+      ],
+      "feature": "提权、侧键/按键映射",
+      "permCount": 20,
+      "activities": 4,
+      "services": 7,
+      "receivers": 5,
+      "providers": 3,
+      "dex": 1,
+      "libSo": 12,
+      "magisk": false,
+      "xposed": false,
+      "kotlin": true,
+      "embedded": [],
+      "permissions": [
+        "android.permission.INTERNET",
+        "android.permission.CAMERA",
+        "android.permission.FLASHLIGHT",
+        "android.permission.MODIFY_AUDIO_SETTINGS",
+        "android.permission.ACCESS_NOTIFICATION_POLICY",
+        "android.permission.VIBRATE",
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.FOREGROUND_SERVICE_SPECIAL_USE",
+        "android.permission.FOREGROUND_SERVICE_CAMERA",
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.USE_FULL_SCREEN_INTENT",
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.RECEIVE_BOOT_COMPLETED",
+        "android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS",
+        "android.permission.SCHEDULE_EXACT_ALARM",
+        "android.permission.QUERY_ALL_PACKAGES",
+        "android.permission.PACKAGE_USAGE_STATS",
+        "com.spark.supercodescanner.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION",
+        "moe.shizuku.manager.permission.API_V23",
+        "android.permission.ACCESS_NETWORK_STATE"
+      ],
+      "activityList": [
+        "com.spark.supercodescanner.ui.MainActivity",
+        "com.spark.supercodescanner.ui.ScanResultActivity",
+        "com.spark.supercodescanner.ui.LinkTrampolineActivity",
+        "com.google.android.gms.common.api.GoogleApiActivity"
+      ],
+      "serviceList": [
+        "com.spark.supercodescanner.service.SmartScanService",
+        "com.spark.supercodescanner.service.ActionKeyService",
+        "com.spark.supercodescanner.service.KeepAliveAccessibilityService",
+        "androidx.camera.core.impl.MetadataHolderService",
+        "com.google.mlkit.common.internal.MlKitComponentDiscoveryService",
+        "com.google.android.datatransport.runtime.backends.TransportBackendDiscovery",
+        "com.google.android.datatransport.runtime.scheduling.jobscheduling.JobInfoSchedulerService"
+      ],
+      "receiverList": [
+        "com.spark.supercodescanner.keepalive.BootCompletedReceiver",
+        "com.spark.supercodescanner.keepalive.KeepAliveWatchdogReceiver",
+        "com.spark.supercodescanner.update.UpdateCheckReceiver",
+        "androidx.profileinstaller.ProfileInstallReceiver",
+        "com.google.android.datatransport.runtime.scheduling.jobscheduling.AlarmManagerSchedulerBroadcastReceiver"
+      ],
+      "providerList": [
+        "rikka.shizuku.ShizukuProvider",
+        "com.google.mlkit.common.internal.MlKitInitProvider",
+        "androidx.startup.InitializationProvider"
+      ],
+      "actions": {
+        "com.spark.supercodescanner.ui.MainActivity": [
+          "android.intent.action.MAIN"
+        ],
+        "com.spark.supercodescanner.service.KeepAliveAccessibilityService": [
+          "android.accessibilityservice.AccessibilityService"
+        ],
+        "com.spark.supercodescanner.keepalive.BootCompletedReceiver": [
+          "android.intent.action.BOOT_COMPLETED",
+          "android.intent.action.MY_PACKAGE_REPLACED",
+          "android.intent.action.USER_UNLOCKED"
+        ],
+        "androidx.profileinstaller.ProfileInstallReceiver": [
+          "androidx.profileinstaller.action.INSTALL_PROFILE",
+          "androidx.profileinstaller.action.SKIP_FILE",
+          "androidx.profileinstaller.action.SAVE_PROFILE",
+          "androidx.profileinstaller.action.BENCHMARK_OPERATION"
+        ]
+      }
+    },
+    {
+      "file": "净广.apk",
+      "label": "净广",
+      "pkg": "com.spark.net",
+      "versionName": "0.1.1",
+      "versionCode": "2",
+      "minSdk": "26",
+      "targetSdk": "36",
+      "size": 14672665,
+      "categories": [
+        "权限/提权",
+        "去广告"
+      ],
+      "mapsTo": [
+        "PermissionBridge（Root / 无线调试 / Dhizuku / Shizuku 提权通道）",
+        "NotifyFilterManager（通知过滤 / 去广告）"
+      ],
+      "feature": "提权、去广告/通知过滤",
+      "permCount": 10,
+      "activities": 3,
+      "services": 4,
+      "receivers": 4,
+      "providers": 2,
+      "dex": 14,
+      "libSo": 4,
+      "magisk": false,
+      "xposed": false,
+      "kotlin": true,
+      "embedded": [],
+      "permissions": [
+        "android.permission.INTERNET",
+        "android.permission.ACCESS_NETWORK_STATE",
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.FOREGROUND_SERVICE_SPECIAL_USE",
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.POST_PROMOTED_NOTIFICATIONS",
+        "android.permission.RECEIVE_BOOT_COMPLETED",
+        "android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS",
+        "com.spark.net.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION",
+        "moe.shizuku.manager.permission.API_V23"
+      ],
+      "activityList": [
+        "com.spark.net.MainActivity",
+        "com.spark.net.ui.TrafficDetailActivity",
+        "androidx.compose.ui.tooling.PreviewActivity"
+      ],
+      "serviceList": [
+        "com.spark.net.adblock.AdBlockVpnService",
+        "com.spark.net.click.ClickBlockService",
+        "com.spark.net.click.KeepAliveService",
+        "com.spark.net.adblock.SpeedMonitorService"
+      ],
+      "receiverList": [
+        "com.spark.net.adblock.AdBlockControlReceiver",
+        "com.spark.net.click.BootReceiver",
+        "com.spark.net.update.UpdateCheckScheduler$Receiver",
+        "androidx.profileinstaller.ProfileInstallReceiver"
+      ],
+      "providerList": [
+        "rikka.shizuku.ShizukuProvider",
+        "androidx.startup.InitializationProvider"
+      ],
+      "actions": {
+        "com.spark.net.MainActivity": [
+          "android.intent.action.MAIN"
+        ],
+        "com.spark.net.adblock.AdBlockVpnService": [
+          "android.net.VpnService"
+        ],
+        "com.spark.net.click.ClickBlockService": [
+          "android.accessibilityservice.AccessibilityService"
+        ],
+        "com.spark.net.click.BootReceiver": [
+          "android.intent.action.BOOT_COMPLETED",
+          "android.intent.action.QUICKBOOT_POWERON",
+          "android.intent.action.MY_PACKAGE_REPLACED"
+        ],
+        "com.spark.net.update.UpdateCheckScheduler$Receiver": [
+          "com.spark.net.action.CHECK_UPDATE"
+        ],
+        "androidx.profileinstaller.ProfileInstallReceiver": [
+          "androidx.profileinstaller.action.INSTALL_PROFILE",
+          "androidx.profileinstaller.action.SKIP_FILE",
+          "androidx.profileinstaller.action.SAVE_PROFILE",
+          "androidx.profileinstaller.action.BENCHMARK_OPERATION"
+        ]
+      }
+    },
+    {
+      "file": "净广.apk.1",
+      "label": "净广",
+      "pkg": "com.spark.net",
+      "versionName": "0.1.1",
+      "versionCode": "2",
+      "minSdk": "26",
+      "targetSdk": "37",
+      "size": 12809746,
+      "categories": [
+        "权限/提权",
+        "去广告"
+      ],
+      "mapsTo": [
+        "PermissionBridge（Root / 无线调试 / Dhizuku / Shizuku 提权通道）",
+        "NotifyFilterManager（通知过滤 / 去广告）"
+      ],
+      "feature": "提权、去广告/通知过滤",
+      "permCount": 10,
+      "activities": 3,
+      "services": 4,
+      "receivers": 4,
+      "providers": 2,
+      "dex": 14,
+      "libSo": 4,
+      "magisk": false,
+      "xposed": false,
+      "kotlin": true,
+      "embedded": [],
+      "permissions": [
+        "android.permission.INTERNET",
+        "android.permission.ACCESS_NETWORK_STATE",
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.FOREGROUND_SERVICE_SPECIAL_USE",
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.POST_PROMOTED_NOTIFICATIONS",
+        "android.permission.RECEIVE_BOOT_COMPLETED",
+        "android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS",
+        "com.spark.net.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION",
+        "moe.shizuku.manager.permission.API_V23"
+      ],
+      "activityList": [
+        "com.spark.net.MainActivity",
+        "com.spark.net.ui.TrafficDetailActivity",
+        "androidx.compose.ui.tooling.PreviewActivity"
+      ],
+      "serviceList": [
+        "com.spark.net.adblock.AdBlockVpnService",
+        "com.spark.net.click.ClickBlockService",
+        "com.spark.net.click.KeepAliveService",
+        "com.spark.net.adblock.SpeedMonitorService"
+      ],
+      "receiverList": [
+        "com.spark.net.adblock.AdBlockControlReceiver",
+        "com.spark.net.click.BootReceiver",
+        "com.spark.net.update.UpdateCheckScheduler$Receiver",
+        "androidx.profileinstaller.ProfileInstallReceiver"
+      ],
+      "providerList": [
+        "rikka.shizuku.ShizukuProvider",
+        "androidx.startup.InitializationProvider"
+      ],
+      "actions": {
+        "com.spark.net.MainActivity": [
+          "android.intent.action.MAIN"
+        ],
+        "com.spark.net.adblock.AdBlockVpnService": [
+          "android.net.VpnService"
+        ],
+        "com.spark.net.click.ClickBlockService": [
+          "android.accessibilityservice.AccessibilityService"
+        ],
+        "com.spark.net.click.BootReceiver": [
+          "android.intent.action.BOOT_COMPLETED",
+          "android.intent.action.QUICKBOOT_POWERON",
+          "android.intent.action.MY_PACKAGE_REPLACED"
+        ],
+        "com.spark.net.update.UpdateCheckScheduler$Receiver": [
+          "com.spark.net.action.CHECK_UPDATE"
+        ],
+        "androidx.profileinstaller.ProfileInstallReceiver": [
+          "androidx.profileinstaller.action.INSTALL_PROFILE",
+          "androidx.profileinstaller.action.SKIP_FILE",
+          "androidx.profileinstaller.action.SAVE_PROFILE",
+          "androidx.profileinstaller.action.BENCHMARK_OPERATION"
+        ]
+      }
+    },
+    {
+      "file": "原子岛媒体会话解锁.apk.1",
+      "label": "原子岛媒体会话解锁",
+      "pkg": "com.islandfix.module",
+      "versionName": "1.0",
+      "versionCode": "1",
+      "minSdk": "26",
+      "targetSdk": "34",
+      "size": 29243,
+      "categories": [
+        "灵动岛/悬浮",
+        "媒体会话"
+      ],
+      "mapsTo": [
+        "IslandPush（灵动岛 / 悬浮窗 / 实时活动）",
+        "NotificationListenerHelper + IslandPush（媒体会话上岛）"
+      ],
+      "feature": "灵动岛/悬浮窗、媒体会话解锁上岛、Xposed 模块",
+      "permCount": 0,
+      "activities": 0,
+      "services": 0,
+      "receivers": 0,
+      "providers": 0,
+      "dex": 1,
+      "libSo": 0,
+      "magisk": false,
+      "xposed": true,
+      "kotlin": false,
+      "embedded": [],
+      "permissions": [],
+      "activityList": [],
+      "serviceList": [],
+      "receiverList": [],
+      "providerList": [],
+      "actions": {}
+    },
+    {
+      "file": "壁纸蓝盒1.3.apk",
+      "label": "壁纸蓝盒1.3",
+      "pkg": "com.bizhilanhe.cjd",
+      "versionName": "1.3",
+      "versionCode": "5",
+      "minSdk": "24",
+      "targetSdk": "35",
+      "size": 2063182,
+      "categories": [
+        "壁纸",
+        "蓝厂/OEM工具"
+      ],
+      "mapsTo": [
+        "WallpaperManagerMoyun（壁纸管理）",
+        "OEM 蓝厂工具集（蓝盒 / 小护士）"
+      ],
+      "feature": "壁纸管理",
+      "permCount": 3,
+      "activities": 1,
+      "services": 1,
+      "receivers": 1,
+      "providers": 1,
+      "dex": 1,
+      "libSo": 4,
+      "magisk": false,
+      "xposed": false,
+      "kotlin": true,
+      "embedded": [],
+      "permissions": [
+        "android.permission.INTERNET",
+        "android.permission.ACCESS_NETWORK_STATE",
+        "com.bizhilanhe.cjd.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+      ],
+      "activityList": [
+        "com.bizhilanhe.cjd.MainActivity"
+      ],
+      "serviceList": [
+        "com.bizhilanhe.cjd.wallpaper.UnifiedWallpaperService"
+      ],
+      "receiverList": [
+        "androidx.profileinstaller.ProfileInstallReceiver"
+      ],
+      "providerList": [
+        "androidx.startup.InitializationProvider"
+      ],
+      "actions": {
+        "com.bizhilanhe.cjd.MainActivity": [
+          "android.intent.action.MAIN"
+        ],
+        "com.bizhilanhe.cjd.wallpaper.UnifiedWallpaperService": [
+          "android.service.wallpaper.WallpaperService"
+        ],
+        "androidx.profileinstaller.ProfileInstallReceiver": [
+          "androidx.profileinstaller.action.INSTALL_PROFILE",
+          "androidx.profileinstaller.action.SKIP_FILE",
+          "androidx.profileinstaller.action.SAVE_PROFILE",
+          "androidx.profileinstaller.action.BENCHMARK_OPERATION"
+        ]
+      }
+    },
+    {
+      "file": "小米超级岛0.4.1（By彬哥）.apk",
+      "label": "小米超级岛0.4.1（By彬哥）",
+      "pkg": "com.binge.misuperisland",
+      "versionName": "0.4.1",
+      "versionCode": "260719",
+      "minSdk": "32",
+      "targetSdk": "35",
+      "size": 4616529,
+      "categories": [
+        "权限/提权",
+        "灵动岛/悬浮",
+        "小米"
+      ],
+      "mapsTo": [
+        "PermissionBridge（Root / 无线调试 / Dhizuku / Shizuku 提权通道）",
+        "IslandPush（灵动岛 / 悬浮窗 / 实时活动）",
+        "小米 OEM 工具集"
+      ],
+      "feature": "提权、灵动岛/悬浮窗",
+      "permCount": 7,
+      "activities": 3,
+      "services": 4,
+      "receivers": 2,
+      "providers": 2,
+      "dex": 1,
+      "libSo": 4,
+      "magisk": false,
+      "xposed": false,
+      "kotlin": true,
+      "embedded": [],
+      "permissions": [
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.POST_PROMOTED_NOTIFICATIONS",
+        "moe.shizuku.manager.permission.API_V23",
+        "android.permission.READ_MEDIA_IMAGES",
+        "android.permission.QUERY_ALL_PACKAGES",
+        "android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS",
+        "com.binge.misuperisland.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+      ],
+      "activityList": [
+        "com.binge.misuperisland.SplashActivity",
+        "com.binge.misuperisland.OobeActivity",
+        "com.binge.misuperisland.MainActivity"
+      ],
+      "serviceList": [
+        "com.binge.misuperisland.XiaomiOpsService",
+        "com.binge.misuperisland.MiIslandNotificationListenerService",
+        "com.binge.misuperisland.KeepAliveAccessibilityService",
+        "com.binge.misuperisland.PersistentIslandService"
+      ],
+      "receiverList": [
+        "com.binge.misuperisland.DismissReceiver",
+        "androidx.profileinstaller.ProfileInstallReceiver"
+      ],
+      "providerList": [
+        "rikka.shizuku.ShizukuProvider",
+        "androidx.startup.InitializationProvider"
+      ],
+      "actions": {
+        "com.binge.misuperisland.XiaomiOpsService": [
+          "com.binge.misuperisland.IXiaomiOpsService"
+        ],
+        "com.binge.misuperisland.MiIslandNotificationListenerService": [
+          "android.service.notification.NotificationListenerService"
+        ],
+        "com.binge.misuperisland.KeepAliveAccessibilityService": [
+          "android.accessibilityservice.AccessibilityService"
+        ],
+        "com.binge.misuperisland.SplashActivity": [
+          "android.intent.action.MAIN"
+        ],
+        "androidx.profileinstaller.ProfileInstallReceiver": [
+          "androidx.profileinstaller.action.INSTALL_PROFILE",
+          "androidx.profileinstaller.action.SKIP_FILE",
+          "androidx.profileinstaller.action.SAVE_PROFILE",
+          "androidx.profileinstaller.action.BENCHMARK_OPERATION"
+        ]
+      }
+    },
+    {
+      "file": "控制台_1.1.2.1.apk",
+      "label": "控制台_1.1.2.1",
+      "pkg": "com.vivo.vivoconsole",
+      "versionName": "1.1.2.1",
+      "versionCode": "1121",
+      "minSdk": "29",
+      "targetSdk": "33",
+      "size": 5802188,
+      "categories": [
+        "控制台"
+      ],
+      "mapsTo": [
+        "OEM 控制台能力（设备调试）"
+      ],
+      "feature": "（功能面见组件/权限明细）",
+      "permCount": 19,
+      "activities": 2,
+      "services": 1,
+      "receivers": 0,
+      "providers": 0,
+      "dex": 1,
+      "libSo": 0,
+      "magisk": false,
+      "xposed": false,
+      "kotlin": false,
+      "embedded": [],
+      "permissions": [
+        "android.permission.CHANGE_WIFI_STATE",
+        "android.permission.ACCESS_WIFI_STATE",
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.INTERNET",
+        "android.permission.ACCESS_NETWORK_STATE",
+        "android.permission.READ_PHONE_STATE",
+        "com.vivo.systemui.notification.permission.dialog.access.permission",
+        "android.permission.SET_ACTIVITY_WATCHER",
+        "android.permission.READ_PRIVILEGED_PHONE_STATE",
+        "android.permission.VIBRATE",
+        "android.permission.WRITE_SETTINGS",
+        "com.vivo.permission.WRITE_V_SYSTEM_SETTINGS",
+        "android.permission.WRITE_SECURE_SETTINGS",
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.INTERNAL_SYSTEM_WINDOW",
+        "com.iqoo.powersaving.permission.MODE_CHANGE",
+        "com.vivo.settings.permission.START_SETTINGS_ACTIVITY",
+        "com.bbk.launcher2.permission.ENTER_VIRTUAL_SYSTEM",
+        "android.permission.ACCESS_SURFACE_FLINGER"
+      ],
+      "activityList": [
+        "com.vivo.vivoconsole.MainActivity",
+        "com.vivo.vivoconsole.AboutActivity"
+      ],
+      "serviceList": [
+        "com.vivo.vivoconsole.ConsoleService"
+      ],
+      "receiverList": [],
+      "providerList": [],
+      "actions": {
+        "com.vivo.vivoconsole.MainActivity": [
+          "android.intent.action.MAIN"
+        ]
+      }
+    },
+    {
+      "file": "查看手机用户Accounts_v1.5.apk",
+      "label": "查看手机用户Accounts_v1.5",
+      "pkg": "com.rosan.accounts",
+      "versionName": "1.5",
+      "versionCode": "6",
+      "minSdk": "21",
+      "targetSdk": "33",
+      "size": 1634895,
+      "categories": [
+        "权限/提权",
+        "账户/用户"
+      ],
+      "mapsTo": [
+        "PermissionBridge（Root / 无线调试 / Dhizuku / Shizuku 提权通道）",
+        "系统账户 / 多用户管理"
+      ],
+      "feature": "提权、账户/多用户管理",
+      "permCount": 4,
+      "activities": 1,
+      "services": 0,
+      "receivers": 1,
+      "providers": 2,
+      "dex": 1,
+      "libSo": 0,
+      "magisk": false,
+      "xposed": false,
+      "kotlin": true,
+      "embedded": [],
+      "permissions": [
+        "android.permission.GET_ACCOUNTS",
+        "android.permission.QUERY_ALL_PACKAGES",
+        "com.rosan.accounts.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION",
+        "moe.shizuku.manager.permission.API_V23"
+      ],
+      "activityList": [
+        "com.rosan.accounts.ui.activity.MainActivity"
+      ],
+      "serviceList": [],
+      "receiverList": [
+        "androidx.profileinstaller.ProfileInstallReceiver"
+      ],
+      "providerList": [
+        "rikka.shizuku.ShizukuProvider",
+        "androidx.startup.InitializationProvider"
+      ],
+      "actions": {
+        "com.rosan.accounts.ui.activity.MainActivity": [
+          "android.intent.action.MAIN"
+        ],
+        "androidx.profileinstaller.ProfileInstallReceiver": [
+          "androidx.profileinstaller.action.INSTALL_PROFILE",
+          "androidx.profileinstaller.action.SKIP_FILE",
+          "androidx.profileinstaller.action.SAVE_PROFILE",
+          "androidx.profileinstaller.action.BENCHMARK_OPERATION"
+        ]
+      }
+    },
+    {
+      "file": "欢太工具箱.apk",
+      "label": "欢太工具箱",
+      "pkg": "com.xianbei.app",
+      "versionName": "16.9",
+      "versionCode": "26",
+      "minSdk": "24",
+      "targetSdk": "36",
+      "size": 5995920,
+      "categories": [
+        "权限/提权",
+        "工具箱",
+        "OPPO/欢太"
+      ],
+      "mapsTo": [
+        "PermissionBridge（Root / 无线调试 / Dhizuku / Shizuku 提权通道）",
+        "核心工具集（已内置对应能力）",
+        "欢太 / OPPO OEM 工具集"
+      ],
+      "feature": "提权",
+      "permCount": 28,
+      "activities": 7,
+      "services": 14,
+      "receivers": 10,
+      "providers": 2,
+      "dex": 1,
+      "libSo": 2,
+      "magisk": false,
+      "xposed": false,
+      "kotlin": true,
+      "embedded": [],
+      "permissions": [
+        "android.permission.INTERNET",
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.POST_PROMOTED_NOTIFICATIONS",
+        "android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE",
+        "android.permission.FOREGROUND_SERVICE_SPECIAL_USE",
+        "android.permission.CHANGE_NETWORK_STATE",
+        "android.permission.ACCESS_NETWORK_STATE",
+        "android.permission.CHANGE_WIFI_STATE",
+        "android.permission.CHANGE_WIFI_MULTICAST_STATE",
+        "android.permission.SET_WALLPAPER",
+        "android.permission.SET_WALLPAPER_HINTS",
+        "android.permission.BIND_WALLPAPER",
+        "android.permission.QUERY_ALL_PACKAGES",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.READ_MEDIA_IMAGES",
+        "android.permission.READ_MEDIA_VIDEO",
+        "android.permission.MANAGE_EXTERNAL_STORAGE",
+        "android.permission.WAKE_LOCK",
+        "android.permission.RECEIVE_BOOT_COMPLETED",
+        "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
+        "android.permission.BIND_NOTIFICATION_LISTENER_SERVICE",
+        "android.permission.CALL_PHONE",
+        "android.permission.CALL_PRIVILEGED",
+        "com.xianbei.app.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION",
+        "moe.shizuku.manager.permission.API_V23"
+      ],
+      "activityList": [
+        "com.xianbei.app.MainActivity",
+        "com.xianbei.app.wallpaper.WallpaperPickerActivity",
+        "com.xianbei.app.wallpaper.WallpaperSelectorActivity",
+        "com.xianbei.app.WallpaperChooser",
+        "com.xianbei.app.wallpaper.VideoWallpaperActivity",
+        "com.xianbei.app.wallpaper.DirectVideoPickerActivity",
+        "com.xianbei.app.wallpaper.VideoShareReceiverActivity"
+      ],
+      "serviceList": [
+        "com.xianbei.app.notification.NotificationHiderService",
+        "com.xianbei.app.FloatingWindowService",
+        "com.xianbei.app.live.LiveTextNotificationService",
+        "com.xianbei.app.adb.WirelessPairingService",
+        "com.xianbei.app.wallpaper.VideoWallpaperService",
+        "com.xianbei.app.wallpaper.VideoWallpaperService2",
+        "com.xianbei.app.wallpaper.VideoWallpaperService3",
+        "com.xianbei.app.service.ReadingModeTileService",
+        "com.xianbei.app.service.UltraDarkModeTileService",
+        "com.xianbei.app.service.KeepScreenOnTileService",
+        "androidx.work.impl.background.systemalarm.SystemAlarmService",
+        "androidx.work.impl.background.systemjob.SystemJobService",
+        "androidx.work.impl.foreground.SystemForegroundService",
+        "androidx.room.MultiInstanceInvalidationService"
+      ],
+      "receiverList": [
+        "com.xianbei.app.receiver.BootReceiver",
+        "androidx.work.impl.utils.ForceStopRunnable$BroadcastReceiver",
+        "androidx.work.impl.background.systemalarm.ConstraintProxy$BatteryChargingProxy",
+        "androidx.work.impl.background.systemalarm.ConstraintProxy$BatteryNotLowProxy",
+        "androidx.work.impl.background.systemalarm.ConstraintProxy$StorageNotLowProxy",
+        "androidx.work.impl.background.systemalarm.ConstraintProxy$NetworkStateProxy",
+        "androidx.work.impl.background.systemalarm.RescheduleReceiver",
+        "androidx.work.impl.background.systemalarm.ConstraintProxyUpdateReceiver",
+        "androidx.work.impl.diagnostics.DiagnosticsReceiver",
+        "androidx.profileinstaller.ProfileInstallReceiver"
+      ],
+      "providerList": [
+        "rikka.shizuku.ShizukuProvider",
+        "androidx.startup.InitializationProvider"
+      ],
+      "actions": {
+        "com.xianbei.app.MainActivity": [
+          "android.intent.action.MAIN"
+        ],
+        "com.xianbei.app.WallpaperChooser": [
+          "android.intent.action.SET_WALLPAPER",
+          "android.service.wallpaper.CROP_AND_SET_WALLPAPER",
+          "android.service.wallpaper.CROP_AND_SET_WALLPAPER"
+        ],
+        "com.xianbei.app.wallpaper.VideoWallpaperActivity": [
+          "android.intent.action.OPEN_DOCUMENT"
+        ],
+        "com.xianbei.app.notification.NotificationHiderService": [
+          "android.service.notification.NotificationListenerService"
+        ],
+        "com.xianbei.app.wallpaper.VideoWallpaperService": [
+          "android.service.wallpaper.WallpaperService"
+        ],
+        "com.xianbei.app.wallpaper.VideoWallpaperService2": [
+          "android.service.wallpaper.WallpaperService"
+        ],
+        "com.xianbei.app.wallpaper.VideoWallpaperService3": [
+          "android.service.wallpaper.WallpaperService"
+        ],
+        "com.xianbei.app.wallpaper.VideoShareReceiverActivity": [
+          "android.intent.action.SEND",
+          "android.intent.action.SEND"
+        ],
+        "com.xianbei.app.service.ReadingModeTileService": [
+          "android.service.quicksettings.action.QS_TILE"
+        ],
+        "com.xianbei.app.service.UltraDarkModeTileService": [
+          "android.service.quicksettings.action.QS_TILE"
+        ],
+        "com.xianbei.app.service.KeepScreenOnTileService": [
+          "android.service.quicksettings.action.QS_TILE"
+        ],
+        "com.xianbei.app.receiver.BootReceiver": [
+          "android.intent.action.BOOT_COMPLETED",
+          "android.intent.action.QUICKBOOT_POWERON"
+        ],
+        "androidx.work.impl.background.systemalarm.ConstraintProxy$BatteryChargingProxy": [
+          "android.intent.action.ACTION_POWER_CONNECTED",
+          "android.intent.action.ACTION_POWER_DISCONNECTED"
+        ],
+        "androidx.work.impl.background.systemalarm.ConstraintProxy$BatteryNotLowProxy": [
+          "android.intent.action.BATTERY_OKAY",
+          "android.intent.action.BATTERY_LOW"
+        ],
+        "androidx.work.impl.background.systemalarm.ConstraintProxy$StorageNotLowProxy": [
+          "android.intent.action.DEVICE_STORAGE_LOW",
+          "android.intent.action.DEVICE_STORAGE_OK"
+        ],
+        "androidx.work.impl.background.systemalarm.ConstraintProxy$NetworkStateProxy": [
+          "android.net.conn.CONNECTIVITY_CHANGE"
+        ],
+        "androidx.work.impl.background.systemalarm.RescheduleReceiver": [
+          "android.intent.action.BOOT_COMPLETED",
+          "android.intent.action.TIME_SET",
+          "android.intent.action.TIMEZONE_CHANGED"
+        ],
+        "androidx.work.impl.background.systemalarm.ConstraintProxyUpdateReceiver": [
+          "androidx.work.impl.background.systemalarm.UpdateProxies"
+        ],
+        "androidx.work.impl.diagnostics.DiagnosticsReceiver": [
+          "androidx.work.diagnostics.REQUEST_DIAGNOSTICS"
+        ],
+        "androidx.profileinstaller.ProfileInstallReceiver": [
+          "androidx.profileinstaller.action.INSTALL_PROFILE",
+          "androidx.profileinstaller.action.SKIP_FILE",
+          "androidx.profileinstaller.action.SAVE_PROFILE",
+          "androidx.profileinstaller.action.BENCHMARK_OPERATION"
+        ]
+      }
+    },
+    {
+      "file": "欢太工具箱16.9（测试）.apk",
+      "label": "欢太工具箱16.9（测试）",
+      "pkg": "com.xianbei.app",
+      "versionName": "16.9",
+      "versionCode": "26",
+      "minSdk": "24",
+      "targetSdk": "36",
+      "size": 5995920,
+      "categories": [
+        "权限/提权",
+        "工具箱",
+        "OPPO/欢太"
+      ],
+      "mapsTo": [
+        "PermissionBridge（Root / 无线调试 / Dhizuku / Shizuku 提权通道）",
+        "核心工具集（已内置对应能力）",
+        "欢太 / OPPO OEM 工具集"
+      ],
+      "feature": "提权",
+      "permCount": 28,
+      "activities": 7,
+      "services": 14,
+      "receivers": 10,
+      "providers": 2,
+      "dex": 1,
+      "libSo": 2,
+      "magisk": false,
+      "xposed": false,
+      "kotlin": true,
+      "embedded": [],
+      "permissions": [
+        "android.permission.INTERNET",
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.POST_PROMOTED_NOTIFICATIONS",
+        "android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE",
+        "android.permission.FOREGROUND_SERVICE_SPECIAL_USE",
+        "android.permission.CHANGE_NETWORK_STATE",
+        "android.permission.ACCESS_NETWORK_STATE",
+        "android.permission.CHANGE_WIFI_STATE",
+        "android.permission.CHANGE_WIFI_MULTICAST_STATE",
+        "android.permission.SET_WALLPAPER",
+        "android.permission.SET_WALLPAPER_HINTS",
+        "android.permission.BIND_WALLPAPER",
+        "android.permission.QUERY_ALL_PACKAGES",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.READ_MEDIA_IMAGES",
+        "android.permission.READ_MEDIA_VIDEO",
+        "android.permission.MANAGE_EXTERNAL_STORAGE",
+        "android.permission.WAKE_LOCK",
+        "android.permission.RECEIVE_BOOT_COMPLETED",
+        "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
+        "android.permission.BIND_NOTIFICATION_LISTENER_SERVICE",
+        "android.permission.CALL_PHONE",
+        "android.permission.CALL_PRIVILEGED",
+        "com.xianbei.app.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION",
+        "moe.shizuku.manager.permission.API_V23"
+      ],
+      "activityList": [
+        "com.xianbei.app.MainActivity",
+        "com.xianbei.app.wallpaper.WallpaperPickerActivity",
+        "com.xianbei.app.wallpaper.WallpaperSelectorActivity",
+        "com.xianbei.app.WallpaperChooser",
+        "com.xianbei.app.wallpaper.VideoWallpaperActivity",
+        "com.xianbei.app.wallpaper.DirectVideoPickerActivity",
+        "com.xianbei.app.wallpaper.VideoShareReceiverActivity"
+      ],
+      "serviceList": [
+        "com.xianbei.app.notification.NotificationHiderService",
+        "com.xianbei.app.FloatingWindowService",
+        "com.xianbei.app.live.LiveTextNotificationService",
+        "com.xianbei.app.adb.WirelessPairingService",
+        "com.xianbei.app.wallpaper.VideoWallpaperService",
+        "com.xianbei.app.wallpaper.VideoWallpaperService2",
+        "com.xianbei.app.wallpaper.VideoWallpaperService3",
+        "com.xianbei.app.service.ReadingModeTileService",
+        "com.xianbei.app.service.UltraDarkModeTileService",
+        "com.xianbei.app.service.KeepScreenOnTileService",
+        "androidx.work.impl.background.systemalarm.SystemAlarmService",
+        "androidx.work.impl.background.systemjob.SystemJobService",
+        "androidx.work.impl.foreground.SystemForegroundService",
+        "androidx.room.MultiInstanceInvalidationService"
+      ],
+      "receiverList": [
+        "com.xianbei.app.receiver.BootReceiver",
+        "androidx.work.impl.utils.ForceStopRunnable$BroadcastReceiver",
+        "androidx.work.impl.background.systemalarm.ConstraintProxy$BatteryChargingProxy",
+        "androidx.work.impl.background.systemalarm.ConstraintProxy$BatteryNotLowProxy",
+        "androidx.work.impl.background.systemalarm.ConstraintProxy$StorageNotLowProxy",
+        "androidx.work.impl.background.systemalarm.ConstraintProxy$NetworkStateProxy",
+        "androidx.work.impl.background.systemalarm.RescheduleReceiver",
+        "androidx.work.impl.background.systemalarm.ConstraintProxyUpdateReceiver",
+        "androidx.work.impl.diagnostics.DiagnosticsReceiver",
+        "androidx.profileinstaller.ProfileInstallReceiver"
+      ],
+      "providerList": [
+        "rikka.shizuku.ShizukuProvider",
+        "androidx.startup.InitializationProvider"
+      ],
+      "actions": {
+        "com.xianbei.app.MainActivity": [
+          "android.intent.action.MAIN"
+        ],
+        "com.xianbei.app.WallpaperChooser": [
+          "android.intent.action.SET_WALLPAPER",
+          "android.service.wallpaper.CROP_AND_SET_WALLPAPER",
+          "android.service.wallpaper.CROP_AND_SET_WALLPAPER"
+        ],
+        "com.xianbei.app.wallpaper.VideoWallpaperActivity": [
+          "android.intent.action.OPEN_DOCUMENT"
+        ],
+        "com.xianbei.app.notification.NotificationHiderService": [
+          "android.service.notification.NotificationListenerService"
+        ],
+        "com.xianbei.app.wallpaper.VideoWallpaperService": [
+          "android.service.wallpaper.WallpaperService"
+        ],
+        "com.xianbei.app.wallpaper.VideoWallpaperService2": [
+          "android.service.wallpaper.WallpaperService"
+        ],
+        "com.xianbei.app.wallpaper.VideoWallpaperService3": [
+          "android.service.wallpaper.WallpaperService"
+        ],
+        "com.xianbei.app.wallpaper.VideoShareReceiverActivity": [
+          "android.intent.action.SEND",
+          "android.intent.action.SEND"
+        ],
+        "com.xianbei.app.service.ReadingModeTileService": [
+          "android.service.quicksettings.action.QS_TILE"
+        ],
+        "com.xianbei.app.service.UltraDarkModeTileService": [
+          "android.service.quicksettings.action.QS_TILE"
+        ],
+        "com.xianbei.app.service.KeepScreenOnTileService": [
+          "android.service.quicksettings.action.QS_TILE"
+        ],
+        "com.xianbei.app.receiver.BootReceiver": [
+          "android.intent.action.BOOT_COMPLETED",
+          "android.intent.action.QUICKBOOT_POWERON"
+        ],
+        "androidx.work.impl.background.systemalarm.ConstraintProxy$BatteryChargingProxy": [
+          "android.intent.action.ACTION_POWER_CONNECTED",
+          "android.intent.action.ACTION_POWER_DISCONNECTED"
+        ],
+        "androidx.work.impl.background.systemalarm.ConstraintProxy$BatteryNotLowProxy": [
+          "android.intent.action.BATTERY_OKAY",
+          "android.intent.action.BATTERY_LOW"
+        ],
+        "androidx.work.impl.background.systemalarm.ConstraintProxy$StorageNotLowProxy": [
+          "android.intent.action.DEVICE_STORAGE_LOW",
+          "android.intent.action.DEVICE_STORAGE_OK"
+        ],
+        "androidx.work.impl.background.systemalarm.ConstraintProxy$NetworkStateProxy": [
+          "android.net.conn.CONNECTIVITY_CHANGE"
+        ],
+        "androidx.work.impl.background.systemalarm.RescheduleReceiver": [
+          "android.intent.action.BOOT_COMPLETED",
+          "android.intent.action.TIME_SET",
+          "android.intent.action.TIMEZONE_CHANGED"
+        ],
+        "androidx.work.impl.background.systemalarm.ConstraintProxyUpdateReceiver": [
+          "androidx.work.impl.background.systemalarm.UpdateProxies"
+        ],
+        "androidx.work.impl.diagnostics.DiagnosticsReceiver": [
+          "androidx.work.diagnostics.REQUEST_DIAGNOSTICS"
+        ],
+        "androidx.profileinstaller.ProfileInstallReceiver": [
+          "androidx.profileinstaller.action.INSTALL_PROFILE",
+          "androidx.profileinstaller.action.SKIP_FILE",
+          "androidx.profileinstaller.action.SAVE_PROFILE",
+          "androidx.profileinstaller.action.BENCHMARK_OPERATION"
+        ]
+      }
+    },
+    {
+      "file": "欢太工具箱17.1.apk",
+      "label": "欢太工具箱17.1",
+      "pkg": "com.xianbei.app",
+      "versionName": "17.1",
+      "versionCode": "31",
+      "minSdk": "33",
+      "targetSdk": "34",
+      "size": 7740025,
+      "categories": [
+        "权限/提权",
+        "工具箱",
+        "OPPO/欢太"
+      ],
+      "mapsTo": [
+        "PermissionBridge（Root / 无线调试 / Dhizuku / Shizuku 提权通道）",
+        "核心工具集（已内置对应能力）",
+        "欢太 / OPPO OEM 工具集"
+      ],
+      "feature": "提权",
+      "permCount": 29,
+      "activities": 7,
+      "services": 14,
+      "receivers": 10,
+      "providers": 2,
+      "dex": 1,
+      "libSo": 3,
+      "magisk": false,
+      "xposed": false,
+      "kotlin": true,
+      "embedded": [],
+      "permissions": [
+        "android.permission.INTERNET",
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.POST_PROMOTED_NOTIFICATIONS",
+        "android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE",
+        "android.permission.FOREGROUND_SERVICE_SPECIAL_USE",
+        "android.permission.CHANGE_NETWORK_STATE",
+        "android.permission.ACCESS_NETWORK_STATE",
+        "android.permission.CHANGE_WIFI_STATE",
+        "android.permission.CHANGE_WIFI_MULTICAST_STATE",
+        "android.permission.WRITE_SECURE_SETTINGS",
+        "android.permission.SET_WALLPAPER",
+        "android.permission.SET_WALLPAPER_HINTS",
+        "android.permission.BIND_WALLPAPER",
+        "android.permission.QUERY_ALL_PACKAGES",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.READ_MEDIA_IMAGES",
+        "android.permission.READ_MEDIA_VIDEO",
+        "android.permission.MANAGE_EXTERNAL_STORAGE",
+        "android.permission.WAKE_LOCK",
+        "android.permission.RECEIVE_BOOT_COMPLETED",
+        "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
+        "android.permission.BIND_NOTIFICATION_LISTENER_SERVICE",
+        "android.permission.CALL_PHONE",
+        "android.permission.CALL_PRIVILEGED",
+        "com.xianbei.app.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION",
+        "moe.shizuku.manager.permission.API_V23"
+      ],
+      "activityList": [
+        "com.xianbei.app.MainActivity",
+        "com.xianbei.app.wallpaper.WallpaperPickerActivity",
+        "com.xianbei.app.wallpaper.WallpaperSelectorActivity",
+        "com.xianbei.app.WallpaperChooser",
+        "com.xianbei.app.wallpaper.VideoWallpaperActivity",
+        "com.xianbei.app.wallpaper.DirectVideoPickerActivity",
+        "com.xianbei.app.wallpaper.VideoShareReceiverActivity"
+      ],
+      "serviceList": [
+        "com.xianbei.app.notification.NotificationHiderService",
+        "com.xianbei.app.FloatingWindowService",
+        "com.xianbei.app.live.LiveTextNotificationService",
+        "com.xianbei.app.adb.WirelessPairingService",
+        "com.xianbei.app.wallpaper.VideoWallpaperService",
+        "com.xianbei.app.wallpaper.VideoWallpaperService2",
+        "com.xianbei.app.wallpaper.VideoWallpaperService3",
+        "com.xianbei.app.service.ReadingModeTileService",
+        "com.xianbei.app.service.UltraDarkModeTileService",
+        "com.xianbei.app.service.KeepScreenOnTileService",
+        "androidx.work.impl.background.systemalarm.SystemAlarmService",
+        "androidx.work.impl.background.systemjob.SystemJobService",
+        "androidx.work.impl.foreground.SystemForegroundService",
+        "androidx.room.MultiInstanceInvalidationService"
+      ],
+      "receiverList": [
+        "com.xianbei.app.receiver.BootReceiver",
+        "androidx.work.impl.utils.ForceStopRunnable$BroadcastReceiver",
+        "androidx.work.impl.background.systemalarm.ConstraintProxy$BatteryChargingProxy",
+        "androidx.work.impl.background.systemalarm.ConstraintProxy$BatteryNotLowProxy",
+        "androidx.work.impl.background.systemalarm.ConstraintProxy$StorageNotLowProxy",
+        "androidx.work.impl.background.systemalarm.ConstraintProxy$NetworkStateProxy",
+        "androidx.work.impl.background.systemalarm.RescheduleReceiver",
+        "androidx.work.impl.background.systemalarm.ConstraintProxyUpdateReceiver",
+        "androidx.work.impl.diagnostics.DiagnosticsReceiver",
+        "androidx.profileinstaller.ProfileInstallReceiver"
+      ],
+      "providerList": [
+        "rikka.shizuku.ShizukuProvider",
+        "androidx.startup.InitializationProvider"
+      ],
+      "actions": {
+        "com.xianbei.app.MainActivity": [
+          "android.intent.action.MAIN"
+        ],
+        "com.xianbei.app.WallpaperChooser": [
+          "android.intent.action.SET_WALLPAPER",
+          "android.service.wallpaper.CROP_AND_SET_WALLPAPER",
+          "android.service.wallpaper.CROP_AND_SET_WALLPAPER"
+        ],
+        "com.xianbei.app.wallpaper.VideoWallpaperActivity": [
+          "android.intent.action.OPEN_DOCUMENT"
+        ],
+        "com.xianbei.app.notification.NotificationHiderService": [
+          "android.service.notification.NotificationListenerService"
+        ],
+        "com.xianbei.app.wallpaper.VideoWallpaperService": [
+          "android.service.wallpaper.WallpaperService"
+        ],
+        "com.xianbei.app.wallpaper.VideoWallpaperService2": [
+          "android.service.wallpaper.WallpaperService"
+        ],
+        "com.xianbei.app.wallpaper.VideoWallpaperService3": [
+          "android.service.wallpaper.WallpaperService"
+        ],
+        "com.xianbei.app.wallpaper.VideoShareReceiverActivity": [
+          "android.intent.action.SEND",
+          "android.intent.action.SEND"
+        ],
+        "com.xianbei.app.service.ReadingModeTileService": [
+          "android.service.quicksettings.action.QS_TILE"
+        ],
+        "com.xianbei.app.service.UltraDarkModeTileService": [
+          "android.service.quicksettings.action.QS_TILE"
+        ],
+        "com.xianbei.app.service.KeepScreenOnTileService": [
+          "android.service.quicksettings.action.QS_TILE"
+        ],
+        "com.xianbei.app.receiver.BootReceiver": [
+          "android.intent.action.BOOT_COMPLETED",
+          "android.intent.action.QUICKBOOT_POWERON",
+          "android.intent.action.MY_PACKAGE_REPLACED"
+        ],
+        "androidx.work.impl.background.systemalarm.ConstraintProxy$BatteryChargingProxy": [
+          "android.intent.action.ACTION_POWER_CONNECTED",
+          "android.intent.action.ACTION_POWER_DISCONNECTED"
+        ],
+        "androidx.work.impl.background.systemalarm.ConstraintProxy$BatteryNotLowProxy": [
+          "android.intent.action.BATTERY_OKAY",
+          "android.intent.action.BATTERY_LOW"
+        ],
+        "androidx.work.impl.background.systemalarm.ConstraintProxy$StorageNotLowProxy": [
+          "android.intent.action.DEVICE_STORAGE_LOW",
+          "android.intent.action.DEVICE_STORAGE_OK"
+        ],
+        "androidx.work.impl.background.systemalarm.ConstraintProxy$NetworkStateProxy": [
+          "android.net.conn.CONNECTIVITY_CHANGE"
+        ],
+        "androidx.work.impl.background.systemalarm.RescheduleReceiver": [
+          "android.intent.action.BOOT_COMPLETED",
+          "android.intent.action.TIME_SET",
+          "android.intent.action.TIMEZONE_CHANGED"
+        ],
+        "androidx.work.impl.background.systemalarm.ConstraintProxyUpdateReceiver": [
+          "androidx.work.impl.background.systemalarm.UpdateProxies"
+        ],
+        "androidx.work.impl.diagnostics.DiagnosticsReceiver": [
+          "androidx.work.diagnostics.REQUEST_DIAGNOSTICS"
+        ],
+        "androidx.profileinstaller.ProfileInstallReceiver": [
+          "androidx.profileinstaller.action.INSTALL_PROFILE",
+          "androidx.profileinstaller.action.SKIP_FILE",
+          "androidx.profileinstaller.action.SAVE_PROFILE",
+          "androidx.profileinstaller.action.BENCHMARK_OPERATION"
+        ]
+      }
+    },
+    {
+      "file": "流体云事件接入-com.astraflow.fluidcloud-1.0.14.apk.1",
+      "label": "流体云事件接入-com.astraflow.fluidcloud-1.0.14",
+      "pkg": "com.astraflow.fluidcloud",
+      "versionName": "1.0.14",
+      "versionCode": "10014",
+      "minSdk": "35",
+      "targetSdk": "36",
+      "size": 2579587,
+      "categories": [
+        "流体云/事件"
+      ],
+      "mapsTo": [
+        "AutomationEngine（流体云事件接入 / 自动化）"
+      ],
+      "feature": "流体云事件接入",
+      "permCount": 3,
+      "activities": 1,
+      "services": 0,
+      "receivers": 2,
+      "providers": 3,
+      "dex": 1,
+      "libSo": 2,
+      "magisk": false,
+      "xposed": false,
+      "kotlin": true,
+      "embedded": [],
+      "permissions": [
+        "com.astraflow.fluidcloud.permission.INTERNAL",
+        "com.oplus.notificationmanager.FLUID_SEEDING_SETTINGS",
+        "com.astraflow.fluidcloud.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+      ],
+      "activityList": [
+        "com.astraflow.fluidcloud.app.SettingsActivity"
+      ],
+      "serviceList": [],
+      "receiverList": [
+        "com.astraflow.fluidcloud.app.StatusReceiver",
+        "androidx.profileinstaller.ProfileInstallReceiver"
+      ],
+      "providerList": [
+        "com.astraflow.fluidcloud.app.StateProvider",
+        "io.github.libxposed.service.XposedProvider",
+        "androidx.startup.InitializationProvider"
+      ],
+      "actions": {
+        "com.astraflow.fluidcloud.app.SettingsActivity": [
+          "android.intent.action.MAIN",
+          "com.astraisland.events.action.ADAPTER_SETTINGS"
+        ],
+        "com.astraflow.fluidcloud.app.StatusReceiver": [
+          "com.astraflow.fluidcloud.action.STATUS"
+        ],
+        "androidx.profileinstaller.ProfileInstallReceiver": [
+          "androidx.profileinstaller.action.INSTALL_PROFILE",
+          "androidx.profileinstaller.action.SKIP_FILE",
+          "androidx.profileinstaller.action.SAVE_PROFILE",
+          "androidx.profileinstaller.action.BENCHMARK_OPERATION"
+        ]
+      }
+    },
+    {
+      "file": "液态玻璃水印_V857.apk",
+      "label": "液态玻璃水印_V857",
+      "pkg": "com.monet.liquidglassphoto",
+      "versionName": "26.08.26",
+      "versionCode": "20260826",
+      "minSdk": "23",
+      "targetSdk": "37",
+      "size": 9498399,
+      "categories": [
+        "应用管理/安装",
+        "水印"
+      ],
+      "mapsTo": [
+        "InstallerHelper（安装 / 卸载 / 启动组件）",
+        "液态玻璃水印能力"
+      ],
+      "feature": "安装/卸载/启动、液态玻璃水印、内嵌资源(3)",
+      "permCount": 13,
+      "activities": 1,
+      "services": 0,
+      "receivers": 1,
+      "providers": 3,
+      "dex": 1,
+      "libSo": 8,
+      "magisk": false,
+      "xposed": false,
+      "kotlin": false,
+      "embedded": [
+        "assets/baiduprotect1.jar",
+        "assets/baiduprotect2.jar",
+        "assets/baiduprotect3.jar"
+      ],
+      "permissions": [
+        "android.permission.READ_MEDIA_IMAGES",
+        "android.permission.READ_MEDIA_VIDEO",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.ACCESS_MEDIA_LOCATION",
+        "android.permission.INTERNET",
+        "android.permission.REQUEST_INSTALL_PACKAGES",
+        "com.monet.liquidglassphoto.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION",
+        "android.permission.ACCESS_NETWORK_STATE",
+        "android.permission.WAKE_LOCK",
+        "android.permission.READ_PHONE_STATE",
+        "android.permission.ACCESS_WIFI_STATE",
+        "android.permission.GET_TASKS",
+        "android.permission.RECEIVE_BOOT_COMPLETED"
+      ],
+      "activityList": [
+        "com.monet.liquidglassphoto.MainActivity"
+      ],
+      "serviceList": [],
+      "receiverList": [
+        "androidx.profileinstaller.ProfileInstallReceiver"
+      ],
+      "providerList": [
+        "androidx.core.content.FileProvider",
+        "com.monet.apptracker.usage.MonetUsageProvider",
+        "androidx.startup.InitializationProvider"
+      ],
+      "actions": {
+        "com.monet.liquidglassphoto.MainActivity": [
+          "android.intent.action.MAIN",
+          "android.intent.action.SEND",
+          "android.intent.action.SEND_MULTIPLE"
+        ],
+        "androidx.profileinstaller.ProfileInstallReceiver": [
+          "androidx.profileinstaller.action.INSTALL_PROFILE",
+          "androidx.profileinstaller.action.SKIP_FILE",
+          "androidx.profileinstaller.action.SAVE_PROFILE",
+          "androidx.profileinstaller.action.BENCHMARK_OPERATION"
+        ]
+      }
+    },
+    {
+      "file": "游戏蓝盒1.1.4.apk",
+      "label": "游戏蓝盒1.1.4",
+      "pkg": "com.youxilanhe.cjd",
+      "versionName": "1.1.4",
+      "versionCode": "14",
+      "minSdk": "24",
+      "targetSdk": "35",
+      "size": 4034162,
+      "categories": [
+        "权限/提权",
+        "蓝厂/OEM工具"
+      ],
+      "mapsTo": [
+        "PermissionBridge（Root / 无线调试 / Dhizuku / Shizuku 提权通道）",
+        "OEM 蓝厂工具集（蓝盒 / 小护士）"
+      ],
+      "feature": "提权",
+      "permCount": 14,
+      "activities": 1,
+      "services": 10,
+      "receivers": 1,
+      "providers": 2,
+      "dex": 1,
+      "libSo": 1,
+      "magisk": false,
+      "xposed": false,
+      "kotlin": true,
+      "embedded": [],
+      "permissions": [
+        "android.permission.INTERNET",
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.ACCESS_NETWORK_STATE",
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.VIBRATE",
+        "android.permission.QUERY_ALL_PACKAGES",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.WAKE_LOCK",
+        "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
+        "android.permission.FOREGROUND_SERVICE_SPECIAL_USE",
+        "moe.shizuku.manager.permission.API_V23",
+        "com.youxilanhe.cjd.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+      ],
+      "activityList": [
+        "com.youxilanhe.cjd.MainActivity"
+      ],
+      "serviceList": [
+        "com.youxilanhe.cjd.crosshair.CrosshairOverlayService",
+        "com.youxilanhe.cjd.lineguide.LineGuideOverlayService",
+        "com.youxilanhe.cjd.circleguide.CircleGuideOverlayService",
+        "com.youxilanhe.cjd.skilltimer.FloatingTimerService",
+        "com.youxilanhe.cjd.fps.FpsDisplayService",
+        "com.youxilanhe.cjd.tiles.CrosshairAssistantTileService",
+        "com.youxilanhe.cjd.tiles.LineGuideTileService",
+        "com.youxilanhe.cjd.tiles.CircleGuideTileService",
+        "com.youxilanhe.cjd.tiles.SkillTimerTileService",
+        "com.youxilanhe.cjd.tiles.FpsDisplayTileService"
+      ],
+      "receiverList": [
+        "androidx.profileinstaller.ProfileInstallReceiver"
+      ],
+      "providerList": [
+        "rikka.shizuku.ShizukuProvider",
+        "androidx.startup.InitializationProvider"
+      ],
+      "actions": {
+        "com.youxilanhe.cjd.MainActivity": [
+          "android.intent.action.MAIN"
+        ],
+        "com.youxilanhe.cjd.tiles.CrosshairAssistantTileService": [
+          "android.service.quicksettings.action.QS_TILE"
+        ],
+        "com.youxilanhe.cjd.tiles.LineGuideTileService": [
+          "android.service.quicksettings.action.QS_TILE"
+        ],
+        "com.youxilanhe.cjd.tiles.CircleGuideTileService": [
+          "android.service.quicksettings.action.QS_TILE"
+        ],
+        "com.youxilanhe.cjd.tiles.SkillTimerTileService": [
+          "android.service.quicksettings.action.QS_TILE"
+        ],
+        "com.youxilanhe.cjd.tiles.FpsDisplayTileService": [
+          "android.service.quicksettings.action.QS_TILE"
+        ],
+        "androidx.profileinstaller.ProfileInstallReceiver": [
+          "androidx.profileinstaller.action.INSTALL_PROFILE",
+          "androidx.profileinstaller.action.SKIP_FILE",
+          "androidx.profileinstaller.action.SAVE_PROFILE",
+          "androidx.profileinstaller.action.BENCHMARK_OPERATION"
+        ]
+      }
+    },
+    {
+      "file": "灵动蓝盒1.6.1（测试）.apk",
+      "label": "灵动蓝盒1.6.1（测试）",
+      "pkg": "com.lingdonglanhe.cjd",
+      "versionName": "1.6.1",
+      "versionCode": "18",
+      "minSdk": "24",
+      "targetSdk": "36",
+      "size": 2315547,
+      "categories": [
+        "权限/提权",
+        "灵动岛/悬浮",
+        "蓝厂/OEM工具"
+      ],
+      "mapsTo": [
+        "PermissionBridge（Root / 无线调试 / Dhizuku / Shizuku 提权通道）",
+        "IslandPush（灵动岛 / 悬浮窗 / 实时活动）",
+        "OEM 蓝厂工具集（蓝盒 / 小护士）"
+      ],
+      "feature": "提权、灵动岛/悬浮窗",
+      "permCount": 16,
+      "activities": 2,
+      "services": 7,
+      "receivers": 4,
+      "providers": 2,
+      "dex": 1,
+      "libSo": 4,
+      "magisk": false,
+      "xposed": false,
+      "kotlin": true,
+      "embedded": [],
+      "permissions": [
+        "android.permission.INTERNET",
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE",
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.POST_PROMOTED_NOTIFICATIONS",
+        "android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS",
+        "android.permission.ACCESS_NETWORK_STATE",
+        "android.permission.FOREGROUND_SERVICE_SPECIAL_USE",
+        "android.permission.BLUETOOTH_SCAN",
+        "android.permission.BLUETOOTH_CONNECT",
+        "android.permission.ACCESS_FINE_LOCATION",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.FOREGROUND_SERVICE_MICROPHONE",
+        "android.permission.RECEIVE_BOOT_COMPLETED",
+        "moe.shizuku.manager.permission.API_V23",
+        "com.lingdonglanhe.cjd.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+      ],
+      "activityList": [
+        "com.lingdonglanhe.cjd.MainActivity",
+        "com.lingdonglanhe.cjd.live.ShareReceiverActivity"
+      ],
+      "serviceList": [
+        "com.lingdonglanhe.cjd.live.ResidentIslandNotificationService",
+        "com.lingdonglanhe.cjd.live.KeepAliveNotificationService",
+        "com.lingdonglanhe.cjd.live.HeartRateBleService",
+        "com.lingdonglanhe.cjd.live.NoiseMonitorService",
+        "com.lingdonglanhe.cjd.live.NotificationIslandListenerService",
+        "com.lingdonglanhe.cjd.live.KeepAliveAccessibilityService",
+        "androidx.room.MultiInstanceInvalidationService"
+      ],
+      "receiverList": [
+        "com.lingdonglanhe.cjd.live.ChargingPowerEventReceiver",
+        "com.lingdonglanhe.cjd.live.HeartRateBroadcastReceiver",
+        "com.lingdonglanhe.cjd.live.BootAndPackageReceiver",
+        "androidx.profileinstaller.ProfileInstallReceiver"
+      ],
+      "providerList": [
+        "rikka.shizuku.ShizukuProvider",
+        "androidx.startup.InitializationProvider"
+      ],
+      "actions": {
+        "com.lingdonglanhe.cjd.MainActivity": [
+          "android.intent.action.MAIN"
+        ],
+        "com.lingdonglanhe.cjd.live.ShareReceiverActivity": [
+          "android.intent.action.SEND"
+        ],
+        "com.lingdonglanhe.cjd.live.NotificationIslandListenerService": [
+          "android.service.notification.NotificationListenerService"
+        ],
+        "com.lingdonglanhe.cjd.live.ChargingPowerEventReceiver": [
+          "android.intent.action.ACTION_POWER_CONNECTED",
+          "android.intent.action.ACTION_POWER_DISCONNECTED"
+        ],
+        "com.lingdonglanhe.cjd.live.HeartRateBroadcastReceiver": [
+          "com.lingdonglanhe.cjd.action.HEART_RATE_UPDATE"
+        ],
+        "com.lingdonglanhe.cjd.live.KeepAliveAccessibilityService": [
+          "android.accessibilityservice.AccessibilityService"
+        ],
+        "com.lingdonglanhe.cjd.live.BootAndPackageReceiver": [
+          "android.intent.action.BOOT_COMPLETED",
+          "android.intent.action.MY_PACKAGE_REPLACED"
+        ],
+        "androidx.profileinstaller.ProfileInstallReceiver": [
+          "androidx.profileinstaller.action.INSTALL_PROFILE",
+          "androidx.profileinstaller.action.SKIP_FILE",
+          "androidx.profileinstaller.action.SAVE_PROFILE",
+          "androidx.profileinstaller.action.BENCHMARK_OPERATION"
+        ]
+      }
+    },
+    {
+      "file": "玄戒工具箱4.3（测试）.apk",
+      "label": "玄戒工具箱4.3（测试）",
+      "pkg": "com.xuanjiecjd.app",
+      "versionName": "4.3",
+      "versionCode": "43",
+      "minSdk": "33",
+      "targetSdk": "36",
+      "size": 4227916,
+      "categories": [
+        "权限/提权",
+        "工具箱",
+        "小米"
+      ],
+      "mapsTo": [
+        "PermissionBridge（Root / 无线调试 / Dhizuku / Shizuku 提权通道）",
+        "核心工具集（已内置对应能力）",
+        "小米 OEM 工具集"
+      ],
+      "feature": "提权",
+      "permCount": 19,
+      "activities": 2,
+      "services": 12,
+      "receivers": 10,
+      "providers": 2,
+      "dex": 1,
+      "libSo": 2,
+      "magisk": false,
+      "xposed": false,
+      "kotlin": true,
+      "embedded": [],
+      "permissions": [
+        "android.permission.INTERNET",
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.POST_PROMOTED_NOTIFICATIONS",
+        "android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE",
+        "android.permission.FOREGROUND_SERVICE_SPECIAL_USE",
+        "android.permission.CHANGE_NETWORK_STATE",
+        "android.permission.ACCESS_NETWORK_STATE",
+        "android.permission.CHANGE_WIFI_STATE",
+        "android.permission.CHANGE_WIFI_MULTICAST_STATE",
+        "android.permission.QUERY_ALL_PACKAGES",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.MANAGE_EXTERNAL_STORAGE",
+        "android.permission.WAKE_LOCK",
+        "android.permission.RECEIVE_BOOT_COMPLETED",
+        "android.permission.BIND_NOTIFICATION_LISTENER_SERVICE",
+        "android.permission.BIND_QUICK_SETTINGS_TILE",
+        "com.xuanjiecjd.app.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION",
+        "moe.shizuku.manager.permission.API_V23"
+      ],
+      "activityList": [
+        "com.xuanjiecjd.app.MainActivity",
+        "com.xuanjiecjd.app.shortcut.ShortcutToggleActivity"
+      ],
+      "serviceList": [
+        "com.xuanjiecjd.app.notification.NotificationHiderService",
+        "com.xuanjiecjd.app.adb.WirelessPairingService",
+        "com.xuanjiecjd.app.live.LiveTextNotificationService",
+        "com.xuanjiecjd.app.service.ReadingModeTileService",
+        "com.xuanjiecjd.app.service.UltraDarkModeTileService",
+        "com.xuanjiecjd.app.service.KeepScreenOnTileService",
+        "com.xuanjiecjd.app.service.SpeedModeTileService",
+        "com.xuanjiecjd.app.service.TimeFloatingWindowTileService",
+        "androidx.work.impl.background.systemalarm.SystemAlarmService",
+        "androidx.work.impl.background.systemjob.SystemJobService",
+        "androidx.work.impl.foreground.SystemForegroundService",
+        "androidx.room.MultiInstanceInvalidationService"
+      ],
+      "receiverList": [
+        "com.xuanjiecjd.app.receiver.BootReceiver",
+        "androidx.work.impl.utils.ForceStopRunnable$BroadcastReceiver",
+        "androidx.work.impl.background.systemalarm.ConstraintProxy$BatteryChargingProxy",
+        "androidx.work.impl.background.systemalarm.ConstraintProxy$BatteryNotLowProxy",
+        "androidx.work.impl.background.systemalarm.ConstraintProxy$StorageNotLowProxy",
+        "androidx.work.impl.background.systemalarm.ConstraintProxy$NetworkStateProxy",
+        "androidx.work.impl.background.systemalarm.RescheduleReceiver",
+        "androidx.work.impl.background.systemalarm.ConstraintProxyUpdateReceiver",
+        "androidx.work.impl.diagnostics.DiagnosticsReceiver",
+        "androidx.profileinstaller.ProfileInstallReceiver"
+      ],
+      "providerList": [
+        "rikka.shizuku.ShizukuProvider",
+        "androidx.startup.InitializationProvider"
+      ],
+      "actions": {
+        "com.xuanjiecjd.app.MainActivity": [
+          "android.intent.action.MAIN"
+        ],
+        "com.xuanjiecjd.app.notification.NotificationHiderService": [
+          "android.service.notification.NotificationListenerService"
+        ],
+        "com.xuanjiecjd.app.receiver.BootReceiver": [
+          "android.intent.action.BOOT_COMPLETED",
+          "android.intent.action.QUICKBOOT_POWERON"
+        ],
+        "com.xuanjiecjd.app.service.ReadingModeTileService": [
+          "android.service.quicksettings.action.QS_TILE"
+        ],
+        "com.xuanjiecjd.app.service.UltraDarkModeTileService": [
+          "android.service.quicksettings.action.QS_TILE"
+        ],
+        "com.xuanjiecjd.app.service.KeepScreenOnTileService": [
+          "android.service.quicksettings.action.QS_TILE"
+        ],
+        "com.xuanjiecjd.app.service.SpeedModeTileService": [
+          "android.service.quicksettings.action.QS_TILE"
+        ],
+        "com.xuanjiecjd.app.service.TimeFloatingWindowTileService": [
+          "android.service.quicksettings.action.QS_TILE"
+        ],
+        "androidx.work.impl.background.systemalarm.ConstraintProxy$BatteryChargingProxy": [
+          "android.intent.action.ACTION_POWER_CONNECTED",
+          "android.intent.action.ACTION_POWER_DISCONNECTED"
+        ],
+        "androidx.work.impl.background.systemalarm.ConstraintProxy$BatteryNotLowProxy": [
+          "android.intent.action.BATTERY_OKAY",
+          "android.intent.action.BATTERY_LOW"
+        ],
+        "androidx.work.impl.background.systemalarm.ConstraintProxy$StorageNotLowProxy": [
+          "android.intent.action.DEVICE_STORAGE_LOW",
+          "android.intent.action.DEVICE_STORAGE_OK"
+        ],
+        "androidx.work.impl.background.systemalarm.ConstraintProxy$NetworkStateProxy": [
+          "android.net.conn.CONNECTIVITY_CHANGE"
+        ],
+        "androidx.work.impl.background.systemalarm.RescheduleReceiver": [
+          "android.intent.action.BOOT_COMPLETED",
+          "android.intent.action.TIME_SET",
+          "android.intent.action.TIMEZONE_CHANGED"
+        ],
+        "androidx.work.impl.background.systemalarm.ConstraintProxyUpdateReceiver": [
+          "androidx.work.impl.background.systemalarm.UpdateProxies"
+        ],
+        "androidx.work.impl.diagnostics.DiagnosticsReceiver": [
+          "androidx.work.diagnostics.REQUEST_DIAGNOSTICS"
+        ],
+        "androidx.profileinstaller.ProfileInstallReceiver": [
+          "androidx.profileinstaller.action.INSTALL_PROFILE",
+          "androidx.profileinstaller.action.SKIP_FILE",
+          "androidx.profileinstaller.action.SAVE_PROFILE",
+          "androidx.profileinstaller.action.BENCHMARK_OPERATION"
+        ]
+      }
+    },
+    {
+      "file": "自动记账-cn.dreamn.qianji_auto-涅槃 3.3.4.apk",
+      "label": "自动记账-cn.dreamn.qianji_auto-涅槃 3.3.4",
+      "pkg": "cn.dreamn.qianji_auto",
+      "versionName": "涅槃",
+      "versionCode": "189",
+      "minSdk": "24",
+      "targetSdk": "33",
+      "size": 9375825,
+      "categories": [
+        "记账"
+      ],
+      "mapsTo": [
+        "AutomationEngine（自动化规则 / 事件记账）"
+      ],
+      "feature": "自动记账自动化、Xposed 模块",
+      "permCount": 12,
+      "activities": 4,
+      "services": 4,
+      "receivers": 5,
+      "providers": 4,
+      "dex": 2,
+      "libSo": 2,
+      "magisk": false,
+      "xposed": true,
+      "kotlin": true,
+      "embedded": [],
+      "permissions": [
+        "android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS",
+        "android.permission.RECEIVE_BOOT_COMPLETED",
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.KILL_BACKGROUND_PROCESSES",
+        "android.permission.READ_SMS",
+        "android.permission.RECEIVE_SMS",
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.QUERY_ALL_PACKAGES",
+        "android.permission.MANAGE_EXTERNAL_STORAGE",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.INTERNET"
+      ],
+      "activityList": [
+        "cn.dreamn.qianji_auto.ui.activity.LockActivity",
+        "cn.dreamn.qianji_auto.ui.activity.ErrorActivity",
+        "cn.dreamn.qianji_auto.ui.activity.MainActivity",
+        "cn.dreamn.qianji_auto.ui.base.BaseActivity"
+      ],
+      "serviceList": [
+        "cn.dreamn.qianji_auto.core.broadcast.NotificationMonitor",
+        "cn.dreamn.qianji_auto.core.helper.AutoBillService",
+        "cn.dreamn.qianji_auto.core.helper.inner.AutoService",
+        "androidx.room.MultiInstanceInvalidationService"
+      ],
+      "receiverList": [
+        "cn.dreamn.qianji_auto.core.broadcast.SMSBroadcast",
+        "cn.dreamn.qianji_auto.core.broadcast.XposedBroadcast",
+        "cn.dreamn.qianji_auto.core.broadcast.AppBroadcast",
+        "cn.dreamn.qianji_auto.core.broadcast.NotificationClickReceiver",
+        "cn.dreamn.qianji_auto.core.broadcast.BootBroadcast"
+      ],
+      "providerList": [
+        "androidx.core.content.FileProvider",
+        "cn.dreamn.qianji_auto.utils.runUtils.MultiprocessSharedPreferences",
+        "com.zhengsr.skinlib.ZSkinContenProvider",
+        "me.jessyan.autosize.InitProvider"
+      ],
+      "actions": {
+        "cn.dreamn.qianji_auto.ui.activity.MainActivity": [
+          "android.intent.action.MAIN",
+          "android.intent.action.VIEW",
+          "android.intent.action.VIEW"
+        ],
+        "cn.dreamn.qianji_auto.core.broadcast.SMSBroadcast": [
+          "android.provider.Telephony.SMS_RECEIVED"
+        ],
+        "cn.dreamn.qianji_auto.core.broadcast.XposedBroadcast": [
+          "cn.dreamn.qianji_auto.XPOSED",
+          "cn.dreamn.qianji_auto.XPOSED_LOG"
+        ],
+        "cn.dreamn.qianji_auto.core.broadcast.AppBroadcast": [
+          "cn.dreamn.qianji_auto.APP"
+        ],
+        "cn.dreamn.qianji_auto.core.broadcast.BootBroadcast": [
+          "android.intent.action.BOOT_COMPLETED"
+        ],
+        "cn.dreamn.qianji_auto.core.broadcast.NotificationMonitor": [
+          "android.service.notification.NotificationListenerService"
+        ],
+        "cn.dreamn.qianji_auto.core.helper.inner.AutoService": [
+          "android.accessibilityservice.AccessibilityService"
+        ]
+      }
+    },
+    {
+      "file": "蓝河工具箱7.2.apk",
+      "label": "蓝河工具箱7.2",
+      "pkg": "com.bluestudiocjd.app",
+      "versionName": "7.2",
+      "versionCode": "78",
+      "minSdk": "24",
+      "targetSdk": "34",
+      "size": 2766299,
+      "categories": [
+        "权限/提权",
+        "工具箱"
+      ],
+      "mapsTo": [
+        "PermissionBridge（Root / 无线调试 / Dhizuku / Shizuku 提权通道）",
+        "核心工具集（已内置对应能力）"
+      ],
+      "feature": "提权、内嵌资源(1)",
+      "permCount": 26,
+      "activities": 2,
+      "services": 19,
+      "receivers": 11,
+      "providers": 2,
+      "dex": 1,
+      "libSo": 3,
+      "magisk": false,
+      "xposed": false,
+      "kotlin": true,
+      "embedded": [
+        "assets/rms-runner.jar"
+      ],
+      "permissions": [
+        "android.permission.INTERNET",
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE",
+        "android.permission.FOREGROUND_SERVICE_SPECIAL_USE",
+        "android.permission.CHANGE_NETWORK_STATE",
+        "android.permission.ACCESS_NETWORK_STATE",
+        "android.permission.CHANGE_WIFI_STATE",
+        "android.permission.CHANGE_WIFI_MULTICAST_STATE",
+        "android.permission.WRITE_SECURE_SETTINGS",
+        "android.permission.QUERY_ALL_PACKAGES",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.READ_MEDIA_IMAGES",
+        "android.permission.READ_MEDIA_VIDEO",
+        "android.permission.MANAGE_EXTERNAL_STORAGE",
+        "android.permission.WAKE_LOCK",
+        "android.permission.RECEIVE_BOOT_COMPLETED",
+        "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
+        "android.permission.BIND_NOTIFICATION_LISTENER_SERVICE",
+        "android.permission.BIND_QUICK_SETTINGS_TILE",
+        "android.permission.SCHEDULE_EXACT_ALARM",
+        "android.permission.USE_EXACT_ALARM",
+        "com.bluestudiocjd.app.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION",
+        "moe.shizuku.manager.permission.API_V23"
+      ],
+      "activityList": [
+        "com.bluestudiocjd.app.MainActivity",
+        "com.bluestudiocjd.app.shortcut.ShortcutToggleActivity"
+      ],
+      "serviceList": [
+        "com.bluestudiocjd.app.notification.NotificationHiderService",
+        "com.bluestudiocjd.app.adb.WirelessPairingService",
+        "com.bluestudiocjd.app.service.FunctionGuardianService",
+        "com.bluestudiocjd.app.service.DeviceControlTileService",
+        "com.bluestudiocjd.app.service.DirectChargingTileService",
+        "com.bluestudiocjd.app.service.FrameInterpolationTileService",
+        "com.bluestudiocjd.app.tiles.MonsterPlusModeTileService",
+        "com.bluestudiocjd.app.tiles.MonsterUltraModeTileService",
+        "com.bluestudiocjd.app.service.ReadingModeTileService",
+        "com.bluestudiocjd.app.service.UltraDarkModeTileService",
+        "com.bluestudiocjd.app.service.KeepScreenOnTileService",
+        "com.bluestudiocjd.app.service.RemoteControlTileService",
+        "com.bluestudiocjd.app.service.GlobalVisualEnhancementTileService",
+        "com.bluestudiocjd.app.service.TouchEnhancementTileService",
+        "com.bluestudiocjd.app.service.FullBrightnessTileService",
+        "androidx.work.impl.background.systemalarm.SystemAlarmService",
+        "androidx.work.impl.background.systemjob.SystemJobService",
+        "androidx.work.impl.foreground.SystemForegroundService",
+        "androidx.room.MultiInstanceInvalidationService"
+      ],
+      "receiverList": [
+        "com.bluestudiocjd.app.widget.QuickFunctionWidgetAdaptiveProvider",
+        "com.bluestudiocjd.app.receiver.BootReceiver",
+        "androidx.work.impl.utils.ForceStopRunnable$BroadcastReceiver",
+        "androidx.work.impl.background.systemalarm.ConstraintProxy$BatteryChargingProxy",
+        "androidx.work.impl.background.systemalarm.ConstraintProxy$BatteryNotLowProxy",
+        "androidx.work.impl.background.systemalarm.ConstraintProxy$StorageNotLowProxy",
+        "androidx.work.impl.background.systemalarm.ConstraintProxy$NetworkStateProxy",
+        "androidx.work.impl.background.systemalarm.RescheduleReceiver",
+        "androidx.work.impl.background.systemalarm.ConstraintProxyUpdateReceiver",
+        "androidx.work.impl.diagnostics.DiagnosticsReceiver",
+        "androidx.profileinstaller.ProfileInstallReceiver"
+      ],
+      "providerList": [
+        "rikka.shizuku.ShizukuProvider",
+        "androidx.startup.InitializationProvider"
+      ],
+      "actions": {
+        "com.bluestudiocjd.app.MainActivity": [
+          "android.intent.action.MAIN"
+        ],
+        "com.bluestudiocjd.app.notification.NotificationHiderService": [
+          "android.service.notification.NotificationListenerService"
+        ],
+        "com.bluestudiocjd.app.service.DeviceControlTileService": [
+          "android.service.quicksettings.action.QS_TILE"
+        ],
+        "com.bluestudiocjd.app.service.DirectChargingTileService": [
+          "android.service.quicksettings.action.QS_TILE"
+        ],
+        "com.bluestudiocjd.app.service.FrameInterpolationTileService": [
+          "android.service.quicksettings.action.QS_TILE"
+        ],
+        "com.bluestudiocjd.app.tiles.MonsterPlusModeTileService": [
+          "android.service.quicksettings.action.QS_TILE"
+        ],
+        "com.bluestudiocjd.app.tiles.MonsterUltraModeTileService": [
+          "android.service.quicksettings.action.QS_TILE"
+        ],
+        "com.bluestudiocjd.app.service.ReadingModeTileService": [
+          "android.service.quicksettings.action.QS_TILE"
+        ],
+        "com.bluestudiocjd.app.service.UltraDarkModeTileService": [
+          "android.service.quicksettings.action.QS_TILE"
+        ],
+        "com.bluestudiocjd.app.service.KeepScreenOnTileService": [
+          "android.service.quicksettings.action.QS_TILE"
+        ],
+        "com.bluestudiocjd.app.service.RemoteControlTileService": [
+          "android.service.quicksettings.action.QS_TILE"
+        ],
+        "com.bluestudiocjd.app.service.GlobalVisualEnhancementTileService": [
+          "android.service.quicksettings.action.QS_TILE"
+        ],
+        "com.bluestudiocjd.app.service.TouchEnhancementTileService": [
+          "android.service.quicksettings.action.QS_TILE"
+        ],
+        "com.bluestudiocjd.app.service.FullBrightnessTileService": [
+          "android.service.quicksettings.action.QS_TILE"
+        ],
+        "com.bluestudiocjd.app.widget.QuickFunctionWidgetAdaptiveProvider": [
+          "android.appwidget.action.APPWIDGET_UPDATE",
+          "com.bluestudiocjd.app.widget.adaptive.DIRECT_CHARGING",
+          "com.bluestudiocjd.app.widget.adaptive.FRAME_INTERPOLATION",
+          "com.bluestudiocjd.app.widget.adaptive.MONSTER_ULTRA"
+        ],
+        "com.bluestudiocjd.app.receiver.BootReceiver": [
+          "android.intent.action.BOOT_COMPLETED",
+          "android.intent.action.QUICKBOOT_POWERON",
+          "android.intent.action.MY_PACKAGE_REPLACED"
+        ],
+        "androidx.work.impl.background.systemalarm.ConstraintProxy$BatteryChargingProxy": [
+          "android.intent.action.ACTION_POWER_CONNECTED",
+          "android.intent.action.ACTION_POWER_DISCONNECTED"
+        ],
+        "androidx.work.impl.background.systemalarm.ConstraintProxy$BatteryNotLowProxy": [
+          "android.intent.action.BATTERY_OKAY",
+          "android.intent.action.BATTERY_LOW"
+        ],
+        "androidx.work.impl.background.systemalarm.ConstraintProxy$StorageNotLowProxy": [
+          "android.intent.action.DEVICE_STORAGE_LOW",
+          "android.intent.action.DEVICE_STORAGE_OK"
+        ],
+        "androidx.work.impl.background.systemalarm.ConstraintProxy$NetworkStateProxy": [
+          "android.net.conn.CONNECTIVITY_CHANGE"
+        ],
+        "androidx.work.impl.background.systemalarm.RescheduleReceiver": [
+          "android.intent.action.BOOT_COMPLETED",
+          "android.intent.action.TIME_SET",
+          "android.intent.action.TIMEZONE_CHANGED"
+        ],
+        "androidx.work.impl.background.systemalarm.ConstraintProxyUpdateReceiver": [
+          "androidx.work.impl.background.systemalarm.UpdateProxies"
+        ],
+        "androidx.work.impl.diagnostics.DiagnosticsReceiver": [
+          "androidx.work.diagnostics.REQUEST_DIAGNOSTICS"
+        ],
+        "androidx.profileinstaller.ProfileInstallReceiver": [
+          "androidx.profileinstaller.action.INSTALL_PROFILE",
+          "androidx.profileinstaller.action.SKIP_FILE",
+          "androidx.profileinstaller.action.SAVE_PROFILE",
+          "androidx.profileinstaller.action.BENCHMARK_OPERATION"
+        ]
+      }
+    },
+    {
+      "file": "超级岛PRO-液态光球YOYO-V6.8.2.apk",
+      "label": "超级岛PRO-液态光球YOYO-V6.8.2",
+      "pkg": "com.superislandpro.cook",
+      "versionName": "6.8.2",
+      "versionCode": "68081",
+      "minSdk": "26",
+      "targetSdk": "35",
+      "size": 56774912,
+      "categories": [
+        "灵动岛/悬浮"
+      ],
+      "mapsTo": [
+        "IslandPush（灵动岛 / 悬浮窗 / 实时活动）"
+      ],
+      "feature": "灵动岛/悬浮窗",
+      "permCount": 41,
+      "activities": 56,
+      "services": 8,
+      "receivers": 12,
+      "providers": 2,
+      "dex": 9,
+      "libSo": 3,
+      "magisk": false,
+      "xposed": false,
+      "kotlin": true,
+      "embedded": [],
+      "permissions": [
+        "android.permission.INTERNET",
+        "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.ACCESS_FINE_LOCATION",
+        "android.permission.ACCESS_WIFI_STATE",
+        "android.permission.CHANGE_WIFI_STATE",
+        "android.permission.BLUETOOTH",
+        "android.permission.BLUETOOTH_ADMIN",
+        "android.permission.MODIFY_AUDIO_SETTINGS",
+        "android.permission.CAMERA",
+        "android.permission.FLASHLIGHT",
+        "android.permission.BLUETOOTH_CONNECT",
+        "android.permission.BLUETOOTH_SCAN",
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.RECEIVE_BOOT_COMPLETED",
+        "android.permission.CALL_PHONE",
+        "android.permission.ANSWER_PHONE_CALLS",
+        "android.permission.READ_PHONE_STATE",
+        "android.permission.READ_CONTACTS",
+        "android.permission.VIBRATE",
+        "android.permission.SYSTEM_OVERLAY_WINDOW",
+        "android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS",
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.ACCESS_NOTIFICATION_POLICY",
+        "android.permission.WAKE_LOCK",
+        "android.permission.READ_PHONE_NUMBERS",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.DETECT_SCREEN_CAPTURE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "com.android.alarm.permission.SET_ALARM",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.ACTIVITY_RECOGNITION",
+        "miui.permission.READ_STEPS",
+        "com.mi.health.permission.DEFAULT_READ_DATA",
+        "android.permission.WRITE_SETTINGS",
+        "android.permission.PACKAGE_USAGE_STATS",
+        "android.permission.GET_TASKS",
+        "android.permission.BROADCAST_CLOSE_SYSTEM_DIALOGS",
+        "android.permission.ACCESS_NETWORK_STATE",
+        "android.permission.READ_BASIC_PHONE_STATE",
+        "android.permission.FOREGROUND_SERVICE",
+        "com.superislandpro.cook.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+      ],
+      "activityList": [
+        "cook.xiaomi.CookXiaomiPersonalizationActivity",
+        "cook.xiaomi.CookSystemIslandHiderActivity",
+        "cook.glass.CookFrameRateActivity",
+        "cook.duo.CookDuoActivity",
+        "cook.siri.CookSiriFeatureDemoActivity",
+        "cook.siri.CookSiriAiActivity",
+        "cook.ios27.CookAccountActivity",
+        "cook.navigation.CookAboutActivity",
+        "cook.ios27.CookSupportActivity",
+        "com.dynamicisland.notchscreenview.activity.OuterDialogTransparentActivity",
+        "com.dynamicisland.notchscreenview.activity.MusicBlockAppsActivity",
+        "com.dynamicisland.notchscreenview.activity.BorderAnimationActivity",
+        "com.dynamicisland.notchscreenview.activity.BaseActivity",
+        "com.dynamicisland.notchscreenview.activity.ExploreNewActivity",
+        "com.dynamicisland.notchscreenview.activity.WeatherActivity",
+        "com.dynamicisland.notchscreenview.activity.SmallChargingNotchAnimActivity",
+        "com.dynamicisland.notchscreenview.activity.LiveAlertsActivity",
+        "com.dynamicisland.notchscreenview.activity.BluetoothActivity",
+        "com.dynamicisland.notchscreenview.activity.DisablePopupsActivity",
+        "com.dynamicisland.notchscreenview.activity.HelpActivity",
+        "com.dynamicisland.notchscreenview.service.CallEndSummaryScreen",
+        "com.dynamicisland.notchscreenview.service.CallHistoryScreen",
+        "com.dynamicisland.notchscreenview.service.UserCallHistoryActivity",
+        "com.dynamicisland.notchscreenview.activity.NotchAutoKillActivity",
+        "com.dynamicisland.notchscreenview.activity.WhatsUseActivity",
+        "com.dynamicisland.notchscreenview.activity.FAQActivity",
+        "com.dynamicisland.notchscreenview.activity.ShowImageWhatsUseActivity",
+        "com.dynamicisland.notchscreenview.activity.OtherNotchSettingsActivity",
+        "com.dynamicisland.notchscreenview.activity.HideNotchAppActivity",
+        "com.dynamicisland.notchscreenview.activity.DrawOverPopupActivity",
+        "com.dynamicisland.notchscreenview.activity.WechatReturnActivity",
+        "com.dynamicisland.notchscreenview.activity.QuickSettingsActivity",
+        "com.dynamicisland.notchscreenview.activity.FeedbackActivity",
+        "com.dynamicisland.notchscreenview.activity.PermissionActivity",
+        "com.dynamicisland.notchscreenview.activity.DynamicInfoActivity",
+        "com.dynamicisland.notchscreenview.activity.SplashActivity",
+        "com.superislandpro.cook.launcher.ClassicIcon",
+        "com.superislandpro.cook.launcher.ClassicBlackIcon",
+        "com.superislandpro.cook.launcher.ClassicRedIcon",
+        "com.superislandpro.cook.launcher.ClassicOrangeIcon",
+        "com.superislandpro.cook.launcher.ClassicYellowIcon",
+        "com.superislandpro.cook.launcher.ClassicGreenIcon",
+        "com.superislandpro.cook.launcher.ClassicIndigoIcon",
+        "com.superislandpro.cook.launcher.ClassicPurpleIcon",
+        "com.superislandpro.cook.launcher.ClassicBlueIcon",
+        "com.superislandpro.cook.launcher.SiriWhiteIcon",
+        "com.dynamicisland.notchscreenview.activity.DisplayActivity",
+        "com.dynamicisland.notchscreenview.activity.NotchByAppColorActivity",
+        "com.dynamicisland.notchscreenview.activity.NotificationActivity",
+        "com.dynamicisland.notchscreenview.activity.MainActivity",
+        "com.dynamicisland.notchscreenview.activity.MultiActionActivity",
+        "com.dynamicisland.notchscreenview.activity.BatteryInfoActivity",
+        "com.dynamicisland.notchscreenview.activity.MusicActivity",
+        "com.dynamicisland.notchscreenview.activity.CallActivity",
+        "com.dynamicisland.notchscreenview.activity.BlockedNotificationAppsActivity",
+        "cook.brand.BrandIconActivity"
+      ],
+      "serviceList": [
+        "com.dynamicisland.notchscreenview.service.ChargingService",
+        "com.dynamicisland.notchscreenview.service.FloatingNotifService",
+        "com.dynamicisland.notchscreenview.service.FloatingCallScreeningService",
+        "com.dynamicisland.notchscreenview.service.MyAccesibilityService",
+        "androidx.room.MultiInstanceInvalidationService",
+        "androidx.work.impl.background.systemalarm.SystemAlarmService",
+        "androidx.work.impl.background.systemjob.SystemJobService",
+        "androidx.work.impl.foreground.SystemForegroundService"
+      ],
+      "receiverList": [
+        "com.dynamicisland.notchscreenview.service.ChargingService$PowerConnectionReceiver",
+        "com.dynamicisland.notchscreenview.BootReceiver",
+        "androidx.work.impl.utils.ForceStopRunnable$BroadcastReceiver",
+        "androidx.work.impl.background.systemalarm.ConstraintProxy$BatteryChargingProxy",
+        "androidx.work.impl.background.systemalarm.ConstraintProxy$BatteryNotLowProxy",
+        "androidx.work.impl.background.systemalarm.ConstraintProxy$StorageNotLowProxy",
+        "androidx.work.impl.background.systemalarm.ConstraintProxy$NetworkStateProxy",
+        "androidx.work.impl.background.systemalarm.RescheduleReceiver",
+        "androidx.work.impl.background.systemalarm.ConstraintProxyUpdateReceiver",
+        "androidx.work.impl.diagnostics.DiagnosticsReceiver",
+        "androidx.profileinstaller.ProfileInstallReceiver",
+        "cook.brand.BrandIconReceiver"
+      ],
+      "providerList": [
+        "androidx.core.content.FileProvider",
+        "androidx.startup.InitializationProvider"
+      ],
+      "actions": {
+        "com.dynamicisland.notchscreenview.activity.WechatReturnActivity": [
+          "android.intent.action.VIEW"
+        ],
+        "com.superislandpro.cook.launcher.ClassicIcon": [
+          "android.intent.action.MAIN"
+        ],
+        "com.superislandpro.cook.launcher.ClassicBlackIcon": [
+          "android.intent.action.MAIN"
+        ],
+        "com.superislandpro.cook.launcher.ClassicRedIcon": [
+          "android.intent.action.MAIN"
+        ],
+        "com.superislandpro.cook.launcher.ClassicOrangeIcon": [
+          "android.intent.action.MAIN"
+        ],
+        "com.superislandpro.cook.launcher.ClassicYellowIcon": [
+          "android.intent.action.MAIN"
+        ],
+        "com.superislandpro.cook.launcher.ClassicGreenIcon": [
+          "android.intent.action.MAIN"
+        ],
+        "com.superislandpro.cook.launcher.ClassicIndigoIcon": [
+          "android.intent.action.MAIN"
+        ],
+        "com.superislandpro.cook.launcher.ClassicPurpleIcon": [
+          "android.intent.action.MAIN"
+        ],
+        "com.superislandpro.cook.launcher.ClassicBlueIcon": [
+          "android.intent.action.MAIN"
+        ],
+        "com.superislandpro.cook.launcher.SiriWhiteIcon": [
+          "android.intent.action.MAIN"
+        ],
+        "com.dynamicisland.notchscreenview.service.ChargingService": [
+          "service.ChargingBaCaService"
+        ],
+        "com.dynamicisland.notchscreenview.service.ChargingService$PowerConnectionReceiver": [
+          "android.intent.action.ACTION_POWER_CONNECTED",
+          "android.intent.action.ACTION_POWER_DISCONNECTED",
+          "android.intent.action.BATTERY_CHANGED"
+        ],
+        "com.dynamicisland.notchscreenview.service.FloatingNotifService": [
+          "android.service.notification.NotificationListenerService"
+        ],
+        "com.dynamicisland.notchscreenview.service.FloatingCallScreeningService": [
+          "android.telecom.CallScreeningService"
+        ],
+        "com.dynamicisland.notchscreenview.service.MyAccesibilityService": [
+          "android.accessibilityservice.AccessibilityService"
+        ],
+        "com.dynamicisland.notchscreenview.BootReceiver": [
+          "android.intent.action.BOOT_COMPLETED"
+        ],
+        "androidx.work.impl.background.systemalarm.ConstraintProxy$BatteryChargingProxy": [
+          "android.intent.action.ACTION_POWER_CONNECTED",
+          "android.intent.action.ACTION_POWER_DISCONNECTED"
+        ],
+        "androidx.work.impl.background.systemalarm.ConstraintProxy$BatteryNotLowProxy": [
+          "android.intent.action.BATTERY_OKAY",
+          "android.intent.action.BATTERY_LOW"
+        ],
+        "androidx.work.impl.background.systemalarm.ConstraintProxy$StorageNotLowProxy": [
+          "android.intent.action.DEVICE_STORAGE_LOW",
+          "android.intent.action.DEVICE_STORAGE_OK"
+        ],
+        "androidx.work.impl.background.systemalarm.ConstraintProxy$NetworkStateProxy": [
+          "android.net.conn.CONNECTIVITY_CHANGE"
+        ],
+        "androidx.work.impl.background.systemalarm.RescheduleReceiver": [
+          "android.intent.action.BOOT_COMPLETED",
+          "android.intent.action.TIME_SET",
+          "android.intent.action.TIMEZONE_CHANGED"
+        ],
+        "androidx.work.impl.background.systemalarm.ConstraintProxyUpdateReceiver": [
+          "androidx.work.impl.background.systemalarm.UpdateProxies"
+        ],
+        "androidx.work.impl.diagnostics.DiagnosticsReceiver": [
+          "androidx.work.diagnostics.REQUEST_DIAGNOSTICS"
+        ],
+        "androidx.profileinstaller.ProfileInstallReceiver": [
+          "androidx.profileinstaller.action.INSTALL_PROFILE",
+          "androidx.profileinstaller.action.SKIP_FILE",
+          "androidx.profileinstaller.action.SAVE_PROFILE",
+          "androidx.profileinstaller.action.BENCHMARK_OPERATION"
+        ],
+        "cook.brand.BrandIconReceiver": [
+          "android.intent.action.BOOT_COMPLETED",
+          "android.intent.action.MY_PACKAGE_REPLACED",
+          "android.intent.action.TIME_SET",
+          "android.intent.action.TIMEZONE_CHANGED"
+        ]
+      }
+    },
+    {
+      "file": "超级岛PRO-液态光球蓝心小V-V6.7.3.apk",
+      "label": "超级岛PRO-液态光球蓝心小V-V6.7.3",
+      "pkg": "com.superislandpro.cook",
+      "versionName": "6.7.3",
+      "versionCode": "67016",
+      "minSdk": "26",
+      "targetSdk": "35",
+      "size": 45041478,
+      "categories": [
+        "灵动岛/悬浮"
+      ],
+      "mapsTo": [
+        "IslandPush（灵动岛 / 悬浮窗 / 实时活动）"
+      ],
+      "feature": "灵动岛/悬浮窗",
+      "permCount": 41,
+      "activities": 44,
+      "services": 8,
+      "receivers": 11,
+      "providers": 2,
+      "dex": 9,
+      "libSo": 3,
+      "magisk": false,
+      "xposed": false,
+      "kotlin": true,
+      "embedded": [],
+      "permissions": [
+        "android.permission.INTERNET",
+        "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.ACCESS_FINE_LOCATION",
+        "android.permission.ACCESS_WIFI_STATE",
+        "android.permission.CHANGE_WIFI_STATE",
+        "android.permission.BLUETOOTH",
+        "android.permission.BLUETOOTH_ADMIN",
+        "android.permission.MODIFY_AUDIO_SETTINGS",
+        "android.permission.CAMERA",
+        "android.permission.FLASHLIGHT",
+        "android.permission.BLUETOOTH_CONNECT",
+        "android.permission.BLUETOOTH_SCAN",
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.RECEIVE_BOOT_COMPLETED",
+        "android.permission.CALL_PHONE",
+        "android.permission.ANSWER_PHONE_CALLS",
+        "android.permission.READ_PHONE_STATE",
+        "android.permission.READ_CONTACTS",
+        "android.permission.VIBRATE",
+        "android.permission.SYSTEM_OVERLAY_WINDOW",
+        "android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS",
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.ACCESS_NOTIFICATION_POLICY",
+        "android.permission.WAKE_LOCK",
+        "android.permission.READ_PHONE_NUMBERS",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.DETECT_SCREEN_CAPTURE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "com.android.alarm.permission.SET_ALARM",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.ACTIVITY_RECOGNITION",
+        "miui.permission.READ_STEPS",
+        "com.mi.health.permission.DEFAULT_READ_DATA",
+        "android.permission.WRITE_SETTINGS",
+        "android.permission.PACKAGE_USAGE_STATS",
+        "android.permission.GET_TASKS",
+        "android.permission.BROADCAST_CLOSE_SYSTEM_DIALOGS",
+        "android.permission.ACCESS_NETWORK_STATE",
+        "android.permission.READ_BASIC_PHONE_STATE",
+        "android.permission.FOREGROUND_SERVICE",
+        "com.superislandpro.cook.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+      ],
+      "activityList": [
+        "cook.xiaomi.CookXiaomiPersonalizationActivity",
+        "cook.xiaomi.CookSystemIslandHiderActivity",
+        "cook.glass.CookFrameRateActivity",
+        "cook.siri.CookSiriFeatureDemoActivity",
+        "cook.siri.CookSiriAiActivity",
+        "cook.ios27.CookAccountActivity",
+        "cook.navigation.CookAboutActivity",
+        "cook.ios27.CookSupportActivity",
+        "com.dynamicisland.notchscreenview.activity.OuterDialogTransparentActivity",
+        "com.dynamicisland.notchscreenview.activity.MusicBlockAppsActivity",
+        "com.dynamicisland.notchscreenview.activity.BorderAnimationActivity",
+        "com.dynamicisland.notchscreenview.activity.BaseActivity",
+        "com.dynamicisland.notchscreenview.activity.ExploreNewActivity",
+        "com.dynamicisland.notchscreenview.activity.WeatherActivity",
+        "com.dynamicisland.notchscreenview.activity.SmallChargingNotchAnimActivity",
+        "com.dynamicisland.notchscreenview.activity.LiveAlertsActivity",
+        "com.dynamicisland.notchscreenview.activity.BluetoothActivity",
+        "com.dynamicisland.notchscreenview.activity.DisablePopupsActivity",
+        "com.dynamicisland.notchscreenview.activity.HelpActivity",
+        "com.dynamicisland.notchscreenview.service.CallEndSummaryScreen",
+        "com.dynamicisland.notchscreenview.service.CallHistoryScreen",
+        "com.dynamicisland.notchscreenview.service.UserCallHistoryActivity",
+        "com.dynamicisland.notchscreenview.activity.NotchAutoKillActivity",
+        "com.dynamicisland.notchscreenview.activity.WhatsUseActivity",
+        "com.dynamicisland.notchscreenview.activity.FAQActivity",
+        "com.dynamicisland.notchscreenview.activity.ShowImageWhatsUseActivity",
+        "com.dynamicisland.notchscreenview.activity.OtherNotchSettingsActivity",
+        "com.dynamicisland.notchscreenview.activity.HideNotchAppActivity",
+        "com.dynamicisland.notchscreenview.activity.DrawOverPopupActivity",
+        "com.dynamicisland.notchscreenview.activity.WechatReturnActivity",
+        "com.dynamicisland.notchscreenview.activity.QuickSettingsActivity",
+        "com.dynamicisland.notchscreenview.activity.FeedbackActivity",
+        "com.dynamicisland.notchscreenview.activity.PermissionActivity",
+        "com.dynamicisland.notchscreenview.activity.DynamicInfoActivity",
+        "com.dynamicisland.notchscreenview.activity.SplashActivity",
+        "com.dynamicisland.notchscreenview.activity.DisplayActivity",
+        "com.dynamicisland.notchscreenview.activity.NotchByAppColorActivity",
+        "com.dynamicisland.notchscreenview.activity.NotificationActivity",
+        "com.dynamicisland.notchscreenview.activity.MainActivity",
+        "com.dynamicisland.notchscreenview.activity.MultiActionActivity",
+        "com.dynamicisland.notchscreenview.activity.BatteryInfoActivity",
+        "com.dynamicisland.notchscreenview.activity.MusicActivity",
+        "com.dynamicisland.notchscreenview.activity.CallActivity",
+        "com.dynamicisland.notchscreenview.activity.BlockedNotificationAppsActivity"
+      ],
+      "serviceList": [
+        "com.dynamicisland.notchscreenview.service.ChargingService",
+        "com.dynamicisland.notchscreenview.service.FloatingNotifService",
+        "com.dynamicisland.notchscreenview.service.FloatingCallScreeningService",
+        "com.dynamicisland.notchscreenview.service.MyAccesibilityService",
+        "androidx.room.MultiInstanceInvalidationService",
+        "androidx.work.impl.background.systemalarm.SystemAlarmService",
+        "androidx.work.impl.background.systemjob.SystemJobService",
+        "androidx.work.impl.foreground.SystemForegroundService"
+      ],
+      "receiverList": [
+        "com.dynamicisland.notchscreenview.service.ChargingService$PowerConnectionReceiver",
+        "com.dynamicisland.notchscreenview.BootReceiver",
+        "androidx.work.impl.utils.ForceStopRunnable$BroadcastReceiver",
+        "androidx.work.impl.background.systemalarm.ConstraintProxy$BatteryChargingProxy",
+        "androidx.work.impl.background.systemalarm.ConstraintProxy$BatteryNotLowProxy",
+        "androidx.work.impl.background.systemalarm.ConstraintProxy$StorageNotLowProxy",
+        "androidx.work.impl.background.systemalarm.ConstraintProxy$NetworkStateProxy",
+        "androidx.work.impl.background.systemalarm.RescheduleReceiver",
+        "androidx.work.impl.background.systemalarm.ConstraintProxyUpdateReceiver",
+        "androidx.work.impl.diagnostics.DiagnosticsReceiver",
+        "androidx.profileinstaller.ProfileInstallReceiver"
+      ],
+      "providerList": [
+        "androidx.core.content.FileProvider",
+        "androidx.startup.InitializationProvider"
+      ],
+      "actions": {
+        "com.dynamicisland.notchscreenview.activity.WechatReturnActivity": [
+          "android.intent.action.VIEW"
+        ],
+        "com.dynamicisland.notchscreenview.activity.SplashActivity": [
+          "android.intent.action.MAIN"
+        ],
+        "com.dynamicisland.notchscreenview.service.ChargingService": [
+          "service.ChargingBaCaService"
+        ],
+        "com.dynamicisland.notchscreenview.service.ChargingService$PowerConnectionReceiver": [
+          "android.intent.action.ACTION_POWER_CONNECTED",
+          "android.intent.action.ACTION_POWER_DISCONNECTED",
+          "android.intent.action.BATTERY_CHANGED"
+        ],
+        "com.dynamicisland.notchscreenview.service.FloatingNotifService": [
+          "android.service.notification.NotificationListenerService"
+        ],
+        "com.dynamicisland.notchscreenview.service.FloatingCallScreeningService": [
+          "android.telecom.CallScreeningService"
+        ],
+        "com.dynamicisland.notchscreenview.service.MyAccesibilityService": [
+          "android.accessibilityservice.AccessibilityService"
+        ],
+        "com.dynamicisland.notchscreenview.BootReceiver": [
+          "android.intent.action.BOOT_COMPLETED"
+        ],
+        "androidx.work.impl.background.systemalarm.ConstraintProxy$BatteryChargingProxy": [
+          "android.intent.action.ACTION_POWER_CONNECTED",
+          "android.intent.action.ACTION_POWER_DISCONNECTED"
+        ],
+        "androidx.work.impl.background.systemalarm.ConstraintProxy$BatteryNotLowProxy": [
+          "android.intent.action.BATTERY_OKAY",
+          "android.intent.action.BATTERY_LOW"
+        ],
+        "androidx.work.impl.background.systemalarm.ConstraintProxy$StorageNotLowProxy": [
+          "android.intent.action.DEVICE_STORAGE_LOW",
+          "android.intent.action.DEVICE_STORAGE_OK"
+        ],
+        "androidx.work.impl.background.systemalarm.ConstraintProxy$NetworkStateProxy": [
+          "android.net.conn.CONNECTIVITY_CHANGE"
+        ],
+        "androidx.work.impl.background.systemalarm.RescheduleReceiver": [
+          "android.intent.action.BOOT_COMPLETED",
+          "android.intent.action.TIME_SET",
+          "android.intent.action.TIMEZONE_CHANGED"
+        ],
+        "androidx.work.impl.background.systemalarm.ConstraintProxyUpdateReceiver": [
+          "androidx.work.impl.background.systemalarm.UpdateProxies"
+        ],
+        "androidx.work.impl.diagnostics.DiagnosticsReceiver": [
+          "androidx.work.diagnostics.REQUEST_DIAGNOSTICS"
+        ],
+        "androidx.profileinstaller.ProfileInstallReceiver": [
+          "androidx.profileinstaller.action.INSTALL_PROFILE",
+          "androidx.profileinstaller.action.SKIP_FILE",
+          "androidx.profileinstaller.action.SAVE_PROFILE",
+          "androidx.profileinstaller.action.BENCHMARK_OPERATION"
+        ]
+      }
+    },
+    {
+      "file": "超级岛PRO-液态光球超级小爱-V6.6.8.apk",
+      "label": "超级岛PRO-液态光球超级小爱-V6.6.8",
+      "pkg": "com.superislandpro.cook",
+      "versionName": "6.6.8",
+      "versionCode": "66090",
+      "minSdk": "26",
+      "targetSdk": "35",
+      "size": 45258613,
+      "categories": [
+        "灵动岛/悬浮"
+      ],
+      "mapsTo": [
+        "IslandPush（灵动岛 / 悬浮窗 / 实时活动）"
+      ],
+      "feature": "灵动岛/悬浮窗",
+      "permCount": 41,
+      "activities": 44,
+      "services": 8,
+      "receivers": 11,
+      "providers": 2,
+      "dex": 9,
+      "libSo": 2,
+      "magisk": false,
+      "xposed": false,
+      "kotlin": true,
+      "embedded": [],
+      "permissions": [
+        "android.permission.INTERNET",
+        "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.ACCESS_FINE_LOCATION",
+        "android.permission.ACCESS_WIFI_STATE",
+        "android.permission.CHANGE_WIFI_STATE",
+        "android.permission.BLUETOOTH",
+        "android.permission.BLUETOOTH_ADMIN",
+        "android.permission.MODIFY_AUDIO_SETTINGS",
+        "android.permission.CAMERA",
+        "android.permission.FLASHLIGHT",
+        "android.permission.BLUETOOTH_CONNECT",
+        "android.permission.BLUETOOTH_SCAN",
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.RECEIVE_BOOT_COMPLETED",
+        "android.permission.CALL_PHONE",
+        "android.permission.ANSWER_PHONE_CALLS",
+        "android.permission.READ_PHONE_STATE",
+        "android.permission.READ_CONTACTS",
+        "android.permission.VIBRATE",
+        "android.permission.SYSTEM_OVERLAY_WINDOW",
+        "android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS",
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.ACCESS_NOTIFICATION_POLICY",
+        "android.permission.WAKE_LOCK",
+        "android.permission.READ_PHONE_NUMBERS",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.DETECT_SCREEN_CAPTURE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "com.android.alarm.permission.SET_ALARM",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.ACTIVITY_RECOGNITION",
+        "miui.permission.READ_STEPS",
+        "com.mi.health.permission.DEFAULT_READ_DATA",
+        "android.permission.WRITE_SETTINGS",
+        "android.permission.PACKAGE_USAGE_STATS",
+        "android.permission.GET_TASKS",
+        "android.permission.BROADCAST_CLOSE_SYSTEM_DIALOGS",
+        "android.permission.ACCESS_NETWORK_STATE",
+        "android.permission.READ_BASIC_PHONE_STATE",
+        "android.permission.FOREGROUND_SERVICE",
+        "com.superislandpro.cook.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+      ],
+      "activityList": [
+        "cook.xiaomi.CookXiaomiPersonalizationActivity",
+        "cook.xiaomi.CookSystemIslandHiderActivity",
+        "cook.glass.CookFrameRateActivity",
+        "cook.siri.CookSiriFeatureDemoActivity",
+        "cook.siri.CookSiriAiActivity",
+        "cook.ios27.CookAccountActivity",
+        "cook.navigation.CookAboutActivity",
+        "cook.ios27.CookSupportActivity",
+        "com.dynamicisland.notchscreenview.activity.OuterDialogTransparentActivity",
+        "com.dynamicisland.notchscreenview.activity.MusicBlockAppsActivity",
+        "com.dynamicisland.notchscreenview.activity.BorderAnimationActivity",
+        "com.dynamicisland.notchscreenview.activity.BaseActivity",
+        "com.dynamicisland.notchscreenview.activity.ExploreNewActivity",
+        "com.dynamicisland.notchscreenview.activity.WeatherActivity",
+        "com.dynamicisland.notchscreenview.activity.SmallChargingNotchAnimActivity",
+        "com.dynamicisland.notchscreenview.activity.LiveAlertsActivity",
+        "com.dynamicisland.notchscreenview.activity.BluetoothActivity",
+        "com.dynamicisland.notchscreenview.activity.DisablePopupsActivity",
+        "com.dynamicisland.notchscreenview.activity.HelpActivity",
+        "com.dynamicisland.notchscreenview.service.CallEndSummaryScreen",
+        "com.dynamicisland.notchscreenview.service.CallHistoryScreen",
+        "com.dynamicisland.notchscreenview.service.UserCallHistoryActivity",
+        "com.dynamicisland.notchscreenview.activity.NotchAutoKillActivity",
+        "com.dynamicisland.notchscreenview.activity.WhatsUseActivity",
+        "com.dynamicisland.notchscreenview.activity.FAQActivity",
+        "com.dynamicisland.notchscreenview.activity.ShowImageWhatsUseActivity",
+        "com.dynamicisland.notchscreenview.activity.OtherNotchSettingsActivity",
+        "com.dynamicisland.notchscreenview.activity.HideNotchAppActivity",
+        "com.dynamicisland.notchscreenview.activity.DrawOverPopupActivity",
+        "com.dynamicisland.notchscreenview.activity.WechatReturnActivity",
+        "com.dynamicisland.notchscreenview.activity.QuickSettingsActivity",
+        "com.dynamicisland.notchscreenview.activity.FeedbackActivity",
+        "com.dynamicisland.notchscreenview.activity.PermissionActivity",
+        "com.dynamicisland.notchscreenview.activity.DynamicInfoActivity",
+        "com.dynamicisland.notchscreenview.activity.SplashActivity",
+        "com.dynamicisland.notchscreenview.activity.DisplayActivity",
+        "com.dynamicisland.notchscreenview.activity.NotchByAppColorActivity",
+        "com.dynamicisland.notchscreenview.activity.NotificationActivity",
+        "com.dynamicisland.notchscreenview.activity.MainActivity",
+        "com.dynamicisland.notchscreenview.activity.MultiActionActivity",
+        "com.dynamicisland.notchscreenview.activity.BatteryInfoActivity",
+        "com.dynamicisland.notchscreenview.activity.MusicActivity",
+        "com.dynamicisland.notchscreenview.activity.CallActivity",
+        "com.dynamicisland.notchscreenview.activity.BlockedNotificationAppsActivity"
+      ],
+      "serviceList": [
+        "com.dynamicisland.notchscreenview.service.ChargingService",
+        "com.dynamicisland.notchscreenview.service.FloatingNotifService",
+        "com.dynamicisland.notchscreenview.service.FloatingCallScreeningService",
+        "com.dynamicisland.notchscreenview.service.MyAccesibilityService",
+        "androidx.room.MultiInstanceInvalidationService",
+        "androidx.work.impl.background.systemalarm.SystemAlarmService",
+        "androidx.work.impl.background.systemjob.SystemJobService",
+        "androidx.work.impl.foreground.SystemForegroundService"
+      ],
+      "receiverList": [
+        "com.dynamicisland.notchscreenview.service.ChargingService$PowerConnectionReceiver",
+        "com.dynamicisland.notchscreenview.BootReceiver",
+        "androidx.work.impl.utils.ForceStopRunnable$BroadcastReceiver",
+        "androidx.work.impl.background.systemalarm.ConstraintProxy$BatteryChargingProxy",
+        "androidx.work.impl.background.systemalarm.ConstraintProxy$BatteryNotLowProxy",
+        "androidx.work.impl.background.systemalarm.ConstraintProxy$StorageNotLowProxy",
+        "androidx.work.impl.background.systemalarm.ConstraintProxy$NetworkStateProxy",
+        "androidx.work.impl.background.systemalarm.RescheduleReceiver",
+        "androidx.work.impl.background.systemalarm.ConstraintProxyUpdateReceiver",
+        "androidx.work.impl.diagnostics.DiagnosticsReceiver",
+        "androidx.profileinstaller.ProfileInstallReceiver"
+      ],
+      "providerList": [
+        "androidx.core.content.FileProvider",
+        "androidx.startup.InitializationProvider"
+      ],
+      "actions": {
+        "com.dynamicisland.notchscreenview.activity.WechatReturnActivity": [
+          "android.intent.action.VIEW"
+        ],
+        "com.dynamicisland.notchscreenview.activity.SplashActivity": [
+          "android.intent.action.MAIN"
+        ],
+        "com.dynamicisland.notchscreenview.service.ChargingService": [
+          "service.ChargingBaCaService"
+        ],
+        "com.dynamicisland.notchscreenview.service.ChargingService$PowerConnectionReceiver": [
+          "android.intent.action.ACTION_POWER_CONNECTED",
+          "android.intent.action.ACTION_POWER_DISCONNECTED",
+          "android.intent.action.BATTERY_CHANGED"
+        ],
+        "com.dynamicisland.notchscreenview.service.FloatingNotifService": [
+          "android.service.notification.NotificationListenerService"
+        ],
+        "com.dynamicisland.notchscreenview.service.FloatingCallScreeningService": [
+          "android.telecom.CallScreeningService"
+        ],
+        "com.dynamicisland.notchscreenview.service.MyAccesibilityService": [
+          "android.accessibilityservice.AccessibilityService"
+        ],
+        "com.dynamicisland.notchscreenview.BootReceiver": [
+          "android.intent.action.BOOT_COMPLETED"
+        ],
+        "androidx.work.impl.background.systemalarm.ConstraintProxy$BatteryChargingProxy": [
+          "android.intent.action.ACTION_POWER_CONNECTED",
+          "android.intent.action.ACTION_POWER_DISCONNECTED"
+        ],
+        "androidx.work.impl.background.systemalarm.ConstraintProxy$BatteryNotLowProxy": [
+          "android.intent.action.BATTERY_OKAY",
+          "android.intent.action.BATTERY_LOW"
+        ],
+        "androidx.work.impl.background.systemalarm.ConstraintProxy$StorageNotLowProxy": [
+          "android.intent.action.DEVICE_STORAGE_LOW",
+          "android.intent.action.DEVICE_STORAGE_OK"
+        ],
+        "androidx.work.impl.background.systemalarm.ConstraintProxy$NetworkStateProxy": [
+          "android.net.conn.CONNECTIVITY_CHANGE"
+        ],
+        "androidx.work.impl.background.systemalarm.RescheduleReceiver": [
+          "android.intent.action.BOOT_COMPLETED",
+          "android.intent.action.TIME_SET",
+          "android.intent.action.TIMEZONE_CHANGED"
+        ],
+        "androidx.work.impl.background.systemalarm.ConstraintProxyUpdateReceiver": [
+          "androidx.work.impl.background.systemalarm.UpdateProxies"
+        ],
+        "androidx.work.impl.diagnostics.DiagnosticsReceiver": [
+          "androidx.work.diagnostics.REQUEST_DIAGNOSTICS"
+        ],
+        "androidx.profileinstaller.ProfileInstallReceiver": [
+          "androidx.profileinstaller.action.INSTALL_PROFILE",
+          "androidx.profileinstaller.action.SKIP_FILE",
+          "androidx.profileinstaller.action.SAVE_PROFILE",
+          "androidx.profileinstaller.action.BENCHMARK_OPERATION"
+        ]
+      }
+    },
+    {
+      "file": "超级岛PRO-液态光球超级小爱-V6.7.3.apk",
+      "label": "超级岛PRO-液态光球超级小爱-V6.7.3",
+      "pkg": "com.superislandpro.cook",
+      "versionName": "6.7.3",
+      "versionCode": "67016",
+      "minSdk": "26",
+      "targetSdk": "35",
+      "size": 45041478,
+      "categories": [
+        "灵动岛/悬浮"
+      ],
+      "mapsTo": [
+        "IslandPush（灵动岛 / 悬浮窗 / 实时活动）"
+      ],
+      "feature": "灵动岛/悬浮窗",
+      "permCount": 41,
+      "activities": 44,
+      "services": 8,
+      "receivers": 11,
+      "providers": 2,
+      "dex": 9,
+      "libSo": 3,
+      "magisk": false,
+      "xposed": false,
+      "kotlin": true,
+      "embedded": [],
+      "permissions": [
+        "android.permission.INTERNET",
+        "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.ACCESS_FINE_LOCATION",
+        "android.permission.ACCESS_WIFI_STATE",
+        "android.permission.CHANGE_WIFI_STATE",
+        "android.permission.BLUETOOTH",
+        "android.permission.BLUETOOTH_ADMIN",
+        "android.permission.MODIFY_AUDIO_SETTINGS",
+        "android.permission.CAMERA",
+        "android.permission.FLASHLIGHT",
+        "android.permission.BLUETOOTH_CONNECT",
+        "android.permission.BLUETOOTH_SCAN",
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.RECEIVE_BOOT_COMPLETED",
+        "android.permission.CALL_PHONE",
+        "android.permission.ANSWER_PHONE_CALLS",
+        "android.permission.READ_PHONE_STATE",
+        "android.permission.READ_CONTACTS",
+        "android.permission.VIBRATE",
+        "android.permission.SYSTEM_OVERLAY_WINDOW",
+        "android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS",
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.ACCESS_NOTIFICATION_POLICY",
+        "android.permission.WAKE_LOCK",
+        "android.permission.READ_PHONE_NUMBERS",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.DETECT_SCREEN_CAPTURE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "com.android.alarm.permission.SET_ALARM",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.ACTIVITY_RECOGNITION",
+        "miui.permission.READ_STEPS",
+        "com.mi.health.permission.DEFAULT_READ_DATA",
+        "android.permission.WRITE_SETTINGS",
+        "android.permission.PACKAGE_USAGE_STATS",
+        "android.permission.GET_TASKS",
+        "android.permission.BROADCAST_CLOSE_SYSTEM_DIALOGS",
+        "android.permission.ACCESS_NETWORK_STATE",
+        "android.permission.READ_BASIC_PHONE_STATE",
+        "android.permission.FOREGROUND_SERVICE",
+        "com.superislandpro.cook.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+      ],
+      "activityList": [
+        "cook.xiaomi.CookXiaomiPersonalizationActivity",
+        "cook.xiaomi.CookSystemIslandHiderActivity",
+        "cook.glass.CookFrameRateActivity",
+        "cook.siri.CookSiriFeatureDemoActivity",
+        "cook.siri.CookSiriAiActivity",
+        "cook.ios27.CookAccountActivity",
+        "cook.navigation.CookAboutActivity",
+        "cook.ios27.CookSupportActivity",
+        "com.dynamicisland.notchscreenview.activity.OuterDialogTransparentActivity",
+        "com.dynamicisland.notchscreenview.activity.MusicBlockAppsActivity",
+        "com.dynamicisland.notchscreenview.activity.BorderAnimationActivity",
+        "com.dynamicisland.notchscreenview.activity.BaseActivity",
+        "com.dynamicisland.notchscreenview.activity.ExploreNewActivity",
+        "com.dynamicisland.notchscreenview.activity.WeatherActivity",
+        "com.dynamicisland.notchscreenview.activity.SmallChargingNotchAnimActivity",
+        "com.dynamicisland.notchscreenview.activity.LiveAlertsActivity",
+        "com.dynamicisland.notchscreenview.activity.BluetoothActivity",
+        "com.dynamicisland.notchscreenview.activity.DisablePopupsActivity",
+        "com.dynamicisland.notchscreenview.activity.HelpActivity",
+        "com.dynamicisland.notchscreenview.service.CallEndSummaryScreen",
+        "com.dynamicisland.notchscreenview.service.CallHistoryScreen",
+        "com.dynamicisland.notchscreenview.service.UserCallHistoryActivity",
+        "com.dynamicisland.notchscreenview.activity.NotchAutoKillActivity",
+        "com.dynamicisland.notchscreenview.activity.WhatsUseActivity",
+        "com.dynamicisland.notchscreenview.activity.FAQActivity",
+        "com.dynamicisland.notchscreenview.activity.ShowImageWhatsUseActivity",
+        "com.dynamicisland.notchscreenview.activity.OtherNotchSettingsActivity",
+        "com.dynamicisland.notchscreenview.activity.HideNotchAppActivity",
+        "com.dynamicisland.notchscreenview.activity.DrawOverPopupActivity",
+        "com.dynamicisland.notchscreenview.activity.WechatReturnActivity",
+        "com.dynamicisland.notchscreenview.activity.QuickSettingsActivity",
+        "com.dynamicisland.notchscreenview.activity.FeedbackActivity",
+        "com.dynamicisland.notchscreenview.activity.PermissionActivity",
+        "com.dynamicisland.notchscreenview.activity.DynamicInfoActivity",
+        "com.dynamicisland.notchscreenview.activity.SplashActivity",
+        "com.dynamicisland.notchscreenview.activity.DisplayActivity",
+        "com.dynamicisland.notchscreenview.activity.NotchByAppColorActivity",
+        "com.dynamicisland.notchscreenview.activity.NotificationActivity",
+        "com.dynamicisland.notchscreenview.activity.MainActivity",
+        "com.dynamicisland.notchscreenview.activity.MultiActionActivity",
+        "com.dynamicisland.notchscreenview.activity.BatteryInfoActivity",
+        "com.dynamicisland.notchscreenview.activity.MusicActivity",
+        "com.dynamicisland.notchscreenview.activity.CallActivity",
+        "com.dynamicisland.notchscreenview.activity.BlockedNotificationAppsActivity"
+      ],
+      "serviceList": [
+        "com.dynamicisland.notchscreenview.service.ChargingService",
+        "com.dynamicisland.notchscreenview.service.FloatingNotifService",
+        "com.dynamicisland.notchscreenview.service.FloatingCallScreeningService",
+        "com.dynamicisland.notchscreenview.service.MyAccesibilityService",
+        "androidx.room.MultiInstanceInvalidationService",
+        "androidx.work.impl.background.systemalarm.SystemAlarmService",
+        "androidx.work.impl.background.systemjob.SystemJobService",
+        "androidx.work.impl.foreground.SystemForegroundService"
+      ],
+      "receiverList": [
+        "com.dynamicisland.notchscreenview.service.ChargingService$PowerConnectionReceiver",
+        "com.dynamicisland.notchscreenview.BootReceiver",
+        "androidx.work.impl.utils.ForceStopRunnable$BroadcastReceiver",
+        "androidx.work.impl.background.systemalarm.ConstraintProxy$BatteryChargingProxy",
+        "androidx.work.impl.background.systemalarm.ConstraintProxy$BatteryNotLowProxy",
+        "androidx.work.impl.background.systemalarm.ConstraintProxy$StorageNotLowProxy",
+        "androidx.work.impl.background.systemalarm.ConstraintProxy$NetworkStateProxy",
+        "androidx.work.impl.background.systemalarm.RescheduleReceiver",
+        "androidx.work.impl.background.systemalarm.ConstraintProxyUpdateReceiver",
+        "androidx.work.impl.diagnostics.DiagnosticsReceiver",
+        "androidx.profileinstaller.ProfileInstallReceiver"
+      ],
+      "providerList": [
+        "androidx.core.content.FileProvider",
+        "androidx.startup.InitializationProvider"
+      ],
+      "actions": {
+        "com.dynamicisland.notchscreenview.activity.WechatReturnActivity": [
+          "android.intent.action.VIEW"
+        ],
+        "com.dynamicisland.notchscreenview.activity.SplashActivity": [
+          "android.intent.action.MAIN"
+        ],
+        "com.dynamicisland.notchscreenview.service.ChargingService": [
+          "service.ChargingBaCaService"
+        ],
+        "com.dynamicisland.notchscreenview.service.ChargingService$PowerConnectionReceiver": [
+          "android.intent.action.ACTION_POWER_CONNECTED",
+          "android.intent.action.ACTION_POWER_DISCONNECTED",
+          "android.intent.action.BATTERY_CHANGED"
+        ],
+        "com.dynamicisland.notchscreenview.service.FloatingNotifService": [
+          "android.service.notification.NotificationListenerService"
+        ],
+        "com.dynamicisland.notchscreenview.service.FloatingCallScreeningService": [
+          "android.telecom.CallScreeningService"
+        ],
+        "com.dynamicisland.notchscreenview.service.MyAccesibilityService": [
+          "android.accessibilityservice.AccessibilityService"
+        ],
+        "com.dynamicisland.notchscreenview.BootReceiver": [
+          "android.intent.action.BOOT_COMPLETED"
+        ],
+        "androidx.work.impl.background.systemalarm.ConstraintProxy$BatteryChargingProxy": [
+          "android.intent.action.ACTION_POWER_CONNECTED",
+          "android.intent.action.ACTION_POWER_DISCONNECTED"
+        ],
+        "androidx.work.impl.background.systemalarm.ConstraintProxy$BatteryNotLowProxy": [
+          "android.intent.action.BATTERY_OKAY",
+          "android.intent.action.BATTERY_LOW"
+        ],
+        "androidx.work.impl.background.systemalarm.ConstraintProxy$StorageNotLowProxy": [
+          "android.intent.action.DEVICE_STORAGE_LOW",
+          "android.intent.action.DEVICE_STORAGE_OK"
+        ],
+        "androidx.work.impl.background.systemalarm.ConstraintProxy$NetworkStateProxy": [
+          "android.net.conn.CONNECTIVITY_CHANGE"
+        ],
+        "androidx.work.impl.background.systemalarm.RescheduleReceiver": [
+          "android.intent.action.BOOT_COMPLETED",
+          "android.intent.action.TIME_SET",
+          "android.intent.action.TIMEZONE_CHANGED"
+        ],
+        "androidx.work.impl.background.systemalarm.ConstraintProxyUpdateReceiver": [
+          "androidx.work.impl.background.systemalarm.UpdateProxies"
+        ],
+        "androidx.work.impl.diagnostics.DiagnosticsReceiver": [
+          "androidx.work.diagnostics.REQUEST_DIAGNOSTICS"
+        ],
+        "androidx.profileinstaller.ProfileInstallReceiver": [
+          "androidx.profileinstaller.action.INSTALL_PROFILE",
+          "androidx.profileinstaller.action.SKIP_FILE",
+          "androidx.profileinstaller.action.SAVE_PROFILE",
+          "androidx.profileinstaller.action.BENCHMARK_OPERATION"
+        ]
+      }
+    },
+    {
+      "file": "黑阈_4.2.26.apk",
+      "label": "黑阈_4.2.26",
+      "pkg": "me.piebridge.brevent",
+      "versionName": "4.2.26",
+      "versionCode": "530",
+      "minSdk": "23",
+      "targetSdk": "35",
+      "size": 2019930,
+      "categories": [
+        "应用冻结"
+      ],
+      "mapsTo": [
+        "TweakManager（应用冻结 / 停用）"
+      ],
+      "feature": "应用冻结",
+      "permCount": 11,
+      "activities": 13,
+      "services": 1,
+      "receivers": 6,
+      "providers": 3,
+      "dex": 1,
+      "libSo": 12,
+      "magisk": false,
+      "xposed": false,
+      "kotlin": true,
+      "embedded": [],
+      "permissions": [
+        "android.permission.QUERY_ALL_PACKAGES",
+        "android.permission.INTERNET",
+        "android.permission.ACCESS_NETWORK_STATE",
+        "android.permission.RECEIVE_BOOT_COMPLETED",
+        "android.permission.READ_LOGS",
+        "android.permission.PACKAGE_USAGE_STATS",
+        "android.permission.FOREGROUND_SERVICE",
+        "com.android.launcher.permission.INSTALL_SHORTCUT",
+        "android.permission.DUMP",
+        "android.permission.POST_NOTIFICATIONS",
+        "com.android.vending.BILLING"
+      ],
+      "activityList": [
+        "me.piebridge.brevent.ui.BreventActivity",
+        "me.piebridge.brevent.ui.BreventSettings",
+        "me.piebridge.brevent.ui.BreventLauncher",
+        "me.piebridge.brevent.ui.BreventGuide",
+        "me.piebridge.brevent.ui.BreventOps",
+        "me.piebridge.brevent.ui.BreventOps2",
+        "me.piebridge.brevent.ui.BreventCmd",
+        "me.piebridge.brevent.ui.BreventLicenses",
+        "me.piebridge.brevent.ui.BreventShortcutInstant",
+        "android.app.NativeActivity",
+        "me.piebridge.payment.WxApiActivity",
+        "me.piebridge.brevent.wxapi.WXEntryActivity",
+        "me.piebridge.brevent.wxapi.WXPayEntryActivity"
+      ],
+      "serviceList": [
+        "me.piebridge.brevent.ui.BreventIntentService"
+      ],
+      "receiverList": [
+        "me.piebridge.brevent.ui.BreventUsbReceiver",
+        "me.piebridge.brevent.ui.BreventBootReceiver",
+        "me.piebridge.brevent.ui.BreventDirectBootReceiver",
+        "me.piebridge.brevent.ui.BreventServerReceiver",
+        "me.piebridge.brevent.ui.PairReceiver",
+        "androidx.profileinstaller.ProfileInstallReceiver"
+      ],
+      "providerList": [
+        "io.jianyu.stats.StatsFileProvider",
+        "me.piebridge.brevent.ui.BreventBinderProvider",
+        "androidx.startup.InitializationProvider"
+      ],
+      "actions": {
+        "me.piebridge.brevent.ui.BreventActivity": [
+          "android.intent.action.MAIN"
+        ],
+        "me.piebridge.brevent.ui.BreventCmd": [
+          "me.piebridge.brevent.intent.action.COMMAND",
+          "me.piebridge.brevent.intent.action.DEVELOPER"
+        ],
+        "me.piebridge.brevent.ui.BreventLicenses": [
+          "me.piebridge.brevent.intent.action.VIEW_LICENSE"
+        ],
+        "me.piebridge.brevent.ui.BreventShortcutInstant": [
+          "android.intent.action.CREATE_SHORTCUT"
+        ],
+        "me.piebridge.brevent.ui.BreventUsbReceiver": [
+          "android.hardware.usb.action.USB_STATE"
+        ],
+        "me.piebridge.brevent.ui.BreventBootReceiver": [
+          "android.intent.action.BOOT_COMPLETED"
+        ],
+        "me.piebridge.brevent.ui.BreventDirectBootReceiver": [
+          "android.intent.action.LOCKED_BOOT_COMPLETED"
+        ],
+        "me.piebridge.brevent.ui.BreventServerReceiver": [
+          "me.piebridge.brevent.intent.action.HOME_TID",
+          "me.piebridge.brevent.intent.action.ADD_PACKAGE",
+          "me.piebridge.brevent.intent.action.BREVENT"
+        ],
+        "me.piebridge.brevent.ui.PairReceiver": [
+          "me.piebridge.brevent.intent.action.PAIR"
+        ],
+        "androidx.profileinstaller.ProfileInstallReceiver": [
+          "androidx.profileinstaller.action.INSTALL_PROFILE",
+          "androidx.profileinstaller.action.SKIP_FILE",
+          "androidx.profileinstaller.action.SAVE_PROFILE",
+          "androidx.profileinstaller.action.BENCHMARK_OPERATION"
+        ]
+      }
+    }
+  ]
+}

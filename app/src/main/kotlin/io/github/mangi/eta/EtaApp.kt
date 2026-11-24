@@ -58,6 +58,8 @@ class EtaApp : Application(), XposedServiceHelper.OnServiceListener {
         // 实况通知（NoticeFlow）上岛：主进程启动时推送一段实况内容（宿主未安装/未放行时静默失败）
         IslandPush.push(this, sessionId = packageName, title = "Eta Duo", text = "已接入实况通知上岛")
         TerminalRuntime.initialize(this)
+        // 墨云工具箱（原 MoYun-Workbox）随宿主初始化：日志、偏好、提权、实况通知与原生后端
+        com.dlam.work.ToolboxBootstrap.init(this)
         RootAccess.initialize(this)
         // Shizuku 降级提权：仅注册监听与状态刷新，不弹授权框
         ShizukuAccess.initialize()

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <external-files-path name="moyun_ext_files" path="." />
+    <cache-path name="moyun_cache" path="." />
+    <files-path name="moyun_files" path="." />
+    <external-cache-path name="moyun_ext_cache" path="." />
+</paths>

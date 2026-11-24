@@ -1,0 +1,21 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- 云盾主体：白色盾牌 -->
+    <path
+        android:fillColor="#F7FFFFFF"
+        android:pathData="M54,25 C64,30 73,32 78,33.5 V55 C78,67.5 68,75.5 54,81.5 C40,75.5 30,67.5 30,55 V33.5 C35,32 44,30 54,25 Z" />
+    <!-- 盾内云形（墨云） -->
+    <path
+        android:fillColor="#FF1A2A7A"
+        android:pathData="M44,57 a8,8 0 0 1 2.5,-15.5 a10.5,10.5 0 0 1 20,-1 a7,7 0 0 1 5.5,13 z" />
+    <path
+        android:fillColor="#FF1A2A7A"
+        android:pathData="M41,57 h30 a4.5,4.5 0 0 1 0,9 h-30 a4.5,4.5 0 0 1 0,-9 z" />
+    <!-- 凝光点 -->
+    <path
+        android:fillColor="#FF25E3FF"
+        android:pathData="M76,30 m-4.2,0 a4.2,4.2 0 1,0 8.4,0 a4.2,4.2 0 1,0 -8.4,0" />
+</vector>

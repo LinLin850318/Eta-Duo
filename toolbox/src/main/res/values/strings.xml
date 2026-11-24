@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">墨云工具箱</string>
+    <string name="app_name_en">MoYunToolbox</string>
+    <string name="accessibility_desc">墨云工具箱无障碍服务：用于手势模拟、界面元素分析与自动化桥接（如侧键、敲击背面等）。所有操作均在本地完成，不上传任何数据。</string>
+</resources>

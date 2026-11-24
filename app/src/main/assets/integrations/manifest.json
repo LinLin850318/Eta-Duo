@@ -1,0 +1,171 @@
+{
+  "schemaVersion": 1,
+  "updated": "2026-11-24",
+  "items": [
+    {
+      "id": "operit",
+      "repo": "https://github.com/AAswordman/Operit",
+      "path": "integrations/operit",
+      "stack": "Android / Kotlin",
+      "capability": "端侧 AI 智能体应用：工具编排、无障碍与自动化操作能力",
+      "license": [
+        "Apache-2.0"
+      ],
+      "commit": "7a39941bad80209973c535046a18195c5da9e647"
+    },
+    {
+      "id": "dsh-std",
+      "repo": "https://github.com/ccch1mneyyy/dsh-std",
+      "path": "integrations/dsh-std",
+      "stack": "TypeScript 单体仓",
+      "capability": "DSH 生态标准库与运行时契约（插件/工具/协议基础）",
+      "license": [
+        "MIT"
+      ],
+      "commit": "51240fe7e549b1948464844e336d5a6f7241b755"
+    },
+    {
+      "id": "dsh-ecosystem-spec",
+      "repo": "https://github.com/ccch1mneyyy/dsh-ecosystem-spec",
+      "path": "integrations/dsh-ecosystem-spec",
+      "stack": "TypeScript / 规范",
+      "capability": "生态规范、适配器矩阵与一致性测试套件",
+      "license": [
+        "MIT"
+      ],
+      "commit": "e5b58aead0454e5f5361c17329c11ae1c2c0a3b2"
+    },
+    {
+      "id": "dsh-auth",
+      "repo": "https://github.com/ccch1mneyyy/dsh-auth",
+      "path": "integrations/dsh-auth",
+      "stack": "TypeScript",
+      "capability": "DSH 认证与凭据管理插件",
+      "license": [
+        "MIT"
+      ],
+      "commit": "ec9df046cf85509bfdaa540320501c63d261e473"
+    },
+    {
+      "id": "dsh-ops",
+      "repo": "https://github.com/ccch1mneyyy/dsh-ops",
+      "path": "integrations/dsh-ops",
+      "stack": "TypeScript / 原生",
+      "capability": "运维侧插件集：进程、资源与远程执行",
+      "license": [
+        "MIT"
+      ],
+      "commit": "e24282070796e0db72a17d1f9587486415c3b3ba"
+    },
+    {
+      "id": "dsh-context",
+      "repo": "https://github.com/ccch1mneyyy/dsh-context",
+      "path": "integrations/dsh-context",
+      "stack": "TypeScript",
+      "capability": "上下文管理与记忆注入插件",
+      "license": [
+        "MIT"
+      ],
+      "commit": "4266fed2d745dbbaf01da0a2106e74a2ee6b0432"
+    },
+    {
+      "id": "dsh-ego-browser",
+      "repo": "https://github.com/ccch1mneyyy/dsh-ego-browser",
+      "path": "integrations/dsh-ego-browser",
+      "stack": "TypeScript",
+      "capability": "浏览器自动化插件（单窗口会话与页面操作）",
+      "license": [
+        "MIT"
+      ],
+      "commit": "aecd7d8ab233af12ae5416ab181c2cae968e5807"
+    },
+    {
+      "id": "dsh-blender-plugin",
+      "repo": "https://github.com/ccch1mneyyy/dsh-blender-plugin",
+      "path": "integrations/dsh-blender-plugin",
+      "stack": "Python / TypeScript",
+      "capability": "Blender 侧 DSH 插件与桥接",
+      "license": [
+        "MIT"
+      ],
+      "commit": "47a15d9410d6c86ac1ff42d1c68996f86b3c0c3d"
+    },
+    {
+      "id": "dsh-tui-vscode",
+      "repo": "https://github.com/ccch1mneyyy/dsh-tui-vscode",
+      "path": "integrations/dsh-tui-vscode",
+      "stack": "TypeScript / VS Code",
+      "capability": "终端 TUI 与 VS Code 集成前端",
+      "license": [
+        "MIT"
+      ],
+      "commit": "e2324f1106414c5dcd1457784070f64e573391bf"
+    },
+    {
+      "id": "ds-harness-remote",
+      "repo": "https://github.com/ccch1mneyyy/ds-harness-remote",
+      "path": "integrations/ds-harness-remote",
+      "stack": "Node.js",
+      "capability": "远程执行 harness 与插件宿主",
+      "license": [
+        "MIT"
+      ],
+      "commit": "bad482c697beb3a9a08d6629fb8677747f504662"
+    },
+    {
+      "id": "dsh-go-market",
+      "repo": "https://github.com/ccch1mneyyy/dsh-go-market",
+      "path": "integrations/dsh-go-market",
+      "stack": "TypeScript",
+      "capability": "Go 能力市场与插件目录/校验",
+      "license": [
+        "MIT"
+      ],
+      "commit": "c88fe50fd920d5e63f1fc9070f7343eeb13f74a5"
+    },
+    {
+      "id": "deepseek-bot",
+      "repo": "https://github.com/ccch1mneyyy/DeepSeek-Bot",
+      "path": "integrations/deepseek-bot",
+      "stack": "Python / Docker",
+      "capability": "机器人服务端：对话编排与工具调用",
+      "license": [
+        "MIT"
+      ],
+      "commit": "e13bc3419d2695a509520d850a07e63f05c34e07"
+    },
+    {
+      "id": "voyager",
+      "repo": "https://github.com/ccch1mneyyy/voyager",
+      "path": "integrations/voyager",
+      "stack": "TypeScript / 浏览器扩展",
+      "capability": "多模型浏览器侧智能体扩展",
+      "license": [
+        "AGPL-3.0"
+      ],
+      "commit": "c55ac8dbea9ce8a1940268fbbcb4d1ff4c542f48"
+    },
+    {
+      "id": "voyager-cli",
+      "repo": "https://github.com/ccch1mneyyy/voyager-cli",
+      "path": "integrations/voyager-cli",
+      "stack": "TypeScript",
+      "capability": "Voyager 的命令行宿主",
+      "license": [
+        "AGPL-3.0"
+      ],
+      "commit": "0037a70672418a0234867af8db6b3ab4f3bbb3a4"
+    },
+    {
+      "id": "dsh-go",
+      "repo": "https://github.com/ccch1mneyyy/dsh-Go",
+      "path": "integrations/dsh-go",
+      "stack": "Go",
+      "capability": "DSH Go 版内核与本地服务",
+      "license": [
+        "MIT"
+      ],
+      "commit": ""
+    }
+  ]
+}

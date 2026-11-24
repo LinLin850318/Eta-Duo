@@ -224,15 +224,69 @@ private fun SettingsPageContent(
         EtaApp.addServiceStateListener(listener, notifyImmediately = true)
         onDispose { EtaApp.removeServiceStateListener(listener) }
     }
+    var showIntegrationSheet by remember { mutableStateOf(false) }
+    val integrationEntries = remember {
+        io.github.mangi.eta.integration.IntegrationCatalog.load(context)
+    }
+
     val powerAssistantTargets = PowerAssistantTarget.entries
     val powerAssistantItems = powerAssistantTargets.map { target ->
         DropdownItem(text = target.displayName(context))
+    }
+
+    if (showIntegrationSheet) {
+        IntegrationSheet(entries = integrationEntries, onDismiss = { showIntegrationSheet = false })
     }
 
     MiuixScaffoldPage(
         title = stringResource(R.string.ui_set_up_7debf9),
         onBack = onBack,
     ) {
+            // ── 开源生态（上游仓库纳入）────────────────────────────────
+            item(key = "section_integrations") {
+                EtaPreferenceGroupTitle("开源生态")
+                EtaPreferenceGroup {
+                    EtaArrowPreference(
+                        title = "生态与插件（${integrationEntries.size}）",
+                        summary = "DSH / Voyager / Operit 等上游仓库已随仓引入",
+                        startAction = {
+                            EtaPreferenceIcon(
+                                icon = Icons.Rounded.Extension,
+                                tint = EtaPreferenceColors.Violet,
+                            )
+                        },
+                        onClick = { showIntegrationSheet = true },
+                    )
+                }
+            }
+
+            // ── 墨云工具箱（并入模块）────────────────────────────────────
+            item(key = "section_toolbox") {
+                EtaPreferenceGroupTitle("墨云工具箱")
+                EtaPreferenceGroup {
+                    EtaArrowPreference(
+                        title = "打开工具箱",
+                        summary = "文件、进程、网络、提权、实况通知等本地工具集合",
+                        startAction = {
+                            EtaPreferenceIcon(
+                                icon = Icons.Rounded.Inventory,
+                                tint = EtaPreferenceColors.Blue,
+                            )
+                        },
+                        onClick = {
+                            runCatching {
+                                context.startActivity(
+                                    Intent().setClassName(
+                                        context.packageName,
+                                        "com.dlam.work.MainActivity",
+                                    ),
+                                )
+                            }
+                        },
+                    )
+                }
+            }
+
             // ── LLM 提供商 ──────────────────────────────────────────────
             item(key = "section_agent") {
                 EtaPreferenceGroupTitle(stringResource(R.string.settings_llm_providers))

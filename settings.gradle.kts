@@ -34,3 +34,5 @@ dependencyResolutionManagement {
 rootProject.name = "Eta"
 include(":app")
 include(":noticeflow-sdk")
+include(":toolbox")
+include(":moyun-ui")

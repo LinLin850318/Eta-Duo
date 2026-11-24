@@ -1,0 +1,59 @@
+[submodule "integrations/operit"]
+	path = integrations/operit
+	url = https://github.com/AAswordman/Operit.git
+
+[submodule "integrations/dsh-std"]
+	path = integrations/dsh-std
+	url = https://github.com/ccch1mneyyy/dsh-std.git
+
+[submodule "integrations/dsh-ecosystem-spec"]
+	path = integrations/dsh-ecosystem-spec
+	url = https://github.com/ccch1mneyyy/dsh-ecosystem-spec.git
+
+[submodule "integrations/dsh-auth"]
+	path = integrations/dsh-auth
+	url = https://github.com/ccch1mneyyy/dsh-auth.git
+
+[submodule "integrations/dsh-ops"]
+	path = integrations/dsh-ops
+	url = https://github.com/ccch1mneyyy/dsh-ops.git
+
+[submodule "integrations/dsh-context"]
+	path = integrations/dsh-context
+	url = https://github.com/ccch1mneyyy/dsh-context.git
+
+[submodule "integrations/dsh-ego-browser"]
+	path = integrations/dsh-ego-browser
+	url = https://github.com/ccch1mneyyy/dsh-ego-browser.git
+
+[submodule "integrations/dsh-blender-plugin"]
+	path = integrations/dsh-blender-plugin
+	url = https://github.com/ccch1mneyyy/dsh-blender-plugin.git
+
+[submodule "integrations/dsh-tui-vscode"]
+	path = integrations/dsh-tui-vscode
+	url = https://github.com/ccch1mneyyy/dsh-tui-vscode.git
+
+[submodule "integrations/ds-harness-remote"]
+	path = integrations/ds-harness-remote
+	url = https://github.com/ccch1mneyyy/ds-harness-remote.git
+
+[submodule "integrations/dsh-go-market"]
+	path = integrations/dsh-go-market
+	url = https://github.com/ccch1mneyyy/dsh-go-market.git
+
+[submodule "integrations/deepseek-bot"]
+	path = integrations/deepseek-bot
+	url = https://github.com/ccch1mneyyy/DeepSeek-Bot.git
+
+[submodule "integrations/voyager"]
+	path = integrations/voyager
+	url = https://github.com/ccch1mneyyy/voyager.git
+
+[submodule "integrations/voyager-cli"]
+	path = integrations/voyager-cli
+	url = https://github.com/ccch1mneyyy/voyager-cli.git
+
+[submodule "integrations/dsh-go"]
+	path = integrations/dsh-go
+	url = https://github.com/ccch1mneyyy/dsh-Go.git

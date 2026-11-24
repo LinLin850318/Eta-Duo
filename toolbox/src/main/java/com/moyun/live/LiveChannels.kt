@@ -1,0 +1,87 @@
+package com.moyun.live
+
+/**
+ * 实况通知通道表（生成物）：应用 × 通道 × 系统重要性 → 分组/声音/震动/免打扰策略。
+ */
+object LiveChannels {
+
+    data class Channel(
+        val app: String,
+        val channel: String,
+        val importance: String,
+        val group: String,
+        val sound: Boolean,
+        val vibrate: Boolean,
+        val bypassDnd: Boolean,
+    )
+
+    val all: List<Channel> = listOf(
+        Channel("workbox", "live_default", "IMPORTANCE_DEFAULT", "moyun_live", true, true, false),
+        Channel("workbox", "live_urgent", "IMPORTANCE_HIGH", "moyun_live", true, true, true),
+        Channel("workbox", "live_silent", "IMPORTANCE_DEFAULT", "moyun_live", false, false, false),
+        Channel("workbox", "live_progress", "IMPORTANCE_DEFAULT", "moyun_live", true, true, false),
+        Channel("workbox", "live_delivery", "IMPORTANCE_DEFAULT", "moyun_live", true, true, false),
+        Channel("workbox", "live_call", "IMPORTANCE_HIGH", "moyun_live", true, true, true),
+        Channel("workbox", "live_alert", "IMPORTANCE_HIGH", "moyun_live", true, true, true),
+        Channel("workbox", "live_media", "IMPORTANCE_DEFAULT", "moyun_live", true, true, false),
+        Channel("notebook", "live_default", "IMPORTANCE_DEFAULT", "moyun_live", true, true, false),
+        Channel("notebook", "live_urgent", "IMPORTANCE_HIGH", "moyun_live", true, true, true),
+        Channel("notebook", "live_silent", "IMPORTANCE_DEFAULT", "moyun_live", false, false, false),
+        Channel("notebook", "live_progress", "IMPORTANCE_DEFAULT", "moyun_live", true, true, false),
+        Channel("notebook", "live_delivery", "IMPORTANCE_DEFAULT", "moyun_live", true, true, false),
+        Channel("notebook", "live_call", "IMPORTANCE_HIGH", "moyun_live", true, true, true),
+        Channel("notebook", "live_alert", "IMPORTANCE_HIGH", "moyun_live", true, true, true),
+        Channel("notebook", "live_media", "IMPORTANCE_DEFAULT", "moyun_live", true, true, false),
+        Channel("literature", "live_default", "IMPORTANCE_DEFAULT", "moyun_live", true, true, false),
+        Channel("literature", "live_urgent", "IMPORTANCE_HIGH", "moyun_live", true, true, true),
+        Channel("literature", "live_silent", "IMPORTANCE_DEFAULT", "moyun_live", false, false, false),
+        Channel("literature", "live_progress", "IMPORTANCE_DEFAULT", "moyun_live", true, true, false),
+        Channel("literature", "live_delivery", "IMPORTANCE_DEFAULT", "moyun_live", true, true, false),
+        Channel("literature", "live_call", "IMPORTANCE_HIGH", "moyun_live", true, true, true),
+        Channel("literature", "live_alert", "IMPORTANCE_HIGH", "moyun_live", true, true, true),
+        Channel("literature", "live_media", "IMPORTANCE_DEFAULT", "moyun_live", true, true, false),
+        Channel("weather", "live_default", "IMPORTANCE_DEFAULT", "moyun_live", true, true, false),
+        Channel("weather", "live_urgent", "IMPORTANCE_HIGH", "moyun_live", true, true, true),
+        Channel("weather", "live_silent", "IMPORTANCE_DEFAULT", "moyun_live", false, false, false),
+        Channel("weather", "live_progress", "IMPORTANCE_DEFAULT", "moyun_live", true, true, false),
+        Channel("weather", "live_delivery", "IMPORTANCE_DEFAULT", "moyun_live", true, true, false),
+        Channel("weather", "live_call", "IMPORTANCE_HIGH", "moyun_live", true, true, true),
+        Channel("weather", "live_alert", "IMPORTANCE_HIGH", "moyun_live", true, true, true),
+        Channel("weather", "live_media", "IMPORTANCE_DEFAULT", "moyun_live", true, true, false),
+        Channel("log", "live_default", "IMPORTANCE_DEFAULT", "moyun_live", true, true, false),
+        Channel("log", "live_urgent", "IMPORTANCE_HIGH", "moyun_live", true, true, true),
+        Channel("log", "live_silent", "IMPORTANCE_DEFAULT", "moyun_live", false, false, false),
+        Channel("log", "live_progress", "IMPORTANCE_DEFAULT", "moyun_live", true, true, false),
+        Channel("log", "live_delivery", "IMPORTANCE_DEFAULT", "moyun_live", true, true, false),
+        Channel("log", "live_call", "IMPORTANCE_HIGH", "moyun_live", true, true, true),
+        Channel("log", "live_alert", "IMPORTANCE_HIGH", "moyun_live", true, true, true),
+        Channel("log", "live_media", "IMPORTANCE_DEFAULT", "moyun_live", true, true, false),
+        Channel("console", "live_default", "IMPORTANCE_DEFAULT", "moyun_live", true, true, false),
+        Channel("console", "live_urgent", "IMPORTANCE_HIGH", "moyun_live", true, true, true),
+        Channel("console", "live_silent", "IMPORTANCE_DEFAULT", "moyun_live", false, false, false),
+        Channel("console", "live_progress", "IMPORTANCE_DEFAULT", "moyun_live", true, true, false),
+        Channel("console", "live_delivery", "IMPORTANCE_DEFAULT", "moyun_live", true, true, false),
+        Channel("console", "live_call", "IMPORTANCE_HIGH", "moyun_live", true, true, true),
+        Channel("console", "live_alert", "IMPORTANCE_HIGH", "moyun_live", true, true, true),
+        Channel("console", "live_media", "IMPORTANCE_DEFAULT", "moyun_live", true, true, false),
+        Channel("eta", "live_default", "IMPORTANCE_DEFAULT", "moyun_live", true, true, false),
+        Channel("eta", "live_urgent", "IMPORTANCE_HIGH", "moyun_live", true, true, true),
+        Channel("eta", "live_silent", "IMPORTANCE_DEFAULT", "moyun_live", false, false, false),
+        Channel("eta", "live_progress", "IMPORTANCE_DEFAULT", "moyun_live", true, true, false),
+        Channel("eta", "live_delivery", "IMPORTANCE_DEFAULT", "moyun_live", true, true, false),
+        Channel("eta", "live_call", "IMPORTANCE_HIGH", "moyun_live", true, true, true),
+        Channel("eta", "live_alert", "IMPORTANCE_HIGH", "moyun_live", true, true, true),
+        Channel("eta", "live_media", "IMPORTANCE_DEFAULT", "moyun_live", true, true, false),
+        Channel("noticeflow", "live_default", "IMPORTANCE_DEFAULT", "moyun_live", true, true, false),
+        Channel("noticeflow", "live_urgent", "IMPORTANCE_HIGH", "moyun_live", true, true, true),
+        Channel("noticeflow", "live_silent", "IMPORTANCE_DEFAULT", "moyun_live", false, false, false),
+        Channel("noticeflow", "live_progress", "IMPORTANCE_DEFAULT", "moyun_live", true, true, false),
+        Channel("noticeflow", "live_delivery", "IMPORTANCE_DEFAULT", "moyun_live", true, true, false),
+        Channel("noticeflow", "live_call", "IMPORTANCE_HIGH", "moyun_live", true, true, true),
+        Channel("noticeflow", "live_alert", "IMPORTANCE_HIGH", "moyun_live", true, true, true),
+        Channel("noticeflow", "live_media", "IMPORTANCE_DEFAULT", "moyun_live", true, true, false),
+    )
+    const val COUNT: Int = 64
+
+    fun forApp(app: String): List<Channel> = all.filter { it.app == app }
+}
