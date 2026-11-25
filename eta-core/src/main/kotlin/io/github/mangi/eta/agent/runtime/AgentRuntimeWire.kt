@@ -1,6 +1,7 @@
 package io.github.mangi.eta.agent.runtime
 
 import io.github.mangi.eta.agent.model.AgentContextSnapshot
+import io.github.mangi.eta.core.AppIdentity
 import io.github.mangi.eta.agent.model.AssistantScreenContextProjection
 
 import android.content.ComponentName
@@ -87,7 +88,7 @@ internal object AgentRuntimeWire {
      * 而非代码 namespace（io.github.mangi.eta）。否则显式 ComponentName 指向不存在的包，
      * bindService 永远失败（表现为「Agent Runtime 服务绑定失败」）。
      */
-    private val applicationId: String get() = io.github.mangi.eta.BuildConfig.APPLICATION_ID
+    private val applicationId: String get() = AppIdentity.packageName
     private const val SERVICE_CLASS = "io.github.mangi.eta.agent.runtime.AgentRuntimeService"
 
     private const val KEY_TYPE = "type"

@@ -1,5 +1,5 @@
 plugins {
-    alias(libs.plugins.android.application)
+    id("com.android.library")
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.ksp)
@@ -14,7 +14,11 @@ java {
 android {
     buildFeatures { aidl = true }
     namespace = "io.github.mangi.eta"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 2
+        }
+    }
     ndkVersion = libs.versions.ndk.get()
 
     // 从源码构建本地推理原生库：llama.cpp（GGUF 后端）+ libduogguf（JNI 桥）
@@ -25,24 +29,23 @@ android {
     }
 
     defaultConfig {
-        // Eta Duo：独立包名，可与原版 Eta 共存安装
-        applicationId = "com.eta.duo.dlam"
+        // 核心能力库：由宿主应用（:workbox）决定 applicationId 与版本
         minSdk = 34
-        targetSdk = 37
-        versionCode = 45
-        versionName = "0.2.0-beta"
+        externalNativeBuild {
+            cmake {
+                // 链接期剥离符号：llama.cpp/ggml 未剥离时单库可达 30MB+
+                arguments += listOf(
+                    "-DCMAKE_BUILD_TYPE=Release",
+                    "-DCMAKE_SHARED_LINKER_FLAGS_RELEASE=-Wl,--strip-all",
+                    "-DCMAKE_SHARED_LINKER_FLAGS_RELWITHDEBINFO=-Wl,--strip-all",
+                )
+            }
+        }
+        // 库内保留版本常量供「关于/更新检查」读取；实际版本以宿主 :workbox 为准
+        buildConfigField("String", "VERSION_NAME", "\"0.2.0\"")
+        buildConfigField("int", "VERSION_CODE", "1")
         // 本地推理原生库（llama.cpp / libduogguf）仅编 arm64-v8a；ONNX Runtime 由 AAR 覆盖全架构。
         ndk { abiFilters += listOf("arm64-v8a") }
-    }
-
-    signingConfigs {
-        // MoYun (DLAM) 正式证书 —— Eta Duo 证书绑定与签名校验均以此证书为准
-        create("release") {
-            storeFile = project.file("../MOYUN.jks")
-            storePassword = "DLAM For 2026"
-            keyAlias = "moyun by dlam" // 实际别名（keytool 验证为全小写）
-            keyPassword = "DLAM For 2026"
-        }
     }
 
     buildTypes {
@@ -51,7 +54,6 @@ android {
             isPseudoLocalesEnabled = true
         }
         release {
-            signingConfig = signingConfigs.getByName("release")
             // 4GB 沙箱内 R8(混淆+资源压缩) 反复 OOM 被终止；本版先出可用签名包，
             // 关闭混淆与资源压缩，待充足构建机再开启。
             isMinifyEnabled = false
@@ -71,10 +73,6 @@ android {
     buildFeatures {
         buildConfig = true
         compose = true
-    }
-
-    androidResources {
-        localeFilters += listOf("en", "b+zh+Hans", "b+zh+Hant")
     }
 
     packaging {

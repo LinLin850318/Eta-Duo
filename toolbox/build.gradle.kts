@@ -7,7 +7,11 @@ plugins {
 // 与宿主共用同一 APK / 进程，入口由 Eta Duo 的设置页拉起 com.dlam.work.MainActivity。
 android {
     namespace = "com.dlam.work"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 2
+        }
+    }
 
     defaultConfig {
         minSdk = 34
