@@ -21,11 +21,7 @@
         <package android:name="com.moyun.bridge" />
     </queries>
 <application
-                android:allowBackup="true"
-        android:icon="@mipmap/ic_launcher"
-        android:label="@string/app_name"
-        android:roundIcon="@mipmap/ic_launcher"
-        android:supportsRtl="true"
+                android:allowBackup="false"
         android:theme="@style/Theme.MoYunWorkbox"
         tools:targetApi="36">
 
@@ -35,15 +31,7 @@
             android:theme="@style/Theme.MoYunWorkbox">
         </activity>
 
-        <!-- Shizuku 提供器：本 App 作为 Shizuku 客户端 -->
-        <provider
-            android:name="rikka.shizuku.ShizukuProvider"
-            android:authorities="${applicationId}.shizuku"
-            android:enabled="true"
-            android:exported="true"
-            android:multiprocess="false"
-            android:permission="android.permission.INTERACT_ACROSS_USERS_FULL"
-            tools:ignore="ExportedProvider" />
+        <!-- Shizuku 提供器由宿主 Eta Duo 统一声明，避免同一 authority 冲突 -->
 
         <!-- 灵动岛 / 状态栏悬浮窗前台服务 -->
         <service

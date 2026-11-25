@@ -27,7 +27,7 @@ android {
     defaultConfig {
         // Eta Duo：独立包名，可与原版 Eta 共存安装
         applicationId = "com.eta.duo.dlam"
-        minSdk = 24
+        minSdk = 26
         targetSdk = 37
         versionCode = 41
         versionName = "0.1.32-beta"

@@ -3,7 +3,8 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <!-- SharedView Kit 库声明 minSdk 26；本应用 minSdk 24，封装层已按设备能力与类缺失做降级，强制合并 -->
-    <uses-sdk tools:overrideLibrary="com.itgsa.animation.sharedview" />
+    <uses-sdk tools:overrideLibrary="com.itgsa.animation.sharedview,top.yukonga.miuix.kmp.blur,io.github.libxposed.service" />
+    <!-- miuix-blur 声明 minSdk 33（模糊 API）；低版本设备由 miuix 内部能力检测降级，强制合并 -->
 
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Android 8+：应用内唤起系统安装器必须声明此权限（否则安装器无法拉起） -->
