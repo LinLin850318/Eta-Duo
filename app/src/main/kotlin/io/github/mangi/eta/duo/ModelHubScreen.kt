@@ -256,6 +256,42 @@ fun ModelHubScreen() {
                     )
                 }
             }
+            // 首次使用：本地无任何已下载模型时，推荐在线下载 DeepSeek V4 开源模型（离线对话）
+            if (localModels.isEmpty()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(DuoViolet.copy(alpha = 0.14f))
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Icon(Icons.Rounded.Download, null, tint = DuoViolet, modifier = Modifier.size(22.dp))
+                        Text(
+                            "首次离线对话：下载 DeepSeek V4",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
+                    Text(
+                        "模型启动后在线下载到本地库，下载完成即可离线 AI 对话，支持 DeepSeek 系列全套采样策略与对话模板；" +
+                            "权重与分词器按需拉取，不占用安装包体积。",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    TextButton(onClick = {
+                        ModelHubSearchStore.source = ModelHubRepository.ModelSource.HUGGINGFACE
+                        ModelHubSearchStore.query = "deepseek-v4"
+                        ModelHubSearchStore.expandedId = null
+                        ModelHubSearchStore.search(force = true)
+                    }) {
+                        Icon(Icons.Rounded.Search, null, tint = DuoViolet, modifier = Modifier.size(18.dp))
+                        Text("检索并下载 DeepSeek V4", color = DuoViolet, modifier = Modifier.padding(start = 6.dp))
+                    }
+                }
+            }
             // 搜索框
             Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)

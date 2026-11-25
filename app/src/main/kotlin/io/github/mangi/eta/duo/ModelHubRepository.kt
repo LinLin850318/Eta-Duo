@@ -487,6 +487,7 @@ class ModelHubRepository(
          */
         val OLLAMA_CATALOG = listOf(
             // DeepSeek 系列
+            "deepseek-v4", "deepseek-v4:7b", "deepseek-v4:14b", "deepseek-v4:32b",
             "deepseek-r1", "deepseek-r1:1.5b", "deepseek-r1:7b", "deepseek-r1:8b", "deepseek-r1:14b",
             "deepseek-r1:32b", "deepseek-r1:70b", "deepseek-v2", "deepseek-v2:16b",
             "deepseek-coder", "deepseek-coder:1.3b", "deepseek-coder:6.7b",
