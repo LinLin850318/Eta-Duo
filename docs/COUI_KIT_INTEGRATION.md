@@ -69,3 +69,13 @@ Gitee 上未找到 COUI-Kit 的 Compose 镜像；搜到的 `color-ui/ColorUI` �
 - 色板：light labelPrimary `0xE6000000` / labelSecondary `0x8A000000` / backgroundWithCard `0xFFF0F1F2` /
   bar `0xFFFAFAFA`；dark background 黑 / surface `0xFF1E1E1E` / bar `0xFF1E1E1E`；
   强调蓝 `0xFF0080FF`（暗 `0xFF1A8CFF`），成功 `0xFF00BD13`，警告 `0xFFFFB200`，危险 `0xFFEB3B2F`。
+
+
+---
+
+## 状态更新（0.2.0 起）
+
+上文「暂不直引 AAR」的结论已作废。`:workbox` 已直接依赖 Maven Central 制品
+`io.github.itoseo:coui:0.0.1-alpha9`，底栏（`NavigationBar` + `CouiNavigationItem`）、
+主题（`CouiTheme`）、文字（`CouiText`/`CouiTextKind`）、液态背景
+（`rememberCouiBackdrop` + `Modifier.couiBackdrop`）均为官方组件，无自研替代实现。
