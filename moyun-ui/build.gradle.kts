@@ -8,7 +8,7 @@ android {
     compileSdk = 37
 
     defaultConfig {
-        minSdk = 24
+        minSdk = 34
         consumerProguardFiles("consumer-rules.pro")
     }
 
@@ -24,9 +24,9 @@ android {
 }
 
 dependencies {
-    api("androidx.compose.ui:ui:1.10.3")
-    api("androidx.compose.ui:ui-graphics:1.10.3")
-    api("androidx.compose.foundation:foundation:1.10.3")
+    api(libs.compose.ui)
+    api(libs.compose.ui.graphics)
+    api(libs.compose.foundation)
     api(libs.material3)
     api(libs.material.icons.extended)
     api(libs.activity.compose)

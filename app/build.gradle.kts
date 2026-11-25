@@ -27,10 +27,10 @@ android {
     defaultConfig {
         // Eta Duo：独立包名，可与原版 Eta 共存安装
         applicationId = "com.eta.duo.dlam"
-        minSdk = 26
+        minSdk = 34
         targetSdk = 37
-        versionCode = 44
-        versionName = "0.1.35-beta"
+        versionCode = 45
+        versionName = "0.2.0-beta"
         // 本地推理原生库（llama.cpp / libduogguf）仅编 arm64-v8a；ONNX Runtime 由 AAR 覆盖全架构。
         ndk { abiFilters += listOf("arm64-v8a") }
     }
@@ -131,6 +131,13 @@ dependencies {
     // 墨云工具箱并入模块（原 MoYun-Workbox 应用）
     implementation(project(":toolbox"))
     implementation(libs.material3)
+    // COUI-Kit AAR：与源工程同基线（Compose 1.13.0 / material3 1.5.0 / Kotlin 2.4.21）
+    implementation(libs.coui)
+    implementation(platform("androidx.compose:compose-bom-alpha:2026.08.01"))
+    implementation(libs.compose.ui)
+    implementation(libs.compose.foundation)
+    implementation(libs.compose.runtime)
+    implementation(libs.compose.animation)
     implementation(libs.hidden.api.bypass)
 
     // DataStore：Provider / Model 结构化 JSON 与当前选中 ID 等键值
