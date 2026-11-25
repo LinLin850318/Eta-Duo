@@ -2,7 +2,7 @@
 <resources>
   <string name="settings_language">Language</string>
   <string name="settings_language_system">Follow system</string>
-  <string name="app_name">Eta Duo</string>
+  <string name="app_name">AI工具箱</string>
   <string name="xposed_description">A system-level AI agent that takes over Breeno and Super XiaoAI, enables Gemini and Circle to Search, and integrates browser, terminal, and device tools.</string>
   <string name="agent_accessibility_label">Eta Agent</string>
   <string name="agent_accessibility_description">Read screen content and perform taps, swipes, text input, and other actions to help the agent complete tasks.</string>
