@@ -270,25 +270,26 @@ fun ModelHubScreen() {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Icon(Icons.Rounded.Download, null, tint = DuoViolet, modifier = Modifier.size(22.dp))
                         Text(
-                            "首次离线对话：下载 DeepSeek V4",
+                            "离线对话：下载轻量蒸馏模型",
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onSurface,
                         )
                     }
                     Text(
-                        "模型启动后在线下载到本地库，下载完成即可离线 AI 对话，支持 DeepSeek 系列全套采样策略与对话模板；" +
-                            "权重与分词器按需拉取，不占用安装包体积。",
+                        "官方 DeepSeek V4（Pro / Flash / V4.1-Flash）为服务器级 MoE 权重，无手机可运行的 GGUF/ONNX 版本，不能在本机离线推理；" +
+                            "端侧离线请下载 R1 / Qwen 等 1.5–8B 蒸馏 GGUF，权重与分词器按需拉取，不占用安装包体积。" +
+                            "完整 V4 能力在「模型提供方」接入 DeepSeek 在线 API（deepseek-v4-pro / deepseek-v4-flash）。",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     TextButton(onClick = {
                         ModelHubSearchStore.source = ModelHubRepository.ModelSource.HUGGINGFACE
-                        ModelHubSearchStore.query = "deepseek-v4"
+                        ModelHubSearchStore.query = "deepseek-r1"
                         ModelHubSearchStore.expandedId = null
                         ModelHubSearchStore.search(force = true)
                     }) {
                         Icon(Icons.Rounded.Search, null, tint = DuoViolet, modifier = Modifier.size(18.dp))
-                        Text("检索并下载 DeepSeek V4", color = DuoViolet, modifier = Modifier.padding(start = 6.dp))
+                        Text("检索离线蒸馏模型", color = DuoViolet, modifier = Modifier.padding(start = 6.dp))
                     }
                 }
             }

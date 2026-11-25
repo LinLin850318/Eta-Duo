@@ -599,6 +599,13 @@ private fun SettingsPageContent(
                         startAction = { EtaPreferenceIcon(Icons.Rounded.Security, tint = EtaPreferenceColors.Blue) },
                         onClick = { onNavigate(AppRoute.SystemEnhance) },
                     )
+
+                    EtaPreferenceDivider()
+                    EtaArrowPreference(
+                        title = "设备与提权",
+                        startAction = { EtaPreferenceIcon(Icons.Rounded.Smartphone, tint = EtaPreferenceColors.Green) },
+                        onClick = { onNavigate(AppRoute.DeviceCapability) },
+                    )
                 }
             }
 

@@ -244,9 +244,9 @@ internal object OfficialModelCatalog {
                 contextWindow = 1_048_576,
             ),
             officialModel(
-                id = "builtin-deepseek-flash",
-                modelId = "deepseek-flash",
-                displayName = "DeepSeek Flash",
+                id = "builtin-deepseek-v4-flash",
+                modelId = "deepseek-v4-flash",
+                displayName = "DeepSeek V4 Flash",
                 ownedBy = "deepseek",
                 inputModalities = listOf(Model.TEXT_MODALITY, Model.IMAGE_MODALITY),
                 toolCall = true,

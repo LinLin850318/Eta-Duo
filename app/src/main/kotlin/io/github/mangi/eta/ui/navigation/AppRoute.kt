@@ -41,6 +41,10 @@ sealed interface AppRoute : NavKey {
     @Serializable
     data object Permissions : AppRoute
 
+    // Eta Duo：设备信息与提权能力面板（Root / Shizuku / 无线调试 shell）
+    @Serializable
+    data object DeviceCapability : AppRoute
+
     @Serializable
     data object SystemEnhance : AppRoute
 

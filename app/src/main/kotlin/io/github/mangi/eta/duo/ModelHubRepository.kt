@@ -484,10 +484,14 @@ class ModelHubRepository(
         /**
          * 本地模型库 v0.1.30 起只收录四大系列（DeepSeek / GPT / Qwen / Kimi），
          * Ollama 目录按此裁剪：Kimi 在 Ollama Registry 无官方条目，经 HF/ModelScope 检索获取。
+         *
+         * 注（2026-11-25 HF API 实测）：官方 DeepSeek V4-Pro/Flash/V4.1-Flash 为服务器级 MoE，
+         * 无手机可运行的 GGUF/ONNX 权重（Flash safetensors 约 159.6GB、V4.1-Flash 约 510GB），
+         * 不进入本地离线目录；端侧离线只列 R1 / Qwen 等 1.5–8B 蒸馏 GGUF。V4 能力走在线 API
+         * （deepseek-v4-pro / deepseek-v4-flash）。
          */
         val OLLAMA_CATALOG = listOf(
-            // DeepSeek 系列
-            "deepseek-v4", "deepseek-v4:7b", "deepseek-v4:14b", "deepseek-v4:32b",
+            // DeepSeek 系列（端侧离线：R1 / V2 / Coder 蒸馏档）
             "deepseek-r1", "deepseek-r1:1.5b", "deepseek-r1:7b", "deepseek-r1:8b", "deepseek-r1:14b",
             "deepseek-r1:32b", "deepseek-r1:70b", "deepseek-v2", "deepseek-v2:16b",
             "deepseek-coder", "deepseek-coder:1.3b", "deepseek-coder:6.7b",

@@ -29,8 +29,8 @@ android {
         applicationId = "com.eta.duo.dlam"
         minSdk = 26
         targetSdk = 37
-        versionCode = 43
-        versionName = "0.1.34-beta"
+        versionCode = 44
+        versionName = "0.1.35-beta"
         // 本地推理原生库（llama.cpp / libduogguf）仅编 arm64-v8a；ONNX Runtime 由 AAR 覆盖全架构。
         ndk { abiFilters += listOf("arm64-v8a") }
     }
