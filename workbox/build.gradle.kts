@@ -33,8 +33,8 @@ android {
         applicationId = "com.eta.workbox.dlam"
         minSdk = 34
         targetSdk = 37
-        versionCode = 3
-        versionName = "0.3.0"
+        versionCode = 4
+        versionName = "0.4.0"
         externalNativeBuild {
             cmake {
                 // 链接期剥离符号：llama.cpp/ggml 未剥离时单库可达 30MB+
@@ -45,8 +45,8 @@ android {
                 )
             }
         }
-        buildConfigField("String", "VERSION_NAME", "\"0.3.0\"")
-        buildConfigField("int", "VERSION_CODE", "3")
+        buildConfigField("String", "VERSION_NAME", "\"0.4.0\"")
+        buildConfigField("int", "VERSION_CODE", "4")
         // 本地推理原生库（llama.cpp / libduogguf）仅编 arm64-v8a；ONNX Runtime 由 AAR 覆盖全架构。
         ndk { abiFilters += listOf("arm64-v8a") }
     }
@@ -161,6 +161,9 @@ dependencies {
     implementation(libs.okhttp)
     // Eta Duo：液态玻璃（真实背景模糊，MoYunLog 同款视觉体系）
     implementation(libs.haze)
+    // 音乐湖播放内核：Media3 ExoPlayer + MediaSession（后台/锁屏播放）
+    implementation("androidx.media3:media3-exoplayer:1.8.0")
+    implementation("androidx.media3:media3-session:1.8.0")
     // 大屏 / 折叠屏 / 双屏自适应：窗口尺寸分级 + 折叠姿态（铰链）感知
     implementation("androidx.window:window:1.5.0")
     implementation("androidx.compose.material3:material3-window-size-class:1.5.0")

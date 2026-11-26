@@ -127,6 +127,19 @@ sealed interface AppRoute : NavKey {
 
     @Serializable
     data class ModelProviderNew(val providerType: NewProviderType) : AppRoute
+
+    // 音乐湖（MusicLake 能力原生移植）：首页 / 搜索 / 歌单·榜单详情 / 播放页
+    @Serializable
+    data object Music : AppRoute
+
+    @Serializable
+    data object MusicSearch : AppRoute
+
+    @Serializable
+    data class MusicPlaylistRoute(val playlistId: Long, val name: String = "") : AppRoute
+
+    @Serializable
+    data object MusicPlayer : AppRoute
 }
 
 @Serializable

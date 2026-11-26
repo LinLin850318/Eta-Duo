@@ -20,6 +20,7 @@ import androidx.compose.material.icons.automirrored.rounded.Chat
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Inventory2
+import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material3.Icon
@@ -120,6 +121,7 @@ fun DuoBottomBar(
     val tabs = listOf(
         LiquidNavItem("chat", "对话", Icons.AutoMirrored.Rounded.Chat),
         LiquidNavItem("webchat", "直聊", Icons.Rounded.Language),
+        LiquidNavItem("music", "音乐", Icons.Rounded.LibraryMusic),
         LiquidNavItem("modelhub", "模型", Icons.Rounded.Inventory2),
         LiquidNavItem("localmodels", "推理", Icons.Rounded.Memory),
         LiquidNavItem("logs", "日志", Icons.Rounded.Description),
@@ -161,6 +163,7 @@ fun DuoBottomBar(
 private fun routeKey(route: AppRoute?): String = when (route) {
     is AppRoute.Home, is AppRoute.Chat -> "chat"
     is AppRoute.WebChat -> "webchat"
+    is AppRoute.Music, is AppRoute.MusicSearch, is AppRoute.MusicPlaylistRoute, is AppRoute.MusicPlayer -> "music"
     is AppRoute.ModelHub -> "modelhub"
     is AppRoute.LocalModels -> "localmodels"
     is AppRoute.Logs -> "logs"
@@ -172,6 +175,7 @@ private fun routeKey(route: AppRoute?): String = when (route) {
 private fun routeOfKey(key: String): AppRoute = when (key) {
     "chat" -> AppRoute.Chat
     "webchat" -> AppRoute.WebChat
+    "music" -> AppRoute.Music
     "modelhub" -> AppRoute.ModelHub
     "localmodels" -> AppRoute.LocalModels
     "logs" -> AppRoute.Logs

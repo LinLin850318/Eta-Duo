@@ -2,6 +2,7 @@ package io.github.mangi.eta.ui.app
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -44,6 +45,7 @@ import io.github.mangi.eta.ui.adaptive.EtaNavigationRail
 import io.github.mangi.eta.ui.adaptive.EtaTabletopDock
 import io.github.mangi.eta.ui.adaptive.HingeDivider
 import io.github.mangi.eta.ui.adaptive.LocalEtaFormFactor
+import io.github.mangi.eta.ui.music.MusicMiniBar
 import io.github.mangi.eta.duo.DuoTopLevelRoutes
 import io.github.mangi.eta.duo.LocalDuoDarkMode
 import io.github.mangi.eta.duo.LocalIsDark
@@ -293,6 +295,14 @@ fun AgentAppShell(
                     )
                 }
             }
+
+            // 音乐湖：任意页面有播放中的歌曲时，底部常驻迷你播放条
+            MusicMiniBar(
+                onOpenPlayer = { onNavigate(AppRoute.MusicPlayer) },
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = if (formFactor.useNavigationRail || formFactor.useTabletopSplit) 12.dp else 104.dp),
+            )
         }
     }
 }
@@ -508,6 +518,9 @@ private fun titleForRoute(route: AppRoute?): String = when (route) {
     is AppRoute.Browser -> stringResource(R.string.route_browser)
     is AppRoute.Terminal -> stringResource(R.string.route_terminal)
     is AppRoute.Tools -> stringResource(R.string.route_tools)
+    is AppRoute.Music, is AppRoute.MusicSearch -> "音乐湖"
+    is AppRoute.MusicPlaylistRoute -> "歌单"
+    is AppRoute.MusicPlayer -> "正在播放"
     is AppRoute.Skills -> stringResource(R.string.route_skills)
     is AppRoute.Characters -> "角色"
     is AppRoute.CharacterDetail -> "角色详情"

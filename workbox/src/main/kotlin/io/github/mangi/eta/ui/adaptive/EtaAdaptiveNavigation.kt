@@ -25,6 +25,7 @@ import androidx.compose.material.icons.automirrored.rounded.Chat
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Inventory2
+import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.Settings
@@ -53,6 +54,7 @@ internal data class RailEntry(val route: AppRoute, val label: String, val icon: 
 internal val EtaRailEntries: List<RailEntry> = listOf(
     RailEntry(AppRoute.Chat, "对话", Icons.AutoMirrored.Rounded.Chat),
     RailEntry(AppRoute.WebChat, "直聊", Icons.Rounded.Language),
+    RailEntry(AppRoute.Music, "音乐", Icons.Rounded.LibraryMusic),
     RailEntry(AppRoute.Tools, "工具", Icons.Rounded.Widgets),
     RailEntry(AppRoute.Terminal, "终端", Icons.Rounded.Terminal),
     RailEntry(AppRoute.ModelHub, "模型", Icons.Rounded.Inventory2),
@@ -157,9 +159,9 @@ fun EtaTabletopDock(
 ) {
     val quick: List<RailEntry> = listOf(
         EtaRailEntries[0], // 对话
-        EtaRailEntries[2], // 工具
-        EtaRailEntries[3], // 终端
-        EtaRailEntries[7], // 设置
+        EtaRailEntries[1], // 音乐
+        EtaRailEntries[3], // 工具
+        EtaRailEntries[8], // 设置
     )
     Row(
         modifier = modifier

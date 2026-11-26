@@ -76,6 +76,10 @@ import io.github.mangi.eta.ui.model.AgentToolsAction
 import io.github.mangi.eta.ui.model.ConversationSummaryUi
 import io.github.mangi.eta.ui.model.PermissionHealthAction
 import io.github.mangi.eta.ui.navigation.AgentNavigator
+import io.github.mangi.eta.ui.music.MusicHomeScreen
+import io.github.mangi.eta.ui.music.MusicPlayerScreen
+import io.github.mangi.eta.ui.music.MusicPlaylistScreen
+import io.github.mangi.eta.ui.music.MusicSearchScreen
 import io.github.mangi.eta.ui.navigation.AppRoute
 import io.github.mangi.eta.ui.pages.providers.CommunityCatalogProviderScreen
 import io.github.mangi.eta.ui.pages.providers.CommunityCatalogScreen
@@ -814,6 +818,41 @@ fun AgentAppRoot(
             // Eta Duo：运行日志（一级页面）
             entry<AppRoute.Logs>(swipeDismiss = swipeDismiss) {
                 RoutedShell(route = AppRoute.Logs) { DuoLogScreen() }
+            }
+            // 音乐湖：首页（推荐歌单 + 排行榜）
+            entry<AppRoute.Music>(swipeDismiss = swipeDismiss) {
+                RoutedShell(route = AppRoute.Music) {
+                    MusicHomeScreen(
+                        onBack = ::popRoute,
+                        onOpenSearch = { pushRoute(AppRoute.MusicSearch) },
+                        onOpenPlaylist = { playlist ->
+                            pushRoute(AppRoute.MusicPlaylistRoute(playlist.id, playlist.name))
+                        },
+                    )
+                }
+            }
+            entry<AppRoute.MusicSearch>(swipeDismiss = swipeDismiss) {
+                RoutedShell(route = AppRoute.MusicSearch) {
+                    MusicSearchScreen(
+                        onBack = ::popRoute,
+                        onOpenPlayer = { pushRoute(AppRoute.MusicPlayer) },
+                    )
+                }
+            }
+            entry<AppRoute.MusicPlaylistRoute>(swipeDismiss = swipeDismiss) { route ->
+                RoutedShell(route = AppRoute.MusicPlaylistRoute(route.playlistId, route.name)) {
+                    MusicPlaylistScreen(
+                        playlistId = route.playlistId,
+                        fallbackName = route.name,
+                        onBack = ::popRoute,
+                        onOpenPlayer = { pushRoute(AppRoute.MusicPlayer) },
+                    )
+                }
+            }
+            entry<AppRoute.MusicPlayer>(swipeDismiss = swipeDismiss) {
+                RoutedShell(route = AppRoute.MusicPlayer) {
+                    MusicPlayerScreen(onBack = ::popRoute)
+                }
             }
             // Eta Duo：关于（一级页面，替代底栏原「设置」入口；设置改为从关于页进入）
             entry<AppRoute.About>(swipeDismiss = swipeDismiss) {

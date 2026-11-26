@@ -44,6 +44,7 @@
         android:name="android.permission.QUERY_ALL_PACKAGES"
         tools:ignore="QueryAllPackagesPermission" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
 
     <permission
         android:name="${applicationId}.permission.CONTROL_ACCESSIBILITY_PROTECTION"
@@ -73,6 +74,16 @@
         android:localeConfig="@xml/locales_config"
         android:networkSecurityConfig="@xml/network_security_config"
         android:roundIcon="@mipmap/ic_launcher_round">
+
+        <!-- 音乐湖：前台播放服务（MediaSessionService 自动接管通知栏 / 锁屏控件） -->
+        <service
+            android:name=".music.player.MusicPlaybackService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback">
+            <intent-filter>
+                <action android:name="androidx.media3.session.MediaSessionService" />
+            </intent-filter>
+        </service>
 
         <activity
             android:name=".ui.MainActivity"
