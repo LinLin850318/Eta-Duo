@@ -18,6 +18,7 @@ import androidx.lifecycle.lifecycleScope
 import io.github.mangi.eta.agent.voice.EtaAssistantOverlayService
 import io.github.mangi.eta.data.model.AppearanceThemeMode
 import io.github.mangi.eta.data.repository.AppearanceSettingsRepository
+import io.github.mangi.eta.ui.adaptive.ProvideEtaFormFactor
 import io.github.mangi.eta.ui.app.AgentAppRoot
 import io.github.mangi.eta.ui.app.AgentAppTheme
 import io.github.mangi.eta.ui.app.PredictiveBackController
@@ -61,6 +62,7 @@ class MainActivity : ComponentActivity() {
                     applyInterfaceScale = true,
                     onResolvedDarkModeChange = ::updateSystemBars,
                 ) {
+                    ProvideEtaFormFactor {
                     AgentAppRoot(
                         assistantConversationKey = assistantConversationKey,
                         openSpeechSettings = speechSettingsRequested,
@@ -72,6 +74,7 @@ class MainActivity : ComponentActivity() {
                             }
                         },
                     )
+                    }
                 }
             }
             contentReady = true

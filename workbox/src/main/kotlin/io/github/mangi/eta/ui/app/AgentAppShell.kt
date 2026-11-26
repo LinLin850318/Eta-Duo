@@ -5,7 +5,11 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -36,6 +40,10 @@ import androidx.compose.ui.unit.dp
 import dev.chrisbanes.haze.hazeSource
 import io.github.mangi.eta.R
 import io.github.mangi.eta.duo.DuoBottomBar
+import io.github.mangi.eta.ui.adaptive.EtaNavigationRail
+import io.github.mangi.eta.ui.adaptive.EtaTabletopDock
+import io.github.mangi.eta.ui.adaptive.HingeDivider
+import io.github.mangi.eta.ui.adaptive.LocalEtaFormFactor
 import io.github.mangi.eta.duo.DuoTopLevelRoutes
 import io.github.mangi.eta.duo.LocalDuoDarkMode
 import io.github.mangi.eta.duo.LocalIsDark
@@ -216,39 +224,75 @@ fun AgentAppShell(
         // MoYunLog liquid 引擎依赖 LocalIsDark 决定玻璃透明度/明暗，与应用内主题切换对齐
         LocalIsDark provides LocalDuoDarkMode.current,
     ) {
+        val formFactor = LocalEtaFormFactor.current
         Box(modifier = modifier.fillMaxSize()) {
-            if (conversationPaneState != null && currentRoute is AppRoute.Home) {
-                ConversationSidePaneScaffold(
-                    state = conversationPaneState,
-                    visible = isConversationPaneOpen,
-                    backHandlerEnabled = isCurrentRoute,
-                    onOpen = onOpenConversationPane,
-                    onDismiss = onDismissConversationPane,
-                    onSearchChange = onSearchConversations,
-                    onConversationSelected = onSelectConversation,
-                    onConversationRename = onConversationRename,
-                    onConversationExport = onConversationExport,
-                    onConversationDelete = onConversationDelete,
-                    onOpenSettings = onOpenSettings,
-                    onOpenModelProviders = onOpenModelProviders,
-                    onOpenTools = onOpenTools,
-                    onOpenSkills = onOpenSkills,
-                    onOpenCharacters = onOpenCharacters,
-                    onOpenPermissions = onOpenPermissions,
-                ) {
+            val paneHost: @Composable () -> Unit = {
+                if (conversationPaneState != null && currentRoute is AppRoute.Home) {
+                    ConversationSidePaneScaffold(
+                        state = conversationPaneState,
+                        visible = isConversationPaneOpen,
+                        backHandlerEnabled = isCurrentRoute,
+                        onOpen = onOpenConversationPane,
+                        onDismiss = onDismissConversationPane,
+                        onSearchChange = onSearchConversations,
+                        onConversationSelected = onSelectConversation,
+                        onConversationRename = onConversationRename,
+                        onConversationExport = onConversationExport,
+                        onConversationDelete = onConversationDelete,
+                        onOpenSettings = onOpenSettings,
+                        onOpenModelProviders = onOpenModelProviders,
+                        onOpenTools = onOpenTools,
+                        onOpenSkills = onOpenSkills,
+                        onOpenCharacters = onOpenCharacters,
+                        onOpenPermissions = onOpenPermissions,
+                    ) {
+                        pageContent()
+                    }
+                } else {
                     pageContent()
                 }
-            } else {
-                pageContent()
             }
 
-            // Eta Duo：MoYunLog 同款液态玻璃底栏（果冻动效 + 光效，保留选中紫）
-            DuoBottomBar(
-                backdrop = backdrop,
-                currentRoute = currentRoute,
-                onNavigate = onNavigate,
-                modifier = Modifier.align(Alignment.BottomCenter),
-            )
+            when {
+                // 桌面形态（折叠屏横向半折叠 / 支架）：内容在上半屏，操作条在下半屏，跨铰链不渲染正文
+                formFactor.useTabletopSplit -> Column(modifier = Modifier.fillMaxSize()) {
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth(),
+                    ) { paneHost() }
+                    HingeDivider(horizontal = true, thickness = formFactor.hingeThicknessDp)
+                    EtaTabletopDock(currentRoute = currentRoute, onNavigate = onNavigate)
+                }
+
+                // 平板 / 阔折叠 / 双折叠·三折叠展开 / 双屏 / 2-in-1：侧边导航 + 单栏内容
+                formFactor.useNavigationRail -> Row(modifier = Modifier.fillMaxSize()) {
+                    EtaNavigationRail(
+                        currentRoute = currentRoute,
+                        onNavigate = onNavigate,
+                        formFactor = formFactor,
+                    )
+                    if (formFactor.hingeThicknessDp > 0) {
+                        HingeDivider(horizontal = false, thickness = formFactor.hingeThicknessDp)
+                    }
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight(),
+                    ) { paneHost() }
+                }
+
+                // 手机 / 小折叠合盖外屏：保持液态玻璃底栏单栏形态
+                else -> {
+                    paneHost()
+                    DuoBottomBar(
+                        backdrop = backdrop,
+                        currentRoute = currentRoute,
+                        onNavigate = onNavigate,
+                        modifier = Modifier.align(Alignment.BottomCenter),
+                    )
+                }
+            }
         }
     }
 }

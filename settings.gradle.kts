@@ -31,8 +31,7 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Eta"
-include(":eta-core")
+rootProject.name = "AIWorkbox"
 include(":workbox")
 include(":noticeflow-sdk")
 include(":toolbox")
