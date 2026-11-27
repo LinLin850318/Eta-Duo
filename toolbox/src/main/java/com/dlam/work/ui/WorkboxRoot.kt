@@ -12,6 +12,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import com.dlam.work.ui.screen.AboutScreen
 import com.dlam.work.ui.screen.AppsScreen
+import com.dlam.work.ui.screen.DevToolsScreen
 import com.dlam.work.ui.screen.HomeScreen
 import com.dlam.work.ui.screen.LabScreen
 import com.dlam.work.ui.screen.LogScreen
@@ -35,6 +36,7 @@ private const val ROUTE_LOGS = 100
 private const val ROUTE_MORE_TOOLS = 101
 private const val ROUTE_THIRD_PARTY = 102
 private const val ROUTE_LAB = 103
+private const val ROUTE_DEV_TOOLS = 104
 
 /**
  * 根容器：单 Activity + 状态驱动路由。
@@ -72,7 +74,18 @@ fun WorkboxRoot() {
             subtitle = "后台待机 · 电池健康 · 账户 · 自动记账 · 壁纸 · 网络",
             onBack = { route = 2 }
         ) { padding ->
-            MoreToolsScreen(padding)
+            MoreToolsScreen(padding, onOpenDevTools = { route = ROUTE_DEV_TOOLS })
+        }
+        return
+    }
+
+    if (route == ROUTE_DEV_TOOLS) {
+        MoyunScaffold(
+            title = "开发者工具",
+            subtitle = "Base64 · 哈希 · JSON · 时间戳 · 进制",
+            onBack = { route = ROUTE_MORE_TOOLS }
+        ) { padding ->
+            DevToolsScreen(padding)
         }
         return
     }

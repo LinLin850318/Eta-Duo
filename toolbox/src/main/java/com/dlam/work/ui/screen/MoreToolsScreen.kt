@@ -21,6 +21,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.BatteryFull
 import androidx.compose.material.icons.rounded.CleaningServices
+import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.Dns
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.People
@@ -65,7 +66,7 @@ import kotlinx.coroutines.withContext
  *  - 私密 DNS / 刷新率信息（对应「净广 / 帧率」类工具）
  */
 @Composable
-fun MoreToolsScreen(padding: PaddingValues) {
+fun MoreToolsScreen(padding: PaddingValues, onOpenDevTools: () -> Unit = {}) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val colors = MoyunTheme.colors
@@ -325,6 +326,20 @@ fun MoreToolsScreen(padding: PaddingValues) {
                 MoyunValueRow("拦截清单", "${com.dlam.work.service.MoyunDnsVpnService.BLOCKLIST.size} 条广告/追踪域名")
                 MoyunValueRow("上游解析器", "223.5.5.5（仅 DNS，不接管其它流量）")
             }
+        }
+
+        // ---------------- 开发者工具 ----------------
+        item {
+            SectionHeader("开发者工具", subtitle = "本地纯计算 · 不发起网络请求")
+            MoyunCard {
+                MoyunListItem(
+                    title = "编码 / 哈希 / JSON / 进制 / 时间戳",
+                    subtitle = "Base64 编解码、MD5 / SHA-1 / SHA-256、JSON 格式化与压缩、时间戳互转、进制互转",
+                    icon = Icons.Rounded.Code,
+                    onClick = onOpenDevTools
+                )
+            }
+            Spacer(Modifier.height(8.dp))
         }
 
         // ---------------- 外观与网络 ----------------

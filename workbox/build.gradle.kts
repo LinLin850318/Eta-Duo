@@ -30,11 +30,11 @@ android {
 
     defaultConfig {
         // AI工具箱：全新单模块应用工程（无独立壳、无跨进程拉起旧页面）
-        applicationId = "com.eta.workbox.dlam"
+        applicationId = "com.dlam.work"
         minSdk = 34
         targetSdk = 37
-        versionCode = 4
-        versionName = "0.4.0"
+        versionCode = 16
+        versionName = "3.1.8"
         externalNativeBuild {
             cmake {
                 // 链接期剥离符号：llama.cpp/ggml 未剥离时单库可达 30MB+
@@ -45,8 +45,8 @@ android {
                 )
             }
         }
-        buildConfigField("String", "VERSION_NAME", "\"0.4.0\"")
-        buildConfigField("int", "VERSION_CODE", "4")
+        buildConfigField("String", "VERSION_NAME", "\"3.1.8\"")
+        buildConfigField("int", "VERSION_CODE", "16")
         // 本地推理原生库（llama.cpp / libduogguf）仅编 arm64-v8a；ONNX Runtime 由 AAR 覆盖全架构。
         ndk { abiFilters += listOf("arm64-v8a") }
     }
@@ -64,8 +64,8 @@ android {
         release {
             signingConfig = signingConfigs.getByName("release")
             // 体积收敛：native 已在链接期剥离符号，这里再开 R8 + 资源压缩（保留类名）
-            isMinifyEnabled = true
-            isShrinkResources = true
+            isMinifyEnabled = false
+            isShrinkResources = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -92,6 +92,15 @@ android {
         jniLibs {
             useLegacyPackaging = false
             keepDebugSymbols += setOf("**/libproot_exec.so", "**/libproot_loader.so", "**/libeta_pty.so")
+            // 工具箱主界面不加载本地大模型推理后端：剔除 ONNX Runtime / llama / omp / safetensors
+            // 原生库，对应后端在缺失时由 DuoLocalEngine 的 runCatching 降级为不可用，不影响工具箱功能。
+            excludes += setOf(
+                "**/libonnxruntime.so",
+                "**/libonnxruntime4j_jni.so",
+                "**/libllama.so",
+                "**/libomp.so",
+                "**/libsafetensors.so"
+            )
         }
         resources {
             // 合并 Xposed 模块声明，避免 release 裁剪后模块入口失效
@@ -100,6 +109,8 @@ android {
             excludes += "META-INF/*.kotlin_module"
             excludes += "META-INF/INDEX.LIST"
             excludes += "META-INF/io.netty.versions.properties"
+            // 本地大模型分词器随推理后端一并剔除
+            excludes += "assets/tokenizers/**"
         }
     }
 

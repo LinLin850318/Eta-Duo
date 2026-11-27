@@ -19,7 +19,7 @@ import io.github.mangi.eta.agent.voice.EtaAssistantOverlayService
 import io.github.mangi.eta.data.model.AppearanceThemeMode
 import io.github.mangi.eta.data.repository.AppearanceSettingsRepository
 import io.github.mangi.eta.ui.adaptive.ProvideEtaFormFactor
-import io.github.mangi.eta.ui.app.AgentAppRoot
+import com.dlam.work.ui.WorkboxRoot
 import io.github.mangi.eta.ui.app.AgentAppTheme
 import io.github.mangi.eta.ui.app.PredictiveBackController
 import io.github.mangi.eta.ui.app.installStartupSplash
@@ -63,17 +63,7 @@ class MainActivity : ComponentActivity() {
                     onResolvedDarkModeChange = ::updateSystemBars,
                 ) {
                     ProvideEtaFormFactor {
-                    AgentAppRoot(
-                        assistantConversationKey = assistantConversationKey,
-                        openSpeechSettings = speechSettingsRequested,
-                        onSpeechSettingsOpened = { speechSettingsRequested = false; intent?.action = null },
-                        onAssistantConversationOpened = { opened ->
-                            assistantConversationKey = null
-                            if (opened) {
-                                EtaAssistantOverlayService.notifyHandoffReady(this@MainActivity)
-                            }
-                        },
-                    )
+                        WorkboxRoot()
                     }
                 }
             }
