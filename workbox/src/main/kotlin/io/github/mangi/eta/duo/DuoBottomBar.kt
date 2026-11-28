@@ -18,7 +18,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Chat
 import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Inventory2
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.Language
@@ -58,6 +60,8 @@ import kotlin.math.abs
 val DuoTopLevelRoutes = setOf(
     AppRoute.Home,
     AppRoute.Chat,
+    AppRoute.Tools,
+    AppRoute.Settings,
     AppRoute.WebChat,
     AppRoute.ModelHub,
     AppRoute.LocalModels,
@@ -118,14 +122,12 @@ fun DuoBottomBar(
     onNavigate: (AppRoute) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    // 底栏结构对齐 FreeShift：首页 / 功能 / 设置 三段式，
+    // 其余一级页（直聊、音乐、模型、推理、日志、关于）从「功能」与「设置」进入。
     val tabs = listOf(
-        LiquidNavItem("chat", "对话", Icons.AutoMirrored.Rounded.Chat),
-        LiquidNavItem("webchat", "直聊", Icons.Rounded.Language),
-        LiquidNavItem("music", "音乐", Icons.Rounded.LibraryMusic),
-        LiquidNavItem("modelhub", "模型", Icons.Rounded.Inventory2),
-        LiquidNavItem("localmodels", "推理", Icons.Rounded.Memory),
-        LiquidNavItem("logs", "日志", Icons.Rounded.Description),
-        LiquidNavItem("about", "关于", Icons.Rounded.Info),
+        LiquidNavItem("chat", "首页", Icons.AutoMirrored.Rounded.Chat),
+        LiquidNavItem("tools", "功能", Icons.Rounded.Build),
+        LiquidNavItem("settings", "设置", Icons.Rounded.Settings),
     )
     val selectedIndex = tabs.indexOfFirst { it.route == routeKey(currentRoute) }.coerceAtLeast(-1)
 
@@ -162,23 +164,18 @@ fun DuoBottomBar(
  */
 private fun routeKey(route: AppRoute?): String = when (route) {
     is AppRoute.Home, is AppRoute.Chat -> "chat"
-    is AppRoute.WebChat -> "webchat"
-    is AppRoute.Music, is AppRoute.MusicSearch, is AppRoute.MusicPlaylistRoute, is AppRoute.MusicPlayer -> "music"
-    is AppRoute.ModelHub -> "modelhub"
-    is AppRoute.LocalModels -> "localmodels"
-    is AppRoute.Logs -> "logs"
-    is AppRoute.About -> "about"
+    is AppRoute.Tools, is AppRoute.SystemLab, is AppRoute.SystemEnhance,
+    is AppRoute.DeviceCapability, is AppRoute.WebChat, is AppRoute.Music,
+    is AppRoute.MusicSearch, is AppRoute.MusicPlaylistRoute, is AppRoute.MusicPlayer,
+    is AppRoute.ModelHub, is AppRoute.LocalModels, is AppRoute.Logs -> "tools"
+    is AppRoute.Settings, is AppRoute.About, is AppRoute.AppearanceSettings -> "settings"
     else -> ""
 }
 
 /** 将底栏键映射回 [AppRoute]，供点击导航。 */
 private fun routeOfKey(key: String): AppRoute = when (key) {
     "chat" -> AppRoute.Chat
-    "webchat" -> AppRoute.WebChat
-    "music" -> AppRoute.Music
-    "modelhub" -> AppRoute.ModelHub
-    "localmodels" -> AppRoute.LocalModels
-    "logs" -> AppRoute.Logs
-    "about" -> AppRoute.About
+    "tools" -> AppRoute.Tools
+    "settings" -> AppRoute.Settings
     else -> AppRoute.Home
 }

@@ -3,6 +3,7 @@ package io.github.mangi.eta.ui.screens.device
 import android.app.ActivityManager
 import android.content.Context
 import android.os.Build
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -46,7 +47,7 @@ import kotlinx.coroutines.withContext
  *   在各业务链路中按权限调用。
  */
 @Composable
-fun DeviceCapabilityScreen(onBack: () -> Unit) {
+fun DeviceCapabilityScreen(onBack: () -> Unit, onOpenSystemLab: (() -> Unit)? = null) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
@@ -100,6 +101,15 @@ fun DeviceCapabilityScreen(onBack: () -> Unit) {
             }
         }
 
+        item(key = "lab") {
+            EtaPreferenceGroup {
+                EtaPreferenceRow(
+                    title = "系统实验室",
+                    summary = "工具箱功能页 + FreeShift 能力目录（需 Shizuku）",
+                    interaction = if (onOpenSystemLab != null) Modifier.clickable(onClick = onOpenSystemLab) else Modifier,
+                )
+            }
+        }
         item(key = "actions") {
             Column(
                 modifier = Modifier

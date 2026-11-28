@@ -33,8 +33,8 @@ android {
         applicationId = "com.dlam.work"
         minSdk = 34
         targetSdk = 37
-        versionCode = 16
-        versionName = "3.1.8"
+        versionCode = 17
+        versionName = "3.1.9"
         externalNativeBuild {
             cmake {
                 // 链接期剥离符号：llama.cpp/ggml 未剥离时单库可达 30MB+

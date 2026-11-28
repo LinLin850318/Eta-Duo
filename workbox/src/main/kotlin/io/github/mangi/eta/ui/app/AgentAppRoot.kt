@@ -94,6 +94,7 @@ import io.github.mangi.eta.ui.screens.characters.CharacterEditorScreen
 import io.github.mangi.eta.ui.screens.characters.CharacterPersonaScreen
 import io.github.mangi.eta.ui.screens.characters.CharacterMemoryScreen
 import io.github.mangi.eta.ui.screens.device.DeviceCapabilityScreen
+import io.github.mangi.eta.ui.screens.device.SystemLabScreen
 import io.github.mangi.eta.ui.screens.enhance.SystemEnhanceScreen
 import io.github.mangi.eta.ui.screens.home.AgentHomeScreen
 import io.github.mangi.eta.ui.screens.mcp.McpServerDetailScreen
@@ -664,7 +665,10 @@ fun AgentAppRoot(
                 )
             }
             entry<AppRoute.DeviceCapability>(swipeDismiss = swipeDismiss) {
-                DeviceCapabilityScreen(onBack = { popRoute() })
+                DeviceCapabilityScreen(onBack = { popRoute() }, onOpenSystemLab = { pushRoute(AppRoute.SystemLab) })
+            }
+            entry<AppRoute.SystemLab>(swipeDismiss = swipeDismiss) {
+                SystemLabScreen(onBack = { popRoute() })
             }
             entry<AppRoute.SystemEnhance>(swipeDismiss = swipeDismiss) {
                 SystemEnhanceScreen(

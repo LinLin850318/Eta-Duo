@@ -48,6 +48,9 @@ sealed interface AppRoute : NavKey {
     @Serializable
     data object SystemEnhance : AppRoute
 
+    /** 系统实验室：工具箱 APK 功能页 + FreeShift 能力目录 */
+    data object SystemLab : AppRoute
+
     @Serializable
     data object Settings : AppRoute
 
