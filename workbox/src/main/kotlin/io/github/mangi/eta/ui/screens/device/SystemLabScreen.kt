@@ -1,6 +1,13 @@
 package io.github.mangi.eta.ui.screens.device
 
+import android.content.Context
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -14,17 +21,24 @@ import androidx.compose.material.icons.rounded.ScreenLockPortrait
 import androidx.compose.material.icons.rounded.SettingsSuggest
 import androidx.compose.material.icons.rounded.StayCurrentLandscape
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import io.github.mangi.eta.agent.device.BoundedRootCommandExecutor
+import io.github.mangi.eta.agent.device.RootAccess
+import io.github.mangi.eta.agent.device.RootAccessStatus
 import io.github.mangi.eta.agent.device.ShizukuAccess
 import io.github.mangi.eta.agent.device.ShizukuCommandExecutor
 import io.github.mangi.eta.ui.components.EtaPreference
@@ -35,6 +49,8 @@ import io.github.mangi.eta.ui.components.EtaPreferenceGroupTitle
 import io.github.mangi.eta.ui.components.EtaPreferenceIcon
 import io.github.mangi.eta.ui.components.EtaTextButton
 import io.github.mangi.eta.ui.components.MiuixScaffoldPage
+import io.github.mangi.eta.core.AndroidAgentLogger
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -49,27 +65,219 @@ fun SystemLabScreen(onBack: () -> Unit) {
     var running by remember { mutableStateOf<String?>(null) }
     var output by remember { mutableStateOf<String?>(null) }
 
-    fun run(label: String, command: String) {
-        if (!ShizukuAccess.isGranted) {
-            output = "未授权 Shizuku：到「设备与提权」申请后再执行。"
+    val context = LocalContext.current
+    val rootState by RootAccess.state.collectAsState()
+
+    fun run(label: String, command: String, preferRoot: Boolean = false) {
+        if (!RootAccess.isGranted && !ShizukuAccess.isGranted) {
+            output = "未授权提权通道：先点上面「申请 Root」，或在「设备与提权」里授权 Shizuku。"
             return
         }
         scope.launch {
             running = label
-            val r = withContext(Dispatchers.IO) { ShizukuCommandExecutor.execute(command, timeoutSeconds = 10) }
+            val r = withContext(Dispatchers.IO) {
+                BoundedRootCommandExecutor(
+                    AndroidAgentLogger,
+                    rootAvailable = { if (preferRoot) RootAccess.isGranted else RootAccess.isGranted },
+                    shizukuAvailable = { ShizukuAccess.isGranted },
+                ).use { it.execute(command, timeoutMillis = 20_000L, maxOutputBytes = 12_000) }
+            }
             running = null
             output = buildString {
-                appendLine("$label  exit=${r?.exitCode ?: -1}")
-                val out = r?.stdout?.trim().orEmpty()
-                if (out.isNotEmpty()) appendLine(out.take(4000))
-                val err = r?.stderr?.trim().orEmpty()
-                if (err.isNotEmpty()) appendLine("stderr: ${err.take(1000)}")
-                if (r == null) appendLine("命令未执行：Shizuku 服务不可达")
+                appendLine("$label  exit=${r.exitCode}")
+                if (r.stdout.isNotBlank()) appendLine(r.stdout.trim().take(5000))
+                if (r.stderr.isNotBlank()) appendLine("stderr: ${r.stderr.trim().take(1500)}")
+                if (!r.ok && r.stdout.isBlank() && r.stderr.isBlank()) appendLine("命令未执行：$label ${RootAccess.state.value.status}")
             }.trim()
         }
     }
 
+    var settingsScope by remember { mutableStateOf("system") }
+    var settingsKey by remember { mutableStateOf("") }
+    var settingsValue by remember { mutableStateOf("") }
+
+    val installLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            running = "安装 FreeShift 模块"
+            val target = withContext(Dispatchers.IO) {
+                runCatching {
+                    val file = File(context.cacheDir, "freeshift-module.apk")
+                    context.contentResolver.openInputStream(uri)!!.use { input ->
+                        file.outputStream().use { out -> input.copyTo(out) }
+                    }
+                    file
+                }.getOrNull()
+            }
+            if (target == null) {
+                running = null
+                output = "读取安装包失败。"
+                return@launch
+            }
+            withContext(Dispatchers.IO) {
+                BoundedRootCommandExecutor(
+                    AndroidAgentLogger,
+                    rootAvailable = { RootAccess.isGranted },
+                    shizukuAvailable = { ShizukuAccess.isGranted },
+                ).use { it.execute("pm install -r -g ${target.absolutePath}", timeoutMillis = 120_000L) }
+            }.also { r ->
+                running = null
+                output = buildString {
+                    appendLine("安装 FreeShift 模块 exit=${r.exitCode}")
+                    if (r.stdout.isNotBlank()) appendLine(r.stdout.trim().take(3000))
+                    if (r.stderr.isNotBlank()) appendLine(r.stderr.trim().take(1500))
+                    appendLine("下一步：打开 LSPosed 管理器，启用 FreeShift 并勾选系统界面/系统框架作用域，然后重启。")
+                }.trim()
+            }
+        }
+    }
+
+    val rootSummary = when (rootState.status) {
+        RootAccessStatus.GRANTED -> "Root 已授权，可执行系统级私有接口"
+        RootAccessStatus.UNAVAILABLE -> "未检测到 su，可改用 Shizuku"
+        RootAccessStatus.DENIED -> "Root 请求被拒绝，可重新申请"
+        RootAccessStatus.NOT_GRANTED -> "检测到 su，尚未授权"
+        RootAccessStatus.TIMED_OUT -> "Root 授权超时"
+        RootAccessStatus.UNKNOWN -> "Root 状态未知"
+    } + if (ShizukuAccess.isGranted) " · Shizuku 已授权" else ""
+
     MiuixScaffoldPage(title = "系统实验室", onBack = onBack) {
+        item(key = "root_title") {
+            EtaPreferenceGroupTitle("Root / LSPosed 模块通道")
+        }
+        item(key = "root") {
+            EtaPreferenceGroup {
+                EtaPreference(
+                    title = "提权状态",
+                    summary = rootSummary,
+                    startAction = { EtaPreferenceIcon(Icons.Rounded.DeveloperMode, tint = EtaPreferenceColors.Green) },
+                    onClick = { RootAccess.request(context) },
+                    endActions = { EtaTextButton(text = "申请 Root", onClick = { RootAccess.request(context) }) },
+                )
+                EtaPreferenceDivider(hasLeading = true)
+                EtaPreference(
+                    title = "探测 LSPosed / FreeShift 模块",
+                    summary = "检查 LSPosed 管理器、FreeShift 安装状态、模块目录与作用域配置目录",
+                    startAction = { EtaPreferenceIcon(Icons.Rounded.SettingsSuggest, tint = EtaPreferenceColors.Violet) },
+                    onClick = {
+                        run(
+                            "模块状态",
+                            "pm list packages | grep -E 'org.lsposed.manager|com.bloom.freeshift'; " +
+                                "echo LSPD:; ls -d /data/adb/lspd 2>/dev/null; " +
+                                "echo MODULES:; ls /data/adb/modules 2>/dev/null | head -20; " +
+                                "echo LSPOSED_DB:; ls -l /data/adb/lspd/config 2>/dev/null",
+                            preferRoot = true,
+                        )
+                    },
+                )
+                EtaPreferenceDivider(hasLeading = true)
+                EtaPreference(
+                    title = "安装 FreeShift 模块",
+                    summary = "选择 FreeShift APK，经 Root 安装；装完到 LSPosed 勾选作用域并重启",
+                    startAction = { EtaPreferenceIcon(Icons.Rounded.Bolt, tint = EtaPreferenceColors.Orange) },
+                    onClick = { installLauncher.launch(arrayOf("application/vnd.android.package-archive")) },
+                )
+                EtaPreferenceDivider(hasLeading = true)
+                EtaPreference(
+                    title = "打开 LSPosed 管理器",
+                    summary = "启用 FreeShift、勾选系统界面 / 系统框架 / 桌面作用域",
+                    startAction = { EtaPreferenceIcon(Icons.Rounded.Tune, tint = EtaPreferenceColors.Blue) },
+                    onClick = { run("LSPosed", "am start -n org.lsposed.manager/.ui.activity.MainActivity || am start -a android.intent.action.MAIN -p org.lsposed.manager") },
+                )
+                EtaPreferenceDivider(hasLeading = true)
+                EtaPreference(
+                    title = "重启使模块生效",
+                    summary = "svc power reboot，执行前请保存工作",
+                    startAction = { EtaPreferenceIcon(Icons.Rounded.Memory, tint = EtaPreferenceColors.Orange) },
+                    onClick = { run("重启", "svc power reboot", preferRoot = true) },
+                    endActions = { EtaTextButton(text = "重启", onClick = { run("重启", "svc power reboot", preferRoot = true) }) },
+                )
+            }
+        }
+
+        item(key = "vendor_title") {
+            EtaPreferenceGroupTitle("厂商私有接口")
+        }
+        item(key = "vendor") {
+            EtaPreferenceGroup {
+                EtaPreference(
+                    title = "厂商环境与私有服务探测",
+                    summary = "读取 ROM 标识、OPPO/Flyme/小米/华为私有服务与系统设置键",
+                    startAction = { EtaPreferenceIcon(Icons.Rounded.Phone, tint = EtaPreferenceColors.Yellow) },
+                    onClick = {
+                        run(
+                            "厂商探测",
+                            "getprop ro.product.brand; getprop ro.build.version.oplusrom; getprop ro.build.version.flyme; getprop ro.miui.ui.version.name; " +
+                                "echo SERVICES:; service list | grep -Ei 'oplus|oppo|flyme|meizu|miui|xiaomi|huawei|hw' | head -40; " +
+                                "echo SETTINGS:; settings list system | grep -Ei 'oplus|oppo|flyme|meizu|miui|xiaomi|huawei|hw' | head -40",
+                            preferRoot = true,
+                        )
+                    },
+                )
+                EtaPreferenceDivider(hasLeading = true)
+                EtaPreference(
+                    title = "ColorOS 私有开关 · 隐藏导航栏",
+                    summary = "写 secure hide_navigationbar_enable，1 隐藏 / 0 恢复",
+                    startAction = { EtaPreferenceIcon(Icons.Rounded.DisplaySettings, tint = EtaPreferenceColors.Violet) },
+                    onClick = { run("隐藏导航栏", "settings put secure hide_navigationbar_enable 1; settings get secure hide_navigationbar_enable", preferRoot = true) },
+                    endActions = { EtaTextButton(text = "恢复", onClick = { run("恢复导航栏", "settings put secure hide_navigationbar_enable 0; settings get secure hide_navigationbar_enable", preferRoot = true) }) },
+                )
+                EtaPreferenceDivider(hasLeading = true)
+                EtaPreference(
+                    title = "ColorOS 私有开关 · 全局模糊 / 键盘模糊",
+                    summary = "写 oplus_global_blur / oplus_keyboard_blur，部分机型由系统界面接管",
+                    startAction = { EtaPreferenceIcon(Icons.Rounded.Bolt, tint = EtaPreferenceColors.Blue) },
+                    onClick = { run("全局模糊", "settings put system oplus_global_blur 1; settings put system oplus_keyboard_blur 1; settings get system oplus_global_blur", preferRoot = true) },
+                    endActions = { EtaTextButton(text = "关闭", onClick = { run("关闭模糊", "settings put system oplus_global_blur 0; settings put system oplus_keyboard_blur 0", preferRoot = true) }) },
+                )
+                EtaPreferenceDivider(hasLeading = true)
+                EtaPreference(
+                    title = "私有设置读写控制台",
+                    summary = "任意厂商键值：选择 system/secure/global，写入后自动回读",
+                    startAction = { EtaPreferenceIcon(Icons.Rounded.Tune, tint = EtaPreferenceColors.Orange) },
+                )
+            }
+        }
+
+        item(key = "console") {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+                Row(Modifier.fillMaxWidth()) {
+                    listOf("system", "secure", "global").forEach { tab ->
+                        Button(
+                            onClick = { settingsScope = tab },
+                            modifier = Modifier.padding(end = 8.dp),
+                        ) { Text(if (settingsScope == tab) "[$tab]" else tab) }
+                    }
+                }
+                OutlinedTextField(
+                    value = settingsKey,
+                    onValueChange = { settingsKey = it },
+                    label = { Text("键名，如 oplus_customize_screen_refresh_rate") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+                )
+                OutlinedTextField(
+                    value = settingsValue,
+                    onValueChange = { settingsValue = it },
+                    label = { Text("值，留空则只读取") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+                )
+                Spacer(Modifier.width(8.dp))
+                Row(Modifier.padding(top = 8.dp)) {
+                    EtaTextButton(text = "读取", onClick = {
+                        if (settingsKey.isNotBlank()) run("读取私有键", "settings get $settingsScope ${settingsKey.trim()}", preferRoot = true)
+                    })
+                    EtaTextButton(text = "写入", onClick = {
+                        if (settingsKey.isNotBlank()) {
+                            val safe = settingsValue.replace("'", "'\\''")
+                            run("写入私有键", "settings put $settingsScope ${settingsKey.trim()} '$safe'; settings get $settingsScope ${settingsKey.trim()}", preferRoot = true)
+                        }
+                    })
+                }
+            }
+        }
+
         item(key = "hint") {
             EtaPreferenceGroupTitle("显示与动画")
         }

@@ -21,6 +21,9 @@ import java.net.URL
  * 特点：静默、失败不影响主流程、同一设备 3 秒防抖、设备标识使用 ANDROID_ID。
  */
 object StatsReporter {
+    /** 总开关：暂时关闭实况通知统计上报，改为 true 即可恢复。 */
+    private const val NOTICE_FLOW_STATS_ENABLED = false
+
 
     private const val SERVER_STATS_URL = "https://skcts.top/noticeflow-api/v1/stats/noticeflow"
     private const val PREFS = "moyun_stats"
@@ -32,6 +35,7 @@ object StatsReporter {
     private var reporting = false
 
     fun reportIfNeeded(context: Context) {
+        if (!NOTICE_FLOW_STATS_ENABLED) return
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val now = System.currentTimeMillis()
         if (now - prefs.getLong(KEY_LAST_REPORT, 0L) < DEBOUNCE_MS) return
